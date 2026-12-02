@@ -69,6 +69,8 @@ npx skills add Saramanda9988/LunaBox-plugins
 | [`ai-agent`](examples/ai-agent) | 类 Claude / Codex 桌面端的 AI 游戏库助手：流式回复、可展开的工具调用，能查询与整理游戏库、刮削网页信息入库、执行命令（需确认）。内置 [pi](https://github.com/earendil-works/pi)，支持 OpenAI 兼容与 Anthropic 接口 |
 | [`hikarinagi-detail`](examples/hikarinagi-detail) | 用 Hikarinagi 数据重构游戏详情页：全宽头图与透明徽标、保留原生启动栏、截图画廊与完整信息栏，SQLite 本地缓存 |
 | [`hikarinagi-theme`](examples/hikarinagi-theme) | 按 Hikarinagi 的 Hina UI 风格重新配色：中性灰、发丝线分隔与青色强调色，适配浅色与深色主题；Windows 11 与 macOS 上侧边栏为半透明磨砂材质 |
+| [`kungal-detail`](examples/kungal-detail) | 用鲲 Galgame（NextMoe 开放 API）数据重做游戏详情页：仿鲲 Galgame 的信息卡片页头、多源评分与游玩时长，介绍 / 角色 / 画廊 / 关联四个标签页和标签、制作方信息栏；按游戏已有的 VNDB / Bangumi / Steam 等 id 精确匹配条目，SQLite 缓存 |
+| [`kungal-theme`](examples/kungal-theme) | 按鲲 Galgame 的 KunUI 风格重新配色：淡紫调中性灰、几乎无描边的层级卡片、12px 圆角与鲲 Galgame 蓝，适配浅色与深色主题，默认保留自定义背景 |
 | [`pomodoro-overlay`](examples/pomodoro-overlay) | 游戏启动时弹出置顶悬浮窗，显示本次游玩时长与番茄钟专注 / 休息倒计时 |
 | [`whale-pet`](examples/whale-pet) | 窗口左下角的 Q 弹小鲸鱼，点击或按住有弹簧压扁动画和音效 |
 

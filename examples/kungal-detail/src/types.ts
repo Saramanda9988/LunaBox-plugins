@@ -1,0 +1,220 @@
+import type { Game } from 'lunabox';
+
+// NextMoe 开放 API v2（https://developer.nextmoe.dev/docs/v2）里本插件用到的字段。
+// 约定：id 都是十进制字符串；客户端必须忽略未知字段、容忍开放词表里没见过的取值，所以这里的枚举都留了 string 兜底。
+
+export type NmSexual = 'safe' | 'suggestive' | 'explicit' | (string & {});
+
+export interface NmImage {
+  url: string;
+  width?: number | null;
+  height?: number | null;
+  sexual?: NmSexual | null;
+  violence?: string | null;
+  source?: string;
+  caption?: string;
+}
+
+export type NmLocalized = Record<string, { value: string; is_machine?: boolean }>;
+
+export interface NmTitle {
+  lang: string;
+  title: string;
+  latin?: string | null;
+  /** official / alias / … */
+  title_kind?: string;
+  is_machine?: boolean;
+}
+
+export interface NmIntro {
+  lang: string;
+  value: string;
+  is_machine?: boolean;
+  source?: string;
+}
+
+export interface NmClaim {
+  site: string;
+  site_work_id: string;
+  state?: string;
+}
+
+/** 列表、关联里出现的作品（view=basic） */
+export interface NmWorkBasic {
+  id: string;
+  medium?: string;
+  display_name: string;
+  latin?: string | null;
+  localized?: NmLocalized;
+  olang?: string;
+  /** all_ages / r18 / … */
+  content_rating?: string;
+  release_date?: string | null;
+  /** day / month / year */
+  release_date_precision?: string | null;
+  release_status?: string;
+  cover?: NmImage | null;
+  banner?: NmImage | null;
+  claim?: NmClaim | null;
+}
+
+export interface NmCompany {
+  id: string;
+  display_name: string;
+  localized?: NmLocalized;
+  company_kind?: string;
+  /** developer / publisher / circle / … */
+  attribution_role?: string;
+  work_count?: number;
+  logo?: NmImage | null;
+}
+
+export interface NmRating {
+  source: string;
+  score: number | null;
+  vote_count?: number | null;
+  rank?: number | null;
+}
+
+export interface NmPlaytime {
+  source: string;
+  minutes: number | null;
+  vote_count?: number | null;
+}
+
+export interface NmPopularity {
+  source: string;
+  metric: string;
+  value: number;
+}
+
+export interface NmTag {
+  id: string | null;
+  display_name: string;
+  source?: string;
+  /** core / longtail / hidden / null */
+  tier?: string | null;
+  tag_kind?: string | null;
+  spoiler?: string;
+  is_sexual?: boolean;
+  work_count?: number | null;
+}
+
+export interface NmCreditName {
+  id: string;
+  display_name: string;
+  latin?: string | null;
+  localized?: NmLocalized;
+}
+
+export interface NmCreditGroup {
+  role_key: string;
+  role_name: string;
+  credits: NmCreditName[];
+}
+
+export interface NmCharacter {
+  id: string;
+  display_name: string;
+  latin?: string | null;
+  localized?: NmLocalized;
+  /** main / secondary / appears / … */
+  roster_role?: string;
+  spoiler?: string;
+  voices?: NmCreditName[];
+  image?: NmImage | null;
+  figure?: NmImage | null;
+}
+
+export interface NmRelation {
+  relation_type: string;
+  /** 服务端给出的中文短语，如「有续作」「被改编为」 */
+  phrase?: string;
+  work: NmWorkBasic;
+}
+
+export interface NmSeries {
+  id: string;
+  display_name: string;
+  member_count?: number;
+}
+
+export interface NmEngine {
+  id: string;
+  display_name: string;
+}
+
+export interface NmLink {
+  source: string;
+  url: string;
+}
+
+export interface NmRelease {
+  id: string;
+  date?: string | null;
+  platforms?: string[];
+  languages?: string[];
+  official?: boolean;
+  min_age?: number | null;
+}
+
+export interface NmRef {
+  source: string;
+  external_id: string;
+}
+
+/** GET /v2/catalog/works/{id}?view=full&include=… 的响应 */
+export interface NmWork extends NmWorkBasic {
+  titles?: NmTitle[];
+  refs?: NmRef[];
+  relations?: NmRelation[];
+  credits?: NmCreditGroup[];
+  releases?: NmRelease[];
+  popularity?: NmPopularity[];
+  ratings?: NmRating[];
+  tags?: NmTag[];
+  playtimes?: NmPlaytime[];
+  series?: NmSeries[];
+  intros?: NmIntro[];
+  covers?: NmImage[];
+  screenshots?: NmImage[];
+  characters?: NmCharacter[];
+  companies?: NmCompany[];
+  engines?: NmEngine[];
+  links?: NmLink[];
+}
+
+export interface NmList<T> {
+  items: T[];
+  missing?: string[];
+  next_cursor?: string;
+}
+
+export interface PluginConfig {
+  cacheTtlHours?: number;
+  autoSearch?: boolean;
+  blurSuggestive?: boolean;
+  spoiler?: 'none' | 'minor' | 'major';
+  apiKey?: string;
+}
+
+export type DetailLoadStatus = 'idle' | 'loading' | 'ready' | 'unmatched' | 'error';
+
+export interface DetailEntryState {
+  status: DetailLoadStatus;
+  workId: string;
+  manualBound: boolean;
+  detail: NmWork | null;
+  fetchedAt: number;
+  refreshing: boolean;
+  error: string;
+}
+
+export interface SlotRenderProps {
+  gameId: string;
+  game: Game;
+  blurNsfw?: boolean;
+  contentMaxWidth?: number;
+  /** 宿主隐藏顶栏时的顶部安全区 */
+  safeTop?: number;
+}

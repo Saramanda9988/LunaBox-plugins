@@ -28,17 +28,17 @@ ctx.theme.extend(defineThemePreset({
 | 文字 | `text`、`textStrong`、`textMuted`、`textFaint` |
 | 窗口骨架 | `appBg`、`topbarBg`、`topbarBorder`、`controlIcon`、`controlHover` |
 | 侧边栏 | `sidebarBg`、`sidebarBorder`、`navText`、`navHover`、`navActiveBg`、`navActive` |
-| 输入框（含文本域、数字输入、下拉选择、编辑页字段） | `inputBg`、`inputBorder`、`inputFocus`、`inputIcon`、`placeholder` |
+| 输入框（含文本域、数字输入、下拉选择、编辑页字段、弹窗里的输入框） | `inputBg`、`inputBorder`、`inputFocus`、`inputIcon`、`placeholder` |
 | 次要按钮 | `toolBtnBg`、`toolBtnBorder`、`toolBtnHover`、`toolBtnIcon`、`toolBtnText`、`toolBtnActiveBg`、`toolBtnActiveBorder`、`toolBtnActiveText` |
 | 主按钮（含开关打开态、启动按钮、弹窗确认） | `primaryBtn`、`primaryBtnHover`、`primaryBtnText` |
 | 强调色（选中、当前状态、加载指示、链接） | `accent`、`accentText`、`accentSoft`、`accentSoftText` |
 | 详情页标签栏 | `tabText`、`tabHover`、`tabActive`、`tabIndicator` |
 | 详情页工具栏图标按钮 | `actionBtnBg`、`actionBtnHover`、`actionBtnIcon`、`actionBtnIconHover`、`actionBtnRing`、`actionBtnRingOffset` |
-| 卡片与封面 | `cardBg`、`cardBorder`、`cardBorderHover`、`coverBg` |
+| 卡片与封面（含统计卡片、设置分区、备份 / 启动 / 进度 / 评价等面板里的卡片） | `cardBg`、`cardBorder`、`cardBorderHover`、`coverBg` |
 | 滚动条 | `scrollThumb`、`scrollThumbHover` |
-| 面板与分隔 | `panelBg`、`panelBorder`、`divider`、`sectionLabel` |
+| 面板与分隔（含弹窗、编辑页面板、日期 / 时间选择浮层） | `panelBg`、`panelBorder`、`divider`、`sectionLabel` |
 | 菜单与下拉列表 | `menuHover`、`menuText`、`menuSelected`、`menuCheck` |
-| 筛选标签 | `chipBg`、`chipText`、`chipHover`、`chipActiveBg`、`chipActiveText`、`chipRing` |
+| 筛选标签、分段切换（统计页的周 / 月 / 年；滑块用 `cardBg`，悬停文字用 `text`） | `chipBg`、`chipText`、`chipHover`、`chipActiveBg`、`chipActiveText`、`chipRing` |
 | 下拉选择框 | `selectBg`、`selectBorder`、`selectText` |
 | 列表与表格 | `listFocus`、`listSelected` |
 | 开关 | `switchOff`、`switchThumb` |

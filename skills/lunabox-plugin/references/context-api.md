@@ -94,7 +94,7 @@ interface MetadataResult {
 }
 
 ctx.metadata.search(name, opts?) / fetch(source, sourceId, opts?)   // 调用已有来源
-ctx.metadata.getAuthToken(source)                                   // 宿主代管的 OAuth 令牌，目前支持 'hikarinagi'
+ctx.metadata.getAuthToken(source)                                   // 宿主代管的 OAuth 令牌，目前支持 'hikarinagi'、'kungal'（未登录时为空串）
 ```
 
 ## 下载与导入
