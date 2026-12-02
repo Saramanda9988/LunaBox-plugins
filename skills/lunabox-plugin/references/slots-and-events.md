@@ -27,7 +27,7 @@ interface SlotDef {
 | `topbar.item` | 主窗口顶栏按钮 | `title`、`icon`、`onPress()` |
 | `library.add_menu` | 游戏库「添加游戏」下拉菜单 | `title`、`icon`、`onPress()` |
 | `library.toolbar` | 游戏库工具栏 | `mode`、`title`、`icon`、`onPress({ selectedGameIds })`（批量模式下是选中的游戏 id） |
-| `game.detail.hero` | 详情页顶部整块头图（接管原生头图） | `render({ game, gameId, blurNsfw, contentMaxWidth, safeTop })`、`hideTabs`；通常用 `HeroBanner` + `NativeSlot` |
+| `game.detail.hero` | 详情页顶部整块头图（接管原生头图） | `render({ game, gameId, blurNsfw, contentMaxWidth, safeTop })`、`hideTabs`；通常用 `HeroBanner` + `NativeSlot`；`plugin.json` 必须声明 `"exclusive": ["game"]` |
 | `game.detail.header` | 详情页原有页头下方的扩展区 | `render({ game, gameId, blurNsfw })` |
 | `game.detail.tab` | 详情页新标签页 | `title`、`icon`、`order`、`hideTabs`、`render({ game, gameId, blurNsfw })` |
 | `game.detail.aside` | 详情页右侧信息栏（窄窗口时移到底部） | `render({ game, gameId, blurNsfw })` |

@@ -22,5 +22,6 @@
   "homepage": "https://developer.nextmoe.dev/docs/v2",
   "icon": "assets/kungal-logo.webp",
   "license": "MIT",
-  "keywords": ["kungal", "nextmoe", "detail", "characters", "metadata"]
+  "keywords": ["kungal", "nextmoe", "detail", "characters", "metadata"],
+  "exclusive": ["game"]
 }

@@ -22,5 +22,6 @@
   "homepage": "https://ui.kungal.com/",
   "icon": "assets/kungal-logo.webp",
   "license": "MIT",
-  "keywords": ["kungal", "kunui", "theme", "palette"]
+  "keywords": ["kungal", "kunui", "theme", "palette"],
+  "exclusive": ["theme"]
 }

@@ -15,6 +15,20 @@
 | `icon` | | 插件目录内的图片路径（如 `assets/icon.svg`）或 MDI 图标名 |
 | `iconBg` | | 图标底色，如 `#fef2f2` |
 | `keywords` | | 关键词 |
+| `exclusive` | | 独占类别数组，同类插件同时只能启用一个，见下 |
+
+### `exclusive`：独占类别
+
+取值是宿主统一的枚举（写错、重复都会让清单校验失败）：
+
+- `theme`：完整主题，重新配色整个宿主。只改几项颜色、加字体或装饰的插件**不要**声明，它们能叠加在完整主题上（完整主题总是先应用）。
+- 以路由命名的页面类别，插件会改写该页大部分内容时**必须**声明：`home`（`/`）、`library`（`/library`）、`stats`（`/stats`）、`categories`（`/categories`）、`downloads`（`/downloads`）、`settings`（`/settings`）、`game`（`/game/{id}`）。
+
+启用一个插件时，宿主会自动停用同类别里已启用的其他插件并提示用户。注册 `game.detail.hero` 的插件必须声明 `"game"`，否则 `ctx.ui.slot` 直接抛错。
+
+```json
+{ "exclusive": ["theme"] }
+```
 
 依赖了新版宿主才有的事件、组件或属性时，提高 `engines.lunabox` 的下限。
 

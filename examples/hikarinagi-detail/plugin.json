@@ -21,5 +21,6 @@
   "homepage": "https://www.hikarinagi.org/developers/api/galgame.get",
   "icon": "assets/hikarinagi-icon.webp",
   "license": "MIT",
-  "keywords": ["hikarinagi", "detail", "layout", "screenshots", "metadata"]
+  "keywords": ["hikarinagi", "detail", "layout", "screenshots", "metadata"],
+  "exclusive": ["game"]
 }

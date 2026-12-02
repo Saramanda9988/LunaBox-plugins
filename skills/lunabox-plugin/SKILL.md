@@ -61,7 +61,7 @@ npm run release      # 压缩构建并打包 <id>-<version>.zip
 | 游戏库工具栏、批量操作 | `library.toolbar`（`mode: 'batch'` 时 `onPress({ selectedGameIds })`） |
 | 「添加游戏」菜单项 | `library.add_menu` |
 | 自定义设置界面 | `ctx.config.define`；复杂界面用 `settings.section` |
-| 改配色、圆角、字标、侧边栏材质 | `ctx.theme.extend(defineThemePreset({...}))`，见 [references/theme.md](references/theme.md) |
+| 改配色、圆角、字标、侧边栏材质 | `ctx.theme.extend(defineThemePreset({...}))`，见 [references/theme.md](references/theme.md)；完整主题在 `plugin.json` 声明 `"exclusive": ["theme"]` |
 | 角色立绘、水印等装饰层 | `ctx.theme.registerDecoration` 或 `app.decoration` 插槽 |
 | 新的刮削来源 | `ctx.metadata.registerSource({ id, name, fetch, search, ... })` |
 | 改写刮削结果、搜索词 | `ctx.on('metadata/after-fetch' / 'metadata/before-search')` |

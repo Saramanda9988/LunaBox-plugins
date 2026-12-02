@@ -22,5 +22,6 @@
   "homepage": "https://hinaui.dev/",
   "icon": "assets/hikarinagi-icon.webp",
   "license": "MIT",
-  "keywords": ["hikarinagi", "hina", "theme", "palette"]
+  "keywords": ["hikarinagi", "hina", "theme", "palette"],
+  "exclusive": ["theme"]
 }
