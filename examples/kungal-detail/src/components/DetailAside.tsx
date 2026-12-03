@@ -74,7 +74,11 @@ export function createDetailAside(ctx: Context, store: DetailStore) {
         <Column k="aside-empty" gap="sm" width="full">
           <Text text="鲲 Galgame" size="sm" weight="semibold" tone="strong" />
           <Text
-            text={state.status === 'error' ? state.error : '没有匹配到条目，可在页头点击「手动关联」。'}
+            text={
+              state.status === 'error'
+                ? state.error
+                : '没有匹配到条目，可在「编辑 → 元数据来源」中添加「鲲 Galgame」来源 ID。'
+            }
             size="xs"
             tone={state.status === 'error' ? 'danger' : 'muted'}
           />

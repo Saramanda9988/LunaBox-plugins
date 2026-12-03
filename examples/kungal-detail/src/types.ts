@@ -190,6 +190,130 @@ export interface NmList<T> {
   next_cursor?: string;
 }
 
+// ---------- 攻略（GET /v2/catalog/walkthroughs & /v2/catalog/walkthroughs/{id}） ----------
+
+export interface NmWalkthroughCharacter {
+  key: string;
+  name: string;
+  character_id?: string | null;
+  display_name?: string | null;
+  localized?: NmLocalized;
+}
+
+export interface NmWalkthroughRelease {
+  id?: string;
+  display_name?: string;
+  date?: string | null;
+  platforms?: string[];
+  languages?: string[];
+}
+
+export interface NmWalkthroughSection {
+  key: string;
+  title: string;
+  localized?: NmLocalized;
+  character_keys?: string[];
+}
+
+export interface NmWalkthroughLegend {
+  text: string;
+  localized?: NmLocalized;
+}
+
+export interface NmWalkthroughEntry {
+  key: string;
+  label: string;
+  localized?: NmLocalized;
+  unlocked_by_ending_key?: string | null;
+}
+
+export interface NmWalkthroughSave {
+  key: string;
+  label: string;
+  localized?: NmLocalized;
+}
+
+export interface NmWalkthroughEnding {
+  key: string;
+  name: string;
+  localized?: NmLocalized;
+  /** heroine / true / normal / bad / … */
+  ending_type?: string;
+  /** heroine / common / … */
+  route_type?: string;
+  /** happy / true / normal / bad / … */
+  outcome?: string;
+  after?: boolean;
+  other?: boolean;
+  other_label?: string | null;
+  character_keys?: string[];
+}
+
+export interface NmWalkthroughNodeRef {
+  /** entry / save / ending / collect / open / … */
+  node_type: string;
+  key?: string | null;
+}
+
+export interface NmWalkthroughAlternative {
+  text: string;
+  localized?: NmLocalized;
+}
+
+export interface NmWalkthroughStep {
+  /** heading / choice / action / save / note / … */
+  step_type: string;
+  text?: string | null;
+  localized?: NmLocalized;
+  alternatives?: NmWalkthroughAlternative[];
+  remark?: string | null;
+  remark_localized?: NmLocalized;
+  achievement?: boolean;
+  save_key?: string | null;
+}
+
+export interface NmWalkthroughSegment {
+  key: string;
+  section_key?: string | null;
+  from_node: NmWalkthroughNodeRef;
+  to_node: NmWalkthroughNodeRef;
+  condition?: string | null;
+  condition_localized?: NmLocalized;
+  requires_ending_keys?: string[];
+  steps?: NmWalkthroughStep[];
+}
+
+export interface NmWalkthroughChart {
+  sections?: NmWalkthroughSection[];
+  legend?: NmWalkthroughLegend[];
+  entries?: NmWalkthroughEntry[];
+  saves?: NmWalkthroughSave[];
+  endings?: NmWalkthroughEnding[];
+  segments?: NmWalkthroughSegment[];
+}
+
+export interface NmWalkthroughSummary {
+  id: string;
+  work_id: string;
+  work_content_limit?: string;
+  work_route_hints?: boolean;
+  source?: string;
+  source_url?: string | null;
+  source_author?: string | null;
+  source_updated_on?: string | null;
+  lang?: string;
+  release?: NmWalkthroughRelease | null;
+  characters?: NmWalkthroughCharacter[];
+  ending_count?: number;
+  save_count?: number;
+  segment_count?: number;
+  updated_at?: string;
+}
+
+export interface NmWalkthrough extends NmWalkthroughSummary {
+  chart?: NmWalkthroughChart;
+}
+
 export interface PluginConfig {
   cacheTtlHours?: number;
   autoSearch?: boolean;
@@ -203,8 +327,24 @@ export type DetailLoadStatus = 'idle' | 'loading' | 'ready' | 'unmatched' | 'err
 export interface DetailEntryState {
   status: DetailLoadStatus;
   workId: string;
-  manualBound: boolean;
+  sourceSig: string;
   detail: NmWork | null;
+  fetchedAt: number;
+  refreshing: boolean;
+  error: string;
+}
+
+export interface WalkthroughListState {
+  status: 'idle' | 'loading' | 'ready' | 'error';
+  items: NmWalkthroughSummary[];
+  fetchedAt: number;
+  refreshing: boolean;
+  error: string;
+}
+
+export interface WalkthroughDetailState {
+  status: 'idle' | 'loading' | 'ready' | 'error';
+  detail: NmWalkthrough | null;
   fetchedAt: number;
   refreshing: boolean;
   error: string;

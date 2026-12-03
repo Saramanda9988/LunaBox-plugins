@@ -1,6 +1,15 @@
 import type { Context, Game } from 'lunabox';
 import { collectExternalRefs, normalizeText } from './format';
-import type { NmList, NmRef, NmTitle, NmWork, NmWorkBasic, PluginConfig } from './types';
+import type {
+  NmList,
+  NmRef,
+  NmTitle,
+  NmWalkthrough,
+  NmWalkthroughSummary,
+  NmWork,
+  NmWorkBasic,
+  PluginConfig,
+} from './types';
 
 const API_BASE = 'https://api.nextmoe.dev/v2';
 
@@ -196,7 +205,31 @@ export function createNextMoeApi(ctx: Context) {
     return list.items || [];
   }
 
-  return { fetchWork, matchGame, searchWorks, listSeriesWorks };
+  /** 作品的全部攻略索引（不含 chart，按需在攻略页加载） */
+  async function listWalkthroughs(workId: string): Promise<NmWalkthroughSummary[]> {
+    const list = await request<NmList<NmWalkthroughSummary>>('/catalog/walkthroughs', {
+      work_id: workId,
+      nsfw: 'true',
+      limit: '20',
+    });
+    return list.items || [];
+  }
+
+  /** 单篇攻略完整数据（含 chart：分支选项、存档点与结局） */
+  async function fetchWalkthrough(walkthroughId: string): Promise<NmWalkthrough> {
+    try {
+      return await request<NmWalkthrough>(`/catalog/walkthroughs/${encodeURIComponent(walkthroughId)}`, {
+        nsfw: 'true',
+      });
+    } catch (err) {
+      if (err instanceof NextMoeError && err.status === 404) {
+        throw new NextMoeError(`鲲 Galgame 上没有攻略 #${walkthroughId}`, 404, err.code, '');
+      }
+      throw err;
+    }
+  }
+
+  return { fetchWork, matchGame, searchWorks, listSeriesWorks, listWalkthroughs, fetchWalkthrough };
 }
 
 export type NextMoeApi = ReturnType<typeof createNextMoeApi>;

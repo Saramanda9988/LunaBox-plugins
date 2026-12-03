@@ -64,6 +64,27 @@ function directWorkId(game) {
   }
   return "";
 }
+function sourceSignature(game) {
+  if (!game) return "";
+  const direct = directWorkId(game);
+  const refs = collectExternalRefs(game).slice().sort().join(",");
+  return `${direct}|${refs}`;
+}
+var WALKTHROUGH_SOURCE_LABEL = {
+  seiya: "\u8AA0\u4E5F\u306E\u90E8\u5C4B",
+  sagaoz_foolmaker: "sagaoz"
+};
+function walkthroughSourceLabel(source, sourceUrl) {
+  const key = String(source || "").trim();
+  if (key && WALKTHROUGH_SOURCE_LABEL[key]) return WALKTHROUGH_SOURCE_LABEL[key];
+  if (sourceUrl) {
+    try {
+      return new URL(sourceUrl).hostname.replace(/^www\./, "");
+    } catch {
+    }
+  }
+  return key || "\u539F\u653B\u7565\u9875";
+}
 function workPageUrl(work) {
   if (!work) return "";
   if (work.claim && work.claim.site === "kungal" && work.claim.site_work_id) {
@@ -411,7 +432,27 @@ function createNextMoeApi(ctx) {
     });
     return list.items || [];
   }
-  return { fetchWork, matchGame, searchWorks, listSeriesWorks };
+  async function listWalkthroughs(workId) {
+    const list = await request("/catalog/walkthroughs", {
+      work_id: workId,
+      nsfw: "true",
+      limit: "20"
+    });
+    return list.items || [];
+  }
+  async function fetchWalkthrough(walkthroughId) {
+    try {
+      return await request(`/catalog/walkthroughs/${encodeURIComponent(walkthroughId)}`, {
+        nsfw: "true"
+      });
+    } catch (err) {
+      if (err instanceof NextMoeError && err.status === 404) {
+        throw new NextMoeError(`\u9CB2 Galgame \u4E0A\u6CA1\u6709\u653B\u7565 #${walkthroughId}`, 404, err.code, "");
+      }
+      throw err;
+    }
+  }
+  return { fetchWork, matchGame, searchWorks, listSeriesWorks, listWalkthroughs, fetchWalkthrough };
 }
 
 // lunabox-plugins/examples/kungal-detail/src/components/CharactersTab.tsx
@@ -501,33 +542,20 @@ function StatusView({
       {
         icon: failed ? "cloud-alert-outline" : "link-variant-off",
         title: failed ? `\u83B7\u53D6\u9CB2 Galgame ${what}\u5931\u8D25` : "\u6CA1\u6709\u5339\u914D\u5230\u9CB2 Galgame \u6761\u76EE",
-        description: failed ? state.error : "\u6309\u6E38\u620F\u5DF2\u6709\u7684 VNDB / Bangumi / Steam \u7B49 id \u548C\u540D\u79F0\u90FD\u6CA1\u6709\u627E\u5230\u5BF9\u5E94\u6761\u76EE\uFF0C\u53EF\u4EE5\u624B\u52A8\u9009\u62E9\u3002"
+        description: failed ? state.error : "\u672A\u80FD\u6309\u6E38\u620F\u73B0\u6709\u7684\u5916\u90E8 ID \u6216\u540D\u79F0\u627E\u5230\u5BF9\u5E94\u6761\u76EE\u3002\u8BF7\u524D\u5F80\u300C\u7F16\u8F91 \u2192 \u5143\u6570\u636E\u6765\u6E90\u300D\u6DFB\u52A0\u300C\u9CB2 Galgame\u300D\u7684\u6E38\u620F ID\uFF08\u6216\u8865\u5145 VNDB / Bangumi / Steam \u7B49\u6765\u6E90 ID\uFF09\u540E\u91CD\u65B0\u5339\u914D\u3002"
       }
     ),
-    /* @__PURE__ */ jsxs(Row, { gap: "sm", align: "center", children: [
-      /* @__PURE__ */ jsx(
-        Button,
-        {
-          k: `${k}-bind`,
-          label: "\u624B\u52A8\u5173\u8054",
-          icon: "link-variant",
-          variant: "primary",
-          size: "sm",
-          onPress: () => store.bindInteractively(game)
-        }
-      ),
-      /* @__PURE__ */ jsx(
-        Button,
-        {
-          k: `${k}-retry`,
-          label: "\u91CD\u65B0\u5339\u914D",
-          icon: "refresh",
-          variant: "secondary",
-          size: "sm",
-          onPress: () => store.loadGame(game, { force: true })
-        }
-      )
-    ] })
+    /* @__PURE__ */ jsx(Row, { gap: "sm", align: "center", children: /* @__PURE__ */ jsx(
+      Button,
+      {
+        k: `${k}-retry`,
+        label: "\u91CD\u65B0\u5339\u914D",
+        icon: "refresh",
+        variant: "secondary",
+        size: "sm",
+        onPress: () => store.loadGame(game, { force: true })
+      }
+    ) })
   ] });
 }
 
@@ -679,7 +707,7 @@ function createDetailAside(ctx, store) {
         /* @__PURE__ */ jsx3(
           Text3,
           {
-            text: state.status === "error" ? state.error : "\u6CA1\u6709\u5339\u914D\u5230\u6761\u76EE\uFF0C\u53EF\u5728\u9875\u5934\u70B9\u51FB\u300C\u624B\u52A8\u5173\u8054\u300D\u3002",
+            text: state.status === "error" ? state.error : "\u6CA1\u6709\u5339\u914D\u5230\u6761\u76EE\uFF0C\u53EF\u5728\u300C\u7F16\u8F91 \u2192 \u5143\u6570\u636E\u6765\u6E90\u300D\u4E2D\u6DFB\u52A0\u300C\u9CB2 Galgame\u300D\u6765\u6E90 ID\u3002",
             size: "xs",
             tone: state.status === "error" ? "danger" : "muted"
           }
@@ -851,7 +879,7 @@ function createGalleryTab(store) {
 }
 
 // lunabox-plugins/examples/kungal-detail/src/components/HeaderCard.tsx
-import { Badge, Box as Box3, Column as Column5, Icon as Icon2, IconButton, NativeSlot, Row as Row4, Skeleton as Skeleton3, Text as Text5, Button as Button3 } from "lunabox";
+import { Badge, Box as Box3, Column as Column5, Icon as Icon2, IconButton, NativeSlot, Row as Row4, Skeleton as Skeleton3, Text as Text5 } from "lunabox";
 import { jsx as jsx5, jsxs as jsxs5 } from "lunabox/jsx-runtime";
 var COVER_W = 200;
 var CARD_PAD = 20;
@@ -937,20 +965,9 @@ function createHeaderCard(ctx, store) {
         /* @__PURE__ */ jsx5(
           Text5,
           {
-            text: state.status === "error" ? state.error : "\u6CA1\u6709\u5339\u914D\u5230\u9CB2 Galgame \u6761\u76EE",
+            text: state.status === "error" ? state.error : "\u6CA1\u6709\u5339\u914D\u5230\u9CB2 Galgame \u6761\u76EE\uFF0C\u8BF7\u5728\u300C\u7F16\u8F91 \u2192 \u5143\u6570\u636E\u6765\u6E90\u300D\u4E2D\u6DFB\u52A0\u300C\u9CB2 Galgame\u300D\u6765\u6E90 ID",
             size: "sm",
             tone: "muted"
-          }
-        ),
-        /* @__PURE__ */ jsx5(
-          Button3,
-          {
-            k: "kg-hero-bind",
-            label: "\u624B\u52A8\u5173\u8054",
-            icon: "link-variant",
-            variant: "ghost",
-            size: "sm",
-            onPress: () => store.bindInteractively(game)
           }
         )
       ] });
@@ -986,8 +1003,7 @@ function createHeaderCard(ctx, store) {
                       /* @__PURE__ */ jsxs5(Row4, { gap: "sm", align: "center", wrap: true, children: [
                         /* @__PURE__ */ jsx5(Text5, { text: title, size: "2xl", weight: "bold", tone: "strong", selectable: true }),
                         work?.content_rating === "r18" ? /* @__PURE__ */ jsx5(Badge, { label: "R18", tone: "danger" }) : null,
-                        work && work.release_status && work.release_status !== "released" ? /* @__PURE__ */ jsx5(Badge, { label: "\u672A\u53D1\u552E", tone: "warning" }) : null,
-                        state.manualBound ? /* @__PURE__ */ jsx5(Badge, { label: "\u624B\u52A8\u5173\u8054", tone: "brand", icon: "link-variant" }) : null
+                        work && work.release_status && work.release_status !== "released" ? /* @__PURE__ */ jsx5(Badge, { label: "\u672A\u53D1\u552E", tone: "warning" }) : null
                       ] }),
                       subtitle ? /* @__PURE__ */ jsx5(Text5, { text: subtitle, size: "sm", tone: "muted", selectable: true }) : null
                     ] }),
@@ -1002,16 +1018,6 @@ function createHeaderCard(ctx, store) {
                           onPress: () => ctx.shell.openURL(pageUrl)
                         }
                       ) : null,
-                      /* @__PURE__ */ jsx5(
-                        IconButton,
-                        {
-                          k: "kg-hero-bind-btn",
-                          icon: "link-variant",
-                          size: "sm",
-                          label: "\u66F4\u6362\u5173\u8054\u7684\u9CB2 Galgame \u6761\u76EE",
-                          onPress: () => store.bindInteractively(game)
-                        }
-                      ),
                       /* @__PURE__ */ jsx5(
                         IconButton,
                         {
@@ -1256,6 +1262,863 @@ function createRelationsTab(ctx, store) {
   };
 }
 
+// lunabox-plugins/examples/kungal-detail/src/components/WalkthroughTab.tsx
+import { Badge as Badge2, Box as Box5, Button as Button3, Column as Column8, Divider as Divider3, Empty as Empty2, Icon as Icon3, IconButton as IconButton2, Image as Image5, Row as Row6, Skeleton as Skeleton4, Text as Text8, useEffect as useEffect5, useState as useState5 } from "lunabox";
+import { jsx as jsx8, jsxs as jsxs8 } from "lunabox/jsx-runtime";
+var COMMON_ROUTE_KEY = "__common__";
+var ALL_SECTIONS_KEY = "__all__";
+var STEP_PAGE_SIZE = 50;
+var CHAR_CARD_W = 112;
+var CHAR_AVATAR_H = 112;
+var ZH_ORDER = ["zh-Hans", "zh-Hant"];
+function resolveText(original, localized, mode) {
+  const orig = String(original || "").trim();
+  const zh = pickLocalized(localized, ZH_ORDER).trim();
+  if (!orig && !zh) return { primary: "", secondary: "" };
+  if (!zh || zh === orig || mode === "original") {
+    return { primary: orig || zh, secondary: "" };
+  }
+  if (mode === "zh") {
+    return { primary: zh, secondary: "" };
+  }
+  return { primary: zh, secondary: orig };
+}
+function hasAnyLocalized(chart) {
+  if (!chart) return false;
+  const checkLoc = (loc) => Boolean(pickLocalized(loc, ZH_ORDER));
+  for (const s of chart.sections || []) if (checkLoc(s.localized)) return true;
+  for (const e of chart.endings || []) if (checkLoc(e.localized)) return true;
+  for (const sv of chart.saves || []) if (checkLoc(sv.localized)) return true;
+  for (const seg of chart.segments || []) {
+    if (checkLoc(seg.condition_localized)) return true;
+    for (const st of seg.steps || []) {
+      if (checkLoc(st.localized) || checkLoc(st.remark_localized)) return true;
+    }
+  }
+  return false;
+}
+function buildChartIndex(wt, order) {
+  const chart = wt.chart || {};
+  const sectionMap = /* @__PURE__ */ new Map();
+  const entryMap = /* @__PURE__ */ new Map();
+  const saveMap = /* @__PURE__ */ new Map();
+  const endingMap = /* @__PURE__ */ new Map();
+  const saveOriginSection = /* @__PURE__ */ new Map();
+  for (const s of chart.sections || []) sectionMap.set(s.key, s);
+  for (const e of chart.entries || []) entryMap.set(e.key, e);
+  for (const sv of chart.saves || []) saveMap.set(sv.key, sv);
+  for (const end of chart.endings || []) endingMap.set(end.key, end);
+  const segments = chart.segments || [];
+  for (const seg of segments) {
+    for (const st of seg.steps || []) {
+      if (st.step_type === "save" && st.save_key && !saveOriginSection.has(st.save_key)) {
+        saveOriginSection.set(st.save_key, seg.section_key || "");
+      }
+    }
+  }
+  const chars = wt.characters || [];
+  const charBuckets = /* @__PURE__ */ new Map();
+  for (const c of chars) {
+    const label = pickLocalized(c.localized, order) || c.display_name || c.name;
+    charBuckets.set(c.key, {
+      key: c.key,
+      name: label,
+      originalName: c.display_name || c.name,
+      characterId: String(c.character_id || ""),
+      isCommon: false,
+      endings: [],
+      segments: []
+    });
+  }
+  const commonBucket = {
+    key: COMMON_ROUTE_KEY,
+    name: "\u5171\u901A / \u5176\u4ED6",
+    originalName: "",
+    characterId: "",
+    isCommon: true,
+    endings: [],
+    segments: []
+  };
+  for (const end of chart.endings || []) {
+    const keys = (end.character_keys || []).filter((k) => charBuckets.has(k));
+    if (keys.length === 0) {
+      commonBucket.endings.push(end);
+    } else {
+      for (const k of keys) charBuckets.get(k).endings.push(end);
+    }
+  }
+  for (const seg of segments) {
+    let owners = [];
+    if (seg.to_node?.node_type === "ending" && seg.to_node.key) {
+      const end = endingMap.get(seg.to_node.key);
+      owners = (end?.character_keys || []).filter((k) => charBuckets.has(k));
+    } else if (seg.section_key) {
+      const sec = sectionMap.get(seg.section_key);
+      const secChars = (sec?.character_keys || []).filter((k) => charBuckets.has(k));
+      if (secChars.length === 1) owners = secChars;
+    }
+    if (owners.length === 0) {
+      commonBucket.segments.push(seg);
+    } else {
+      for (const k of owners) charBuckets.get(k).segments.push(seg);
+    }
+  }
+  const routes = [...charBuckets.values()];
+  if (commonBucket.endings.length > 0 || commonBucket.segments.length > 0 || routes.length === 0) {
+    routes.push(commonBucket);
+  }
+  return { sectionMap, entryMap, saveMap, endingMap, saveOriginSection, routes };
+}
+function endingTone(end) {
+  const outcome = String(end?.outcome || end?.ending_type || "").toLowerCase();
+  if (outcome === "true") return "brand";
+  if (outcome === "happy" || outcome === "good") return "success";
+  if (outcome === "bad") return "danger";
+  return "default";
+}
+function endingTagText(end) {
+  if (!end) return "";
+  const outcome = String(end.outcome || "").toLowerCase();
+  const type = String(end.ending_type || "").toLowerCase();
+  if (type === "true" || outcome === "true") return "TRUE";
+  if (outcome === "bad" || type === "bad") return "BAD";
+  if (end.after) return "AFTER";
+  if (end.other && end.other_label) return end.other_label;
+  return "";
+}
+function walkthroughOptionLabel(item, idx) {
+  const parts = [];
+  if (item.release?.display_name) parts.push(item.release.display_name);
+  else parts.push(walkthroughSourceLabel(item.source, item.source_url));
+  if (item.lang) parts.push(languageLabel(item.lang));
+  if (Number(item.ending_count) > 0) parts.push(`${item.ending_count} \u7ED3\u5C40`);
+  return parts.length > 0 ? parts.join(" \xB7 ") : `\u653B\u7565 ${idx + 1}`;
+}
+function createWalkthroughTab(ctx, store) {
+  return function WalkthroughTab({ game, blurNsfw }) {
+    const state = store.useGameDetail(game);
+    const work = state.detail;
+    const gameId = game?.id ? String(game.id) : "";
+    const workId = work?.id || state.workId || "";
+    const order = langOrder(ctx.i18n.getLanguage());
+    const cfg = store.getConfig();
+    const listState = store.useWalkthroughList(workId);
+    const [selectedWtId, setSelectedWtId] = useState5("");
+    const activeWtSummary = listState.items.find((it) => it.id === selectedWtId) || listState.items[0] || null;
+    const activeWtId = activeWtSummary?.id || "";
+    const wtState = store.useWalkthrough(activeWtId);
+    const [viewMode, setViewMode] = useState5("character");
+    const [langMode, setLangMode] = useState5("bilingual");
+    const [selectedRoute, setSelectedRoute] = useState5("");
+    const [selectedSection, setSelectedSection] = useState5(ALL_SECTIONS_KEY);
+    const [choicesOnly, setChoicesOnly] = useState5(false);
+    const [expandedSegs, setExpandedSegs] = useState5({});
+    const [stepLimits, setStepLimits] = useState5({});
+    const [revealedChars, setRevealedChars] = useState5({});
+    useEffect5(() => {
+      setSelectedWtId("");
+      setSelectedRoute("");
+      setSelectedSection(ALL_SECTIONS_KEY);
+      setExpandedSegs({});
+      setStepLimits({});
+      setRevealedChars({});
+    }, [gameId, workId]);
+    useEffect5(() => {
+      setSelectedRoute("");
+      setSelectedSection(ALL_SECTIONS_KEY);
+      setExpandedSegs({});
+      setStepLimits({});
+    }, [activeWtId]);
+    if (!work) {
+      return /* @__PURE__ */ jsx8(StatusView, { k: "wt", state, store, game, what: "\u653B\u7565" });
+    }
+    const handleRefresh = () => {
+      if (!workId) return;
+      void store.loadWalkthroughList(workId, { force: true });
+      if (activeWtId) void store.loadWalkthrough(activeWtId, { force: true });
+    };
+    if (listState.status === "loading" || listState.status === "idle") {
+      return /* @__PURE__ */ jsxs8(Column8, { k: `wt-loading-${workId}`, gap: "md", width: "full", children: [
+        /* @__PURE__ */ jsx8(SectionTitle, { k: "wt-title-loading", title: "\u6E38\u620F\u653B\u7565" }),
+        /* @__PURE__ */ jsx8(Text8, { text: "\u6B63\u5728\u4ECE\u9CB2 Galgame \u52A0\u8F7D\u653B\u7565\u2026", size: "sm", tone: "muted" }),
+        /* @__PURE__ */ jsx8(Skeleton4, { lines: 6, height: 16 })
+      ] });
+    }
+    if (listState.status === "error" && listState.items.length === 0) {
+      return /* @__PURE__ */ jsxs8(Column8, { k: `wt-err-${workId}`, gap: "md", width: "full", align: "center", children: [
+        /* @__PURE__ */ jsx8(
+          Empty2,
+          {
+            icon: "cloud-alert-outline",
+            title: "\u83B7\u53D6\u9CB2 Galgame \u653B\u7565\u5931\u8D25",
+            description: listState.error
+          }
+        ),
+        /* @__PURE__ */ jsx8(
+          Button3,
+          {
+            k: "wt-list-retry",
+            label: "\u91CD\u8BD5",
+            icon: "refresh",
+            variant: "secondary",
+            size: "sm",
+            onPress: handleRefresh
+          }
+        )
+      ] });
+    }
+    if (listState.items.length === 0) {
+      return /* @__PURE__ */ jsxs8(Column8, { k: `wt-empty-${workId}`, gap: "md", width: "full", children: [
+        /* @__PURE__ */ jsx8(
+          SectionTitle,
+          {
+            k: "wt-title-empty",
+            title: "\u6E38\u620F\u653B\u7565",
+            extra: /* @__PURE__ */ jsx8(
+              IconButton2,
+              {
+                k: "wt-empty-refresh",
+                icon: "refresh",
+                size: "sm",
+                label: "\u91CD\u65B0\u68C0\u67E5\u653B\u7565",
+                disabled: listState.refreshing,
+                onPress: handleRefresh
+              }
+            )
+          }
+        ),
+        /* @__PURE__ */ jsx8(
+          Empty2,
+          {
+            icon: "text-box-search-outline",
+            title: "\u6682\u65E0\u653B\u7565",
+            description: "\u9CB2 Galgame \u6682\u672A\u6536\u5F55\u8FD9\u90E8\u4F5C\u54C1\u7684\u5206\u652F\u653B\u7565\u3002"
+          }
+        )
+      ] });
+    }
+    const wt = wtState.detail;
+    if (!wt) {
+      if (wtState.status === "error") {
+        return /* @__PURE__ */ jsxs8(Column8, { k: `wt-detail-err-${activeWtId}`, gap: "md", width: "full", align: "center", children: [
+          /* @__PURE__ */ jsx8(
+            Empty2,
+            {
+              icon: "cloud-alert-outline",
+              title: "\u83B7\u53D6\u653B\u7565\u8BE6\u60C5\u5931\u8D25",
+              description: wtState.error
+            }
+          ),
+          /* @__PURE__ */ jsx8(
+            Button3,
+            {
+              k: "wt-detail-retry",
+              label: "\u91CD\u8BD5",
+              icon: "refresh",
+              variant: "secondary",
+              size: "sm",
+              onPress: () => store.loadWalkthrough(activeWtId, { force: true })
+            }
+          )
+        ] });
+      }
+      return /* @__PURE__ */ jsxs8(Column8, { k: `wt-detail-loading-${activeWtId}`, gap: "md", width: "full", children: [
+        /* @__PURE__ */ jsx8(SectionTitle, { k: "wt-title-detail-loading", title: "\u6E38\u620F\u653B\u7565" }),
+        /* @__PURE__ */ jsx8(Text8, { text: "\u6B63\u5728\u52A0\u8F7D\u9009\u9879\u4E0E\u8DEF\u7EBF\u7ED3\u6784\u2026", size: "sm", tone: "muted" }),
+        /* @__PURE__ */ jsx8(Skeleton4, { lines: 8, height: 16 })
+      ] });
+    }
+    const chart = wt.chart || {};
+    const index = buildChartIndex(wt, order);
+    const hasChars = (wt.characters || []).length > 0;
+    const effectiveView = hasChars ? viewMode : "order";
+    const hasTranslations = hasAnyLocalized(chart);
+    const effectiveLang = hasTranslations ? langMode : "original";
+    const workCharMap = /* @__PURE__ */ new Map();
+    for (const wc of work.characters || []) {
+      if (wc?.id) workCharMap.set(String(wc.id), wc);
+    }
+    const activeRoute = index.routes.find((r) => r.key === selectedRoute) || index.routes[0];
+    const sections = chart.sections || [];
+    const allSegments = chart.segments || [];
+    const activeSectionKey = selectedSection === ALL_SECTIONS_KEY || sections.some((s) => s.key === selectedSection) ? selectedSection : sections[0]?.key || ALL_SECTIONS_KEY;
+    const effectiveSectionKey = effectiveView === "order" && activeSectionKey === ALL_SECTIONS_KEY && sections.length > 1 && allSegments.length > 8 ? sections[0].key : activeSectionKey;
+    const visibleSegments = effectiveView === "character" ? activeRoute?.segments || [] : effectiveSectionKey === ALL_SECTIONS_KEY ? allSegments : allSegments.filter((s) => s.section_key === effectiveSectionKey);
+    const totalVisibleSteps = visibleSegments.reduce((sum, s) => sum + (s.steps?.length || 0), 0);
+    const autoExpandAll = visibleSegments.length <= 3 && totalVisibleSteps <= 80;
+    const isExpanded = (seg, idx) => {
+      if (seg.key in expandedSegs) return Boolean(expandedSegs[seg.key]);
+      if (autoExpandAll) return true;
+      return idx === 0;
+    };
+    const toggleSeg = (segKey, currentlyOpen) => {
+      setExpandedSegs((prev) => ({ ...prev, [segKey]: !currentlyOpen }));
+    };
+    const formatNodeLabel = (nodeType, key) => {
+      if (nodeType === "entry") {
+        const entry = key ? index.entryMap.get(key) : void 0;
+        if (entry) return resolveText(entry.label, entry.localized, effectiveLang);
+        return { primary: "\u4ECE\u5934\u5F00\u59CB", secondary: "" };
+      }
+      if (nodeType === "save") {
+        const save = key ? index.saveMap.get(key) : void 0;
+        if (save) return resolveText(save.label, save.localized, effectiveLang);
+        return { primary: key || "\u5B58\u6863\u70B9", secondary: "" };
+      }
+      if (nodeType === "ending") {
+        const end = key ? index.endingMap.get(key) : void 0;
+        if (end) return resolveText(end.name, end.localized, effectiveLang);
+        return { primary: key || "\u7ED3\u5C40", secondary: "" };
+      }
+      if (nodeType === "collect") return { primary: "CG / \u8981\u7D20\u56DE\u6536", secondary: "" };
+      if (nodeType === "open") return { primary: "\u7EE7\u7EED\u540E\u7EED\u8DEF\u7EBF", secondary: "" };
+      return { primary: key || nodeType || "\u8282\u70B9", secondary: "" };
+    };
+    const renderStep = (step, idx, choiceNum, segKey) => {
+      const k = `st-${segKey}-${idx}`;
+      if (step.step_type === "heading") {
+        const t2 = resolveText(step.text, step.localized, effectiveLang);
+        if (!t2.primary) return null;
+        return /* @__PURE__ */ jsxs8(
+          Row6,
+          {
+            gap: 6,
+            align: "center",
+            width: "full",
+            marginTop: idx > 0 ? 6 : 0,
+            paddingY: 2,
+            borderBottom: true,
+            borderColor: "divider",
+            children: [
+              /* @__PURE__ */ jsx8(Text8, { text: t2.primary, size: "xs", weight: "bold", tone: "muted", selectable: true }),
+              t2.secondary ? /* @__PURE__ */ jsx8(Text8, { text: t2.secondary, size: "xs", tone: "faint", selectable: true }) : null
+            ]
+          },
+          k
+        );
+      }
+      if (step.step_type === "save") {
+        const sv = step.save_key ? index.saveMap.get(step.save_key) : void 0;
+        const t2 = sv ? resolveText(sv.label, sv.localized, effectiveLang) : resolveText(step.text || step.save_key || "\u5B58\u6863\u70B9", step.localized, effectiveLang);
+        return /* @__PURE__ */ jsxs8(
+          Row6,
+          {
+            gap: 8,
+            align: "center",
+            width: "full",
+            paddingX: 10,
+            paddingY: 6,
+            radius: 8,
+            background: "accentSoft",
+            children: [
+              /* @__PURE__ */ jsx8(Icon3, { name: "content-save-outline", size: 14, color: "accentSoftText" }),
+              /* @__PURE__ */ jsxs8(Column8, { grow: 1, basis: 0, minWidth: 0, gap: 1, children: [
+                /* @__PURE__ */ jsx8(
+                  Text8,
+                  {
+                    text: `\u5B58\u6863\u70B9\uFF1A${t2.primary}`,
+                    size: "xs",
+                    weight: "semibold",
+                    color: "accentSoftText",
+                    selectable: true
+                  }
+                ),
+                t2.secondary ? /* @__PURE__ */ jsx8(Text8, { text: t2.secondary, size: "xs", tone: "muted", selectable: true }) : null
+              ] })
+            ]
+          },
+          k
+        );
+      }
+      if (step.step_type === "choice") {
+        const t2 = resolveText(step.text, step.localized, effectiveLang);
+        const remark = step.remark ? resolveText(step.remark, step.remark_localized, effectiveLang) : null;
+        const alts = (step.alternatives || []).map((a) => resolveText(a.text, a.localized, effectiveLang).primary).filter(Boolean);
+        const extraLine = [
+          alts.length > 0 ? `\u53EF\u9009\u66FF\u4EE3\uFF1A${alts.join(" / ")}` : "",
+          remark?.primary ? `\u5907\u6CE8\uFF1A${remark.primary}` : ""
+        ].filter(Boolean).join(" \xB7 ");
+        return /* @__PURE__ */ jsxs8(
+          Row6,
+          {
+            gap: 8,
+            align: "start",
+            width: "full",
+            paddingX: 10,
+            paddingY: 6,
+            radius: 8,
+            background: "chipBg",
+            children: [
+              /* @__PURE__ */ jsx8(
+                Box5,
+                {
+                  minWidth: 22,
+                  paddingX: 5,
+                  paddingY: 1,
+                  radius: 6,
+                  background: "cardBg",
+                  align: "center",
+                  shrink: 0,
+                  children: /* @__PURE__ */ jsx8(Text8, { text: String(choiceNum), size: "xs", weight: "semibold", tone: "accent", wrap: false })
+                }
+              ),
+              /* @__PURE__ */ jsxs8(Column8, { grow: 1, basis: 0, minWidth: 0, gap: 2, children: [
+                /* @__PURE__ */ jsxs8(Row6, { gap: 6, align: "center", wrap: true, children: [
+                  /* @__PURE__ */ jsx8(Text8, { text: t2.primary, size: "sm", weight: "medium", tone: "strong", selectable: true }),
+                  step.achievement ? /* @__PURE__ */ jsx8(Badge2, { label: "\u6210\u5C31", tone: "warning", icon: "trophy" }) : null
+                ] }),
+                t2.secondary ? /* @__PURE__ */ jsx8(Text8, { text: t2.secondary, size: "xs", tone: "muted", selectable: true }) : null,
+                extraLine ? /* @__PURE__ */ jsx8(Text8, { text: extraLine, size: "xs", tone: "faint", selectable: true }) : null
+              ] })
+            ]
+          },
+          k
+        );
+      }
+      if (step.step_type === "note") {
+        const t2 = resolveText(step.text, step.localized, effectiveLang);
+        if (!t2.primary) return null;
+        return /* @__PURE__ */ jsxs8(Row6, { gap: 6, align: "start", width: "full", paddingX: 6, paddingY: 2, children: [
+          /* @__PURE__ */ jsx8(Icon3, { name: "information-outline", size: 14, tone: "muted" }),
+          /* @__PURE__ */ jsxs8(Column8, { grow: 1, basis: 0, minWidth: 0, gap: 1, children: [
+            /* @__PURE__ */ jsx8(Text8, { text: t2.primary, size: "xs", tone: "muted", selectable: true }),
+            t2.secondary ? /* @__PURE__ */ jsx8(Text8, { text: t2.secondary, size: "xs", tone: "faint", selectable: true }) : null
+          ] })
+        ] }, k);
+      }
+      const t = resolveText(step.text, step.localized, effectiveLang);
+      if (!t.primary) return null;
+      return /* @__PURE__ */ jsxs8(Row6, { gap: 6, align: "start", width: "full", paddingX: 6, paddingY: 2, children: [
+        /* @__PURE__ */ jsx8(Icon3, { name: "skip-next-circle", size: 14, tone: "faint" }),
+        /* @__PURE__ */ jsxs8(Column8, { grow: 1, basis: 0, minWidth: 0, gap: 1, children: [
+          /* @__PURE__ */ jsx8(Text8, { text: t.primary, size: "xs", tone: "default", selectable: true }),
+          t.secondary ? /* @__PURE__ */ jsx8(Text8, { text: t.secondary, size: "xs", tone: "faint", selectable: true }) : null
+        ] })
+      ] }, k);
+    };
+    const renderSegment = (seg, idx) => {
+      const open = isExpanded(seg, idx);
+      const fromText = formatNodeLabel(seg.from_node?.node_type || "entry", seg.from_node?.key);
+      const toText = formatNodeLabel(seg.to_node?.node_type || "open", seg.to_node?.key);
+      const targetEnding = seg.to_node?.node_type === "ending" && seg.to_node.key ? index.endingMap.get(seg.to_node.key) : void 0;
+      const endTag = endingTagText(targetEnding);
+      const sec = seg.section_key ? index.sectionMap.get(seg.section_key) : void 0;
+      const secTitle = sec ? resolveText(sec.title, sec.localized, effectiveLang).primary : "";
+      const rawSteps = seg.steps || [];
+      const choiceCount = rawSteps.filter((s) => s.step_type === "choice").length;
+      const saveCount = rawSteps.filter((s) => s.step_type === "save").length;
+      const actionCount = rawSteps.filter((s) => s.step_type === "action").length;
+      const countSummary = [
+        choiceCount > 0 ? `${choiceCount} \u9009\u9879` : "",
+        saveCount > 0 ? `${saveCount} \u5B58\u6863` : "",
+        actionCount > 0 ? `${actionCount} \u884C\u52A8` : ""
+      ].filter(Boolean).join(" \xB7 ") || `${rawSteps.length} \u6B65`;
+      const filteredSteps = choicesOnly ? rawSteps.filter((s) => s.step_type === "choice" || s.step_type === "save" || s.step_type === "heading") : rawSteps;
+      const hiddenCount = rawSteps.length - filteredSteps.length;
+      const limit = stepLimits[seg.key] || STEP_PAGE_SIZE;
+      const shownSteps = filteredSteps.slice(0, limit);
+      const remainingSteps = filteredSteps.length - shownSteps.length;
+      const reqNames = (seg.requires_ending_keys || []).map((k) => {
+        const e = index.endingMap.get(k);
+        return e ? resolveText(e.name, e.localized, effectiveLang).primary : k;
+      }).filter(Boolean);
+      const condText = seg.condition ? resolveText(seg.condition, seg.condition_localized, effectiveLang).primary : "";
+      const prerequisiteLine = [
+        reqNames.length > 0 ? `\u524D\u7F6E\u7ED3\u5C40\uFF1A${reqNames.join("\u3001")}` : "",
+        condText ? `\u6761\u4EF6\uFF1A${condText}` : ""
+      ].filter(Boolean).join(" \xB7 ");
+      const saveOriginKey = seg.from_node?.node_type === "save" && seg.from_node.key ? index.saveOriginSection.get(seg.from_node.key) || "" : "";
+      const saveOriginSec = saveOriginKey ? index.sectionMap.get(saveOriginKey) : void 0;
+      const saveOriginTitle = saveOriginSec ? resolveText(saveOriginSec.title, saveOriginSec.localized, effectiveLang).primary : "";
+      let choiceSeq = 0;
+      return /* @__PURE__ */ jsxs8(
+        Column8,
+        {
+          width: "full",
+          radius: 14,
+          background: "cardBg",
+          border: 1,
+          borderColor: "cardBorder",
+          children: [
+            /* @__PURE__ */ jsxs8(
+              Row6,
+              {
+                k: `seg-hdr-${seg.key}`,
+                width: "full",
+                justify: "between",
+                align: "center",
+                gap: "sm",
+                paddingX: 14,
+                paddingY: 12,
+                radius: 14,
+                hoverBackground: "chipBg",
+                label: `${fromText.primary} \u2192 ${toText.primary}`,
+                onPress: () => toggleSeg(seg.key, open),
+                children: [
+                  /* @__PURE__ */ jsxs8(Row6, { gap: 8, align: "center", wrap: true, grow: 1, basis: 0, minWidth: 0, children: [
+                    /* @__PURE__ */ jsxs8(
+                      Row6,
+                      {
+                        gap: 4,
+                        align: "center",
+                        paddingX: 8,
+                        paddingY: 3,
+                        radius: 8,
+                        background: seg.from_node?.node_type === "save" ? "accentSoft" : "chipBg",
+                        children: [
+                          /* @__PURE__ */ jsx8(
+                            Icon3,
+                            {
+                              name: seg.from_node?.node_type === "save" ? "content-save-outline" : "play",
+                              size: 13,
+                              color: seg.from_node?.node_type === "save" ? "accentSoftText" : "textMuted"
+                            }
+                          ),
+                          /* @__PURE__ */ jsx8(
+                            Text8,
+                            {
+                              text: fromText.primary,
+                              size: "xs",
+                              weight: "medium",
+                              color: seg.from_node?.node_type === "save" ? "accentSoftText" : "textMuted",
+                              wrap: false
+                            }
+                          )
+                        ]
+                      }
+                    ),
+                    /* @__PURE__ */ jsx8(Icon3, { name: "arrow-right", size: 14, tone: "faint" }),
+                    /* @__PURE__ */ jsx8(
+                      Text8,
+                      {
+                        text: toText.primary,
+                        size: "sm",
+                        weight: "semibold",
+                        tone: targetEnding ? "strong" : "default"
+                      }
+                    ),
+                    endTag ? /* @__PURE__ */ jsx8(Badge2, { label: endTag, tone: endingTone(targetEnding) }) : null,
+                    effectiveView === "character" && secTitle ? /* @__PURE__ */ jsx8(Text8, { text: `\xB7 ${secTitle}`, size: "xs", tone: "faint" }) : null
+                  ] }),
+                  /* @__PURE__ */ jsxs8(Row6, { gap: 8, align: "center", shrink: 0, children: [
+                    /* @__PURE__ */ jsx8(Text8, { text: countSummary, size: "xs", tone: "faint", wrap: false }),
+                    /* @__PURE__ */ jsx8(Icon3, { name: open ? "chevron-down" : "chevron-right", size: 16, tone: "muted" })
+                  ] })
+                ]
+              }
+            ),
+            open ? /* @__PURE__ */ jsxs8(Column8, { width: "full", gap: 8, paddingX: 14, paddingBottom: 14, children: [
+              /* @__PURE__ */ jsx8(Divider3, { subtle: true }),
+              prerequisiteLine ? /* @__PURE__ */ jsxs8(
+                Row6,
+                {
+                  gap: 6,
+                  align: "center",
+                  width: "full",
+                  paddingX: 10,
+                  paddingY: 6,
+                  radius: 8,
+                  background: "chipBg",
+                  children: [
+                    /* @__PURE__ */ jsx8(Icon3, { name: "lock", size: 13, tone: "warning" }),
+                    /* @__PURE__ */ jsx8(Text8, { text: prerequisiteLine, size: "xs", tone: "warning", selectable: true })
+                  ]
+                }
+              ) : null,
+              saveOriginTitle && saveOriginKey !== seg.section_key ? /* @__PURE__ */ jsx8(
+                Text8,
+                {
+                  text: `\u63D0\u793A\uFF1A\u8D77\u70B9\u5B58\u6863\u300C${fromText.primary}\u300D\u4F4D\u4E8E\u300C${saveOriginTitle}\u300D\u4E2D\u3002`,
+                  size: "xs",
+                  tone: "faint"
+                }
+              ) : null,
+              shownSteps.length === 0 ? /* @__PURE__ */ jsx8(
+                Text8,
+                {
+                  text: hiddenCount > 0 ? `\u672C\u6BB5\u6CA1\u6709\u9009\u9879\u6216\u5B58\u6863\u70B9\uFF08\u5DF2\u9690\u85CF ${hiddenCount} \u6761\u884C\u52A8/\u5907\u6CE8\uFF09\u3002` : "\u672C\u6BB5\u65E0\u989D\u5916\u9009\u9879\uFF0C\u76F4\u63A5\u63A8\u8FDB\u5373\u53EF\u3002",
+                  size: "xs",
+                  tone: "muted"
+                }
+              ) : /* @__PURE__ */ jsx8(Column8, { gap: 6, width: "full", children: shownSteps.map((st, i) => {
+                if (st.step_type === "choice") choiceSeq += 1;
+                return renderStep(st, i, choiceSeq, seg.key);
+              }) }),
+              remainingSteps > 0 ? /* @__PURE__ */ jsx8(Row6, { gap: "sm", align: "center", marginTop: 4, children: /* @__PURE__ */ jsx8(
+                TextLink,
+                {
+                  k: `seg-more-${seg.key}`,
+                  text: `\u5C55\u5F00\u540E\u7EED\u6B65\u9AA4\uFF08\u8FD8\u6709 ${remainingSteps} \u9879\uFF09`,
+                  onPress: () => setStepLimits((prev) => ({
+                    ...prev,
+                    [seg.key]: (prev[seg.key] || STEP_PAGE_SIZE) + STEP_PAGE_SIZE
+                  }))
+                }
+              ) }) : null
+            ] }) : null
+          ]
+        },
+        `seg-${seg.key}`
+      );
+    };
+    const sourceName2 = walkthroughSourceLabel(wt.source, wt.source_url);
+    const metaNotice = [
+      `\u6574\u7406\u81EA ${sourceName2}`,
+      wt.source_author ? `\u4F5C\u8005 ${wt.source_author}` : "",
+      wt.source_updated_on ? `\u539F\u9875\u66F4\u65B0\u4E8E ${wt.source_updated_on}` : "",
+      wt.lang ? `\u539F\u6587\u8BED\u8A00\uFF1A${languageLabel(wt.lang)}` : "",
+      hasTranslations ? "\u4E2D\u6587\u9009\u9879\u4E3A\u673A\u5668\u7FFB\u8BD1\uFF0C\u6E38\u620F\u5185\u4EE5\u539F\u6587\u4E3A\u51C6" : ""
+    ].filter(Boolean).join(" \xB7 ");
+    const legend = chart.legend || [];
+    return /* @__PURE__ */ jsxs8(Column8, { k: `wt-${gameId}-${activeWtId}`, gap: 20, width: "full", children: [
+      /* @__PURE__ */ jsx8(
+        SectionTitle,
+        {
+          k: "wt-title",
+          title: "\u6E38\u620F\u653B\u7565",
+          extra: /* @__PURE__ */ jsxs8(Row6, { gap: 8, align: "center", children: [
+            hasTranslations ? /* @__PURE__ */ jsx8(
+              Segmented,
+              {
+                k: "wt-lang",
+                value: effectiveLang,
+                items: [
+                  { key: "bilingual", label: "\u53CC\u8BED" },
+                  { key: "original", label: "\u539F\u6587" },
+                  { key: "zh", label: "\u4E2D\u6587" }
+                ],
+                onChange: setLangMode
+              }
+            ) : null,
+            /* @__PURE__ */ jsx8(
+              IconButton2,
+              {
+                k: "wt-refresh",
+                icon: "refresh",
+                size: "sm",
+                label: wtState.refreshing ? "\u540C\u6B65\u4E2D\u2026" : "\u5237\u65B0\u653B\u7565",
+                disabled: wtState.refreshing,
+                onPress: handleRefresh
+              }
+            )
+          ] })
+        }
+      ),
+      listState.items.length > 1 ? /* @__PURE__ */ jsxs8(Row6, { k: "wt-picker", gap: 6, wrap: true, align: "center", width: "full", children: [
+        /* @__PURE__ */ jsx8(Text8, { text: "\u5207\u6362\u653B\u7565", size: "xs", tone: "muted", wrap: false }),
+        listState.items.map((it, i) => /* @__PURE__ */ jsx8(
+          Chip,
+          {
+            k: `wt-pick-${it.id}`,
+            text: walkthroughOptionLabel(it, i),
+            tone: it.id === activeWtId ? "accent" : "neutral",
+            onPress: () => setSelectedWtId(it.id)
+          }
+        ))
+      ] }) : null,
+      /* @__PURE__ */ jsxs8(
+        Column8,
+        {
+          k: "wt-meta-card",
+          gap: 10,
+          width: "full",
+          padding: 14,
+          radius: 14,
+          background: "cardBg",
+          border: 1,
+          borderColor: "cardBorder",
+          children: [
+            /* @__PURE__ */ jsxs8(Row6, { justify: "between", align: "center", wrap: true, gap: "sm", width: "full", children: [
+              /* @__PURE__ */ jsxs8(Row6, { gap: 12, align: "center", wrap: true, children: [
+                /* @__PURE__ */ jsxs8(Row6, { gap: 4, align: "center", children: [
+                  /* @__PURE__ */ jsx8(Icon3, { name: "trophy-outline", size: 14, tone: "muted" }),
+                  /* @__PURE__ */ jsx8(Text8, { text: `${wt.ending_count ?? (chart.endings?.length || 0)} \u4E2A\u7ED3\u5C40`, size: "xs", tone: "muted", wrap: false })
+                ] }),
+                /* @__PURE__ */ jsxs8(Row6, { gap: 4, align: "center", children: [
+                  /* @__PURE__ */ jsx8(Icon3, { name: "content-save-outline", size: 14, tone: "muted" }),
+                  /* @__PURE__ */ jsx8(Text8, { text: `${wt.save_count ?? (chart.saves?.length || 0)} \u4E2A\u5B58\u6863\u70B9`, size: "xs", tone: "muted", wrap: false })
+                ] }),
+                hasChars ? /* @__PURE__ */ jsxs8(Row6, { gap: 4, align: "center", children: [
+                  /* @__PURE__ */ jsx8(Icon3, { name: "account", size: 14, tone: "muted" }),
+                  /* @__PURE__ */ jsx8(Text8, { text: `${wt.characters.length} \u540D\u89D2\u8272`, size: "xs", tone: "muted", wrap: false })
+                ] }) : null,
+                /* @__PURE__ */ jsxs8(Row6, { gap: 4, align: "center", children: [
+                  /* @__PURE__ */ jsx8(Icon3, { name: "file-tree-outline", size: 14, tone: "muted" }),
+                  /* @__PURE__ */ jsx8(Text8, { text: `${wt.segment_count ?? allSegments.length} \u6BB5\u5206\u652F`, size: "xs", tone: "muted", wrap: false })
+                ] })
+              ] }),
+              wt.source_url ? /* @__PURE__ */ jsx8(
+                Button3,
+                {
+                  k: "wt-open-source",
+                  label: "\u67E5\u770B\u539F\u653B\u7565\u9875\u9762",
+                  icon: "open-in-new",
+                  variant: "ghost",
+                  size: "sm",
+                  onPress: () => ctx.shell.openURL(wt.source_url)
+                }
+              ) : null
+            ] }),
+            metaNotice ? /* @__PURE__ */ jsx8(Text8, { text: metaNotice, size: "xs", tone: "faint" }) : null,
+            legend.length > 0 ? /* @__PURE__ */ jsx8(Column8, { gap: 4, width: "full", padding: 10, radius: 10, background: "chipBg", children: legend.map((lg, i) => {
+              const t = resolveText(lg.text, lg.localized, effectiveLang);
+              return /* @__PURE__ */ jsxs8(Row6, { gap: 6, align: "start", width: "full", children: [
+                /* @__PURE__ */ jsx8(Icon3, { name: "information-outline", size: 14, tone: "accent" }),
+                /* @__PURE__ */ jsxs8(Column8, { grow: 1, basis: 0, minWidth: 0, gap: 1, children: [
+                  /* @__PURE__ */ jsx8(Text8, { text: t.primary, size: "xs", tone: "default", selectable: true }),
+                  t.secondary ? /* @__PURE__ */ jsx8(Text8, { text: t.secondary, size: "xs", tone: "muted", selectable: true }) : null
+                ] })
+              ] }, `lg-${i}`);
+            }) }) : null
+          ]
+        }
+      ),
+      /* @__PURE__ */ jsxs8(Row6, { k: "wt-controls", justify: "between", align: "center", wrap: true, gap: "sm", width: "full", children: [
+        hasChars ? /* @__PURE__ */ jsx8(
+          Segmented,
+          {
+            k: "wt-view-mode",
+            value: effectiveView,
+            items: [
+              { key: "character", label: "\u6309\u89D2\u8272" },
+              { key: "order", label: "\u6309\u987A\u5E8F" }
+            ],
+            onChange: setViewMode
+          }
+        ) : /* @__PURE__ */ jsx8(Text8, { text: "\u6309\u653B\u7565\u987A\u5E8F", size: "sm", weight: "semibold", tone: "muted" }),
+        /* @__PURE__ */ jsx8(Row6, { gap: 6, align: "center", children: /* @__PURE__ */ jsx8(
+          Chip,
+          {
+            k: "wt-choices-only",
+            text: choicesOnly ? "\u4EC5\u770B\u9009\u9879\u4E0E\u5B58\u6863\uFF08\u5DF2\u5F00\u542F\uFF09" : "\u4EC5\u770B\u9009\u9879\u4E0E\u5B58\u6863",
+            tone: choicesOnly ? "accent" : "neutral",
+            onPress: () => setChoicesOnly(!choicesOnly)
+          }
+        ) })
+      ] }),
+      effectiveView === "character" ? /* @__PURE__ */ jsxs8(Column8, { k: "wt-char-routes", gap: 12, width: "full", children: [
+        /* @__PURE__ */ jsx8(Row6, { gap: 10, wrap: true, width: "full", children: index.routes.map((route) => {
+          const active = route.key === activeRoute?.key;
+          const wc = route.characterId ? workCharMap.get(route.characterId) : void 0;
+          const img = wc?.image || wc?.figure || null;
+          const blurred = Boolean(blurNsfw) && isSensitive(img, Boolean(cfg.blurSuggestive)) && !revealedChars[route.key];
+          return /* @__PURE__ */ jsxs8(
+            Column8,
+            {
+              width: CHAR_CARD_W,
+              gap: 6,
+              padding: 8,
+              radius: 14,
+              background: active ? "accentSoft" : "cardBg",
+              border: active ? 2 : 1,
+              borderColor: active ? "accent" : "cardBorder",
+              hoverBackground: active ? "accentSoft" : "chipBg",
+              label: route.name,
+              onPress: () => setSelectedRoute(route.key),
+              children: [
+                img?.url ? /* @__PURE__ */ jsx8(
+                  Image5,
+                  {
+                    k: `route-img-${route.key}`,
+                    src: img.url,
+                    width: "full",
+                    height: CHAR_AVATAR_H,
+                    radius: 10,
+                    fit: "cover",
+                    blur: blurred,
+                    onPress: blurred ? () => setRevealedChars((prev) => ({ ...prev, [route.key]: true })) : void 0
+                  }
+                ) : /* @__PURE__ */ jsx8(
+                  Column8,
+                  {
+                    k: `route-ph-${route.key}`,
+                    width: "full",
+                    height: CHAR_AVATAR_H,
+                    radius: 10,
+                    background: "chipBg",
+                    align: "center",
+                    justify: "center",
+                    children: /* @__PURE__ */ jsx8(
+                      Icon3,
+                      {
+                        name: route.isCommon ? "file-tree-outline" : "account",
+                        size: 26,
+                        tone: active ? "accent" : "muted"
+                      }
+                    )
+                  }
+                ),
+                /* @__PURE__ */ jsx8(
+                  Text8,
+                  {
+                    text: route.name,
+                    size: "xs",
+                    weight: "semibold",
+                    color: active ? "accentSoftText" : "textStrong",
+                    maxLines: 1
+                  }
+                ),
+                /* @__PURE__ */ jsx8(
+                  Text8,
+                  {
+                    text: `${route.endings.length} \u4E2A\u7ED3\u5C40 \xB7 ${route.segments.length} \u6BB5`,
+                    size: "xs",
+                    tone: "muted",
+                    maxLines: 1
+                  }
+                )
+              ]
+            },
+            `route-${route.key}`
+          );
+        }) }),
+        activeRoute && activeRoute.endings.length > 0 ? /* @__PURE__ */ jsxs8(Row6, { k: "wt-route-endings", gap: 6, wrap: true, align: "center", width: "full", children: [
+          /* @__PURE__ */ jsx8(Text8, { text: "\u8DEF\u7EBF\u7ED3\u5C40", size: "xs", tone: "muted", wrap: false }),
+          activeRoute.endings.map((end) => {
+            const t = resolveText(end.name, end.localized, effectiveLang);
+            const tag = endingTagText(end);
+            return /* @__PURE__ */ jsx8(
+              Badge2,
+              {
+                label: tag ? `${t.primary} \xB7 ${tag}` : t.primary,
+                tone: endingTone(end)
+              },
+              `rend-${end.key}`
+            );
+          })
+        ] }) : null
+      ] }) : null,
+      effectiveView === "order" && sections.length > 1 ? /* @__PURE__ */ jsxs8(Row6, { k: "wt-sections", gap: 6, wrap: true, width: "full", children: [
+        allSegments.length <= 8 ? /* @__PURE__ */ jsx8(
+          Chip,
+          {
+            k: "wt-sec-all",
+            text: "\u5168\u90E8\u7AE0\u8282",
+            count: String(allSegments.length),
+            tone: effectiveSectionKey === ALL_SECTIONS_KEY ? "accent" : "neutral",
+            onPress: () => setSelectedSection(ALL_SECTIONS_KEY)
+          }
+        ) : null,
+        sections.map((sec) => {
+          const segCount = allSegments.filter((s) => s.section_key === sec.key).length;
+          const title = resolveText(sec.title, sec.localized, effectiveLang).primary || sec.key;
+          return /* @__PURE__ */ jsx8(
+            Chip,
+            {
+              k: `wt-sec-${sec.key}`,
+              text: title,
+              count: String(segCount),
+              tone: effectiveSectionKey === sec.key ? "accent" : "neutral",
+              onPress: () => setSelectedSection(sec.key)
+            }
+          );
+        })
+      ] }) : null,
+      visibleSegments.length === 0 ? /* @__PURE__ */ jsx8(Text8, { text: "\u8BE5\u5206\u7C7B\u4E0B\u6682\u65E0\u653B\u7565\u5206\u652F\u3002", size: "sm", tone: "muted" }) : /* @__PURE__ */ jsx8(Column8, { k: "wt-segments", gap: 12, width: "full", children: visibleSegments.map((seg, i) => renderSegment(seg, i)) })
+    ] });
+  };
+}
+
 // lunabox-plugins/examples/kungal-detail/src/db.ts
 function createCacheDB(ctx) {
   let ready = null;
@@ -1343,13 +2206,31 @@ function createCacheDB(ctx) {
 }
 
 // lunabox-plugins/examples/kungal-detail/src/store.ts
-import { useEffect as useEffect5, useState as useState5 } from "lunabox";
+import { useEffect as useEffect6, useState as useState6 } from "lunabox";
 var NEGATIVE_CACHE_MS = 6 * 60 * 60 * 1e3;
 function emptyEntry() {
   return {
     status: "idle",
     workId: "",
-    manualBound: false,
+    sourceSig: "",
+    detail: null,
+    fetchedAt: 0,
+    refreshing: false,
+    error: ""
+  };
+}
+function emptyWalkthroughList() {
+  return {
+    status: "idle",
+    items: [],
+    fetchedAt: 0,
+    refreshing: false,
+    error: ""
+  };
+}
+function emptyWalkthroughDetail() {
+  return {
+    status: "idle",
     detail: null,
     fetchedAt: 0,
     refreshing: false,
@@ -1360,6 +2241,10 @@ function createDetailStore(ctx, db, api) {
   const entries = /* @__PURE__ */ new Map();
   const inflight = /* @__PURE__ */ new Map();
   const series = /* @__PURE__ */ new Map();
+  const wtLists = /* @__PURE__ */ new Map();
+  const wtListInflight = /* @__PURE__ */ new Map();
+  const wtDetails = /* @__PURE__ */ new Map();
+  const wtDetailInflight = /* @__PURE__ */ new Map();
   const listeners = /* @__PURE__ */ new Set();
   const getConfig = () => ctx.config.get() || {};
   function ttlMs() {
@@ -1386,54 +2271,64 @@ function createDetailStore(ctx, db, api) {
     entries.set(gameId, { ...getEntry(gameId), ...patch });
     notify();
   }
+  function getWtList(workId) {
+    return workId && wtLists.get(workId) || emptyWalkthroughList();
+  }
+  function setWtList(workId, patch) {
+    wtLists.set(workId, { ...getWtList(workId), ...patch });
+    notify();
+  }
+  function getWtDetail(wtId) {
+    return wtId && wtDetails.get(wtId) || emptyWalkthroughDetail();
+  }
+  function setWtDetail(wtId, patch) {
+    wtDetails.set(wtId, { ...getWtDetail(wtId), ...patch });
+    notify();
+  }
   ctx.config.onChange(() => {
     entries.clear();
     notify();
   });
   async function resolveWorkId(game, force) {
+    const direct = directWorkId(game);
+    if (direct) return direct;
     const localId = String(game.id);
     const binding = await db.readBinding(localId);
-    if (binding?.manual && binding.workId) return { workId: binding.workId, manualBound: true };
-    const direct = directWorkId(game);
-    if (direct) return { workId: direct, manualBound: false };
     if (binding && !force) {
-      if (binding.workId) return { workId: binding.workId, manualBound: false };
-      if (Date.now() - binding.updatedAt < NEGATIVE_CACHE_MS) return { workId: "", manualBound: false };
+      if (binding.workId) return binding.workId;
+      if (Date.now() - binding.updatedAt < NEGATIVE_CACHE_MS) return "";
     }
     const found = await api.matchGame(game, force || getConfig().autoSearch !== false);
     await db.writeBinding(localId, found?.workId || "", false, found?.title || "");
-    return { workId: found?.workId || "", manualBound: false };
+    return found?.workId || "";
   }
   function loadGame(game, opts) {
     if (!game?.id) return Promise.resolve();
     const gameId = String(game.id);
     const force = Boolean(opts?.force);
-    const explicitId = opts?.bindId ? normalizeWorkId(opts.bindId) : "";
-    if (!force && !explicitId) {
+    const sig = sourceSignature(game);
+    const cur = getEntry(gameId);
+    const sourceChanged = cur.status !== "idle" && cur.sourceSig !== sig;
+    if (!force && !sourceChanged) {
       const running = inflight.get(gameId);
       if (running) return running;
-      const cur = getEntry(gameId);
       if (cur.status === "unmatched") return Promise.resolve();
       if (cur.status === "ready" && Date.now() - cur.fetchedAt < ttlMs()) return Promise.resolve();
     }
+    const reResolve = force || sourceChanged;
     let task;
     task = (async () => {
       const current = getEntry(gameId);
       try {
         setEntry(gameId, {
-          status: current.detail ? current.status : "loading",
-          refreshing: Boolean(current.detail),
+          status: current.detail && !sourceChanged ? current.status : "loading",
+          sourceSig: sig,
+          refreshing: Boolean(current.detail && !sourceChanged),
           error: ""
         });
-        let workId = explicitId;
-        let manualBound = Boolean(explicitId);
+        const workId = await resolveWorkId(game, reResolve);
         if (!workId) {
-          const resolved = await resolveWorkId(game, force);
-          workId = resolved.workId;
-          manualBound = resolved.manualBound;
-        }
-        if (!workId) {
-          entries.set(gameId, { ...emptyEntry(), status: "unmatched" });
+          entries.set(gameId, { ...emptyEntry(), status: "unmatched", sourceSig: sig });
           notify();
           return;
         }
@@ -1444,90 +2339,45 @@ function createDetailStore(ctx, db, api) {
           setEntry(gameId, {
             status: "ready",
             workId,
-            manualBound,
+            sourceSig: sig,
             detail: cached.value,
             fetchedAt: cached.fetchedAt,
-            refreshing: force || !fresh
+            refreshing: force || !fresh,
+            error: ""
           });
-          if (explicitId) await db.writeBinding(gameId, workId, true, cached.value.display_name);
-          if (fresh && !force) {
-            if (explicitId) ctx.ui.toast("\u5DF2\u5173\u8054\u9CB2 Galgame \u6761\u76EE", "success");
-            return;
-          }
+          if (fresh && !force) return;
         }
         const work = await api.fetchWork(workId, spoiler());
         const finalId = String(work.id || workId);
         const fetchedAt = await db.writeCache(`work:${finalId}:${spoiler()}`, work);
-        if (explicitId || finalId !== workId) {
-          await db.writeBinding(gameId, finalId, manualBound, work.display_name);
+        if (!directWorkId(game) && finalId !== workId) {
+          await db.writeBinding(gameId, finalId, false, work.display_name);
         }
         setEntry(gameId, {
           status: "ready",
           workId: finalId,
-          manualBound,
+          sourceSig: sig,
           detail: work,
           fetchedAt,
           refreshing: false,
           error: ""
         });
-        if (force || explicitId) ctx.ui.toast("\u5DF2\u4ECE\u9CB2 Galgame \u540C\u6B65\u6700\u65B0\u6E38\u620F\u8BE6\u60C5", "success");
+        if (force) ctx.ui.toast("\u5DF2\u4ECE\u9CB2 Galgame \u540C\u6B65\u6700\u65B0\u6E38\u620F\u8BE6\u60C5", "success");
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
         ctx.logger.warn("\u62C9\u53D6\u9CB2 Galgame \u8BE6\u60C5\u5931\u8D25:", msg);
-        if (getEntry(gameId).detail) {
+        if (getEntry(gameId).detail && !sourceChanged) {
           setEntry(gameId, { refreshing: false, error: msg });
         } else {
-          setEntry(gameId, { status: "error", refreshing: false, error: msg });
+          setEntry(gameId, { status: "error", sourceSig: sig, refreshing: false, error: msg });
         }
-        if (force || explicitId) ctx.ui.toast(msg, "error");
+        if (force) ctx.ui.toast(msg, "error");
       } finally {
         if (inflight.get(gameId) === task) inflight.delete(gameId);
       }
     })();
     inflight.set(gameId, task);
     return task;
-  }
-  async function bindInteractively(game) {
-    if (!game?.id) return;
-    const order = langOrder(ctx.i18n.getLanguage());
-    let hits = [];
-    try {
-      hits = await api.searchWorks(String(game.name || ""), 10);
-    } catch (err) {
-      ctx.ui.toast(err instanceof Error ? err.message : String(err), "error");
-      return;
-    }
-    const binding = await db.readBinding(String(game.id));
-    const options = hits.map((h) => {
-      const title = nameOf(h, order);
-      const desc = [
-        title !== h.display_name ? h.display_name : "",
-        formatDate(h.release_date, h.release_date_precision),
-        h.content_rating === "r18" ? "R18" : "",
-        `#${h.id}`
-      ].filter(Boolean);
-      return { value: String(h.id), label: title, description: desc.join(" \xB7 ") };
-    });
-    if (binding?.manual) {
-      options.push({ value: "__auto__", label: "\u6062\u590D\u81EA\u52A8\u5339\u914D", description: "\u5220\u9664\u624B\u52A8\u5173\u8054\uFF0C\u6309\u5916\u90E8 id \u4E0E\u540D\u79F0\u91CD\u65B0\u5339\u914D" });
-    }
-    if (options.length === 0) {
-      ctx.ui.toast(`\u6CA1\u6709\u5728\u9CB2 Galgame \u641C\u5230\u300C${game.name}\u300D`, "info");
-      return;
-    }
-    const picked = await ctx.ui.select({
-      title: `\u4E3A\u300A${game.name}\u300B\u9009\u62E9\u9CB2 Galgame \u6761\u76EE`,
-      options,
-      default: getEntry(String(game.id)).workId || void 0
-    });
-    if (!picked) return;
-    if (picked === "__auto__") {
-      await db.deleteBinding(String(game.id));
-      entries.delete(String(game.id));
-      await loadGame(game, { force: true });
-      return;
-    }
-    await loadGame(game, { bindId: picked });
   }
   function loadSeries(seriesId) {
     if (!seriesId || series.get(seriesId)?.loading) return;
@@ -1555,9 +2405,122 @@ function createDetailStore(ctx, db, api) {
       notify();
     })();
   }
+  function loadWalkthroughList(workId, opts) {
+    if (!workId) return Promise.resolve();
+    const force = Boolean(opts?.force);
+    const cur = getWtList(workId);
+    if (!force) {
+      const running = wtListInflight.get(workId);
+      if (running) return running;
+      if (cur.status === "ready" && Date.now() - cur.fetchedAt < ttlMs()) return Promise.resolve();
+    }
+    let task;
+    task = (async () => {
+      const current = getWtList(workId);
+      try {
+        setWtList(workId, {
+          status: current.status === "ready" ? "ready" : "loading",
+          refreshing: current.status === "ready",
+          error: ""
+        });
+        const key = `wt-list:${workId}`;
+        const cached = await db.readCache(key);
+        const fresh = Boolean(cached && Date.now() - cached.fetchedAt < ttlMs());
+        if (cached) {
+          setWtList(workId, {
+            status: "ready",
+            items: cached.value,
+            fetchedAt: cached.fetchedAt,
+            refreshing: force || !fresh,
+            error: ""
+          });
+          if (fresh && !force) return;
+        }
+        const items = await api.listWalkthroughs(workId);
+        const fetchedAt = await db.writeCache(key, items);
+        setWtList(workId, {
+          status: "ready",
+          items,
+          fetchedAt,
+          refreshing: false,
+          error: ""
+        });
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        ctx.logger.warn("\u62C9\u53D6\u9CB2 Galgame \u653B\u7565\u5217\u8868\u5931\u8D25:", msg);
+        if (getWtList(workId).status === "ready") {
+          setWtList(workId, { refreshing: false, error: msg });
+        } else {
+          setWtList(workId, { status: "error", refreshing: false, error: msg });
+        }
+        if (force) ctx.ui.toast(msg, "error");
+      } finally {
+        if (wtListInflight.get(workId) === task) wtListInflight.delete(workId);
+      }
+    })();
+    wtListInflight.set(workId, task);
+    return task;
+  }
+  function loadWalkthrough(wtId, opts) {
+    if (!wtId) return Promise.resolve();
+    const force = Boolean(opts?.force);
+    const cur = getWtDetail(wtId);
+    if (!force) {
+      const running = wtDetailInflight.get(wtId);
+      if (running) return running;
+      if (cur.status === "ready" && cur.detail && Date.now() - cur.fetchedAt < ttlMs()) return Promise.resolve();
+    }
+    let task;
+    task = (async () => {
+      const current = getWtDetail(wtId);
+      try {
+        setWtDetail(wtId, {
+          status: current.detail ? "ready" : "loading",
+          refreshing: Boolean(current.detail),
+          error: ""
+        });
+        const key = `wt:${wtId}`;
+        const cached = await db.readCache(key);
+        const fresh = Boolean(cached && Date.now() - cached.fetchedAt < ttlMs());
+        if (cached) {
+          setWtDetail(wtId, {
+            status: "ready",
+            detail: cached.value,
+            fetchedAt: cached.fetchedAt,
+            refreshing: force || !fresh,
+            error: ""
+          });
+          if (fresh && !force) return;
+        }
+        const detail = await api.fetchWalkthrough(wtId);
+        const fetchedAt = await db.writeCache(key, detail);
+        setWtDetail(wtId, {
+          status: "ready",
+          detail,
+          fetchedAt,
+          refreshing: false,
+          error: ""
+        });
+        if (force) ctx.ui.toast("\u5DF2\u4ECE\u9CB2 Galgame \u540C\u6B65\u6700\u65B0\u653B\u7565", "success");
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        ctx.logger.warn("\u62C9\u53D6\u9CB2 Galgame \u653B\u7565\u8BE6\u60C5\u5931\u8D25:", msg);
+        if (getWtDetail(wtId).detail) {
+          setWtDetail(wtId, { refreshing: false, error: msg });
+        } else {
+          setWtDetail(wtId, { status: "error", refreshing: false, error: msg });
+        }
+        if (force) ctx.ui.toast(msg, "error");
+      } finally {
+        if (wtDetailInflight.get(wtId) === task) wtDetailInflight.delete(wtId);
+      }
+    })();
+    wtDetailInflight.set(wtId, task);
+    return task;
+  }
   function useSubscription() {
-    const [, setTick] = useState5(0);
-    useEffect5(() => {
+    const [, setTick] = useState6(0);
+    useEffect6(() => {
       const fn = () => setTick((n) => n + 1);
       listeners.add(fn);
       return () => {
@@ -1568,19 +2531,43 @@ function createDetailStore(ctx, db, api) {
   function useGameDetail(game) {
     useSubscription();
     const gameId = game?.id ? String(game.id) : "";
-    useEffect5(() => {
+    const sig = sourceSignature(game);
+    useEffect6(() => {
       if (gameId) void loadGame(game);
-    }, [gameId]);
+    }, [gameId, sig]);
     return getEntry(gameId);
   }
   function useSeries(seriesId) {
     useSubscription();
-    useEffect5(() => {
+    useEffect6(() => {
       if (seriesId) loadSeries(seriesId);
     }, [seriesId]);
     return series.get(seriesId) || { loading: Boolean(seriesId), works: [], error: "" };
   }
-  return { getConfig, loadGame, bindInteractively, useGameDetail, useSeries };
+  function useWalkthroughList(workId) {
+    useSubscription();
+    useEffect6(() => {
+      if (workId) void loadWalkthroughList(workId);
+    }, [workId]);
+    return getWtList(workId);
+  }
+  function useWalkthrough(wtId) {
+    useSubscription();
+    useEffect6(() => {
+      if (wtId) void loadWalkthrough(wtId);
+    }, [wtId]);
+    return getWtDetail(wtId);
+  }
+  return {
+    getConfig,
+    loadGame,
+    loadWalkthroughList,
+    loadWalkthrough,
+    useGameDetail,
+    useSeries,
+    useWalkthroughList,
+    useWalkthrough
+  };
 }
 
 // lunabox-plugins/examples/kungal-detail/src/index.tsx
@@ -1672,15 +2659,16 @@ function apply(ctx) {
     order: -10,
     render: createRelationsTab(ctx, store)
   });
+  ctx.ui.slot("game.detail.tab", {
+    id: "walkthrough",
+    title: "\u653B\u7565",
+    icon: "format-list-numbered",
+    order: -5,
+    render: createWalkthroughTab(ctx, store)
+  });
   ctx.ui.slot("game.detail.aside", {
     id: "kungal-info",
     render: createDetailAside(ctx, store)
-  });
-  ctx.ui.slot("game.actions", {
-    id: "bind-kungal",
-    title: "\u5173\u8054\u9CB2 Galgame \u6761\u76EE",
-    icon: "link-variant",
-    run: (game) => store.bindInteractively(game)
   });
 }
 export {

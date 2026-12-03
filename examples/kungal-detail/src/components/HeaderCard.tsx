@@ -1,4 +1,4 @@
-import { Badge, Box, Column, Icon, IconButton, NativeSlot, Row, Skeleton, Text, Button } from 'lunabox';
+import { Badge, Box, Column, Icon, IconButton, NativeSlot, Row, Skeleton, Text } from 'lunabox';
 import type { Context, VNode } from 'lunabox';
 import {
   SOURCE_LABEL,
@@ -135,17 +135,13 @@ export function createHeaderCard(ctx: Context, store: DetailStore) {
         <Row k="kg-hero-unmatched" gap="sm" align="center" wrap={true}>
           <Icon name={state.status === 'error' ? 'cloud-alert-outline' : 'link-variant-off'} size={16} tone="warning" />
           <Text
-            text={state.status === 'error' ? state.error : '没有匹配到鲲 Galgame 条目'}
+            text={
+              state.status === 'error'
+                ? state.error
+                : '没有匹配到鲲 Galgame 条目，请在「编辑 → 元数据来源」中添加「鲲 Galgame」来源 ID'
+            }
             size="sm"
             tone="muted"
-          />
-          <Button
-            k="kg-hero-bind"
-            label="手动关联"
-            icon="link-variant"
-            variant="ghost"
-            size="sm"
-            onPress={() => store.bindInteractively(game)}
           />
         </Row>
       );
@@ -186,7 +182,6 @@ export function createHeaderCard(ctx: Context, store: DetailStore) {
                     {work && work.release_status && work.release_status !== 'released' ? (
                       <Badge label="未发售" tone="warning" />
                     ) : null}
-                    {state.manualBound ? <Badge label="手动关联" tone="brand" icon="link-variant" /> : null}
                   </Row>
                   {subtitle ? <Text text={subtitle} size="sm" tone="muted" selectable={true} /> : null}
                 </Column>
@@ -200,13 +195,6 @@ export function createHeaderCard(ctx: Context, store: DetailStore) {
                       onPress={() => ctx.shell.openURL(pageUrl)}
                     />
                   ) : null}
-                  <IconButton
-                    k="kg-hero-bind-btn"
-                    icon="link-variant"
-                    size="sm"
-                    label="更换关联的鲲 Galgame 条目"
-                    onPress={() => store.bindInteractively(game)}
-                  />
                   <IconButton
                     k="kg-hero-refresh"
                     icon="refresh"

@@ -6,6 +6,7 @@ import { createGalleryTab } from './components/GalleryTab';
 import { createHeaderCard } from './components/HeaderCard';
 import { createIntroTab } from './components/IntroTab';
 import { createRelationsTab } from './components/RelationsTab';
+import { createWalkthroughTab } from './components/WalkthroughTab';
 import { createCacheDB } from './db';
 import { createDetailStore } from './store';
 
@@ -104,18 +105,17 @@ export function apply(ctx: Context) {
     order: -10,
     render: createRelationsTab(ctx, store),
   });
+  ctx.ui.slot('game.detail.tab', {
+    id: 'walkthrough',
+    title: '攻略',
+    icon: 'format-list-numbered',
+    order: -5,
+    render: createWalkthroughTab(ctx, store),
+  });
 
   // 3. 右侧信息栏：标签、制作方、系列、引擎、发售日、年龄限制、外链
   ctx.ui.slot('game.detail.aside', {
     id: 'kungal-info',
     render: createDetailAside(ctx, store),
-  });
-
-  // 4. 游戏右键菜单 / 详情页「更多」菜单：手动关联条目
-  ctx.ui.slot('game.actions', {
-    id: 'bind-kungal',
-    title: '关联鲲 Galgame 条目',
-    icon: 'link-variant',
-    run: (game) => store.bindInteractively(game),
   });
 }

@@ -125,18 +125,10 @@ export function StatusView({
         description={
           failed
             ? state.error
-            : '按游戏已有的 VNDB / Bangumi / Steam 等 id 和名称都没有找到对应条目，可以手动选择。'
+            : '未能按游戏现有的外部 ID 或名称找到对应条目。请前往「编辑 → 元数据来源」添加「鲲 Galgame」的游戏 ID（或补充 VNDB / Bangumi / Steam 等来源 ID）后重新匹配。'
         }
       />
       <Row gap="sm" align="center">
-        <Button
-          k={`${k}-bind`}
-          label="手动关联"
-          icon="link-variant"
-          variant="primary"
-          size="sm"
-          onPress={() => store.bindInteractively(game)}
-        />
         <Button
           k={`${k}-retry`}
           label="重新匹配"

@@ -86,6 +86,32 @@ export function directWorkId(game: Game | undefined): string {
   return '';
 }
 
+/** 用于检测游戏元数据来源变化的稳定签名 */
+export function sourceSignature(game: Game | undefined): string {
+  if (!game) return '';
+  const direct = directWorkId(game);
+  const refs = collectExternalRefs(game).slice().sort().join(',');
+  return `${direct}|${refs}`;
+}
+
+const WALKTHROUGH_SOURCE_LABEL: Record<string, string> = {
+  seiya: '誠也の部屋',
+  sagaoz_foolmaker: 'sagaoz',
+};
+
+export function walkthroughSourceLabel(source: string | undefined, sourceUrl?: string | null): string {
+  const key = String(source || '').trim();
+  if (key && WALKTHROUGH_SOURCE_LABEL[key]) return WALKTHROUGH_SOURCE_LABEL[key];
+  if (sourceUrl) {
+    try {
+      return new URL(sourceUrl).hostname.replace(/^www\./, '');
+    } catch {
+      // ignore invalid URL
+    }
+  }
+  return key || '原攻略页';
+}
+
 /** 作品在鲲 Galgame 上的页面；只有被 kungal 认领的作品才有 */
 export function workPageUrl(work: NmWorkBasic | null | undefined): string {
   if (!work) return '';
