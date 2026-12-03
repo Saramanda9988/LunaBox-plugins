@@ -13,10 +13,10 @@
     "ja-JP": "鯤 Galgame テーマ"
   },
   "description": {
-    "zh-CN": "按鲲 Galgame 的 KunUI 设计语言重新配色界面：淡紫调中性灰、几乎无描边的层级卡片、12px 圆角与鲲 Galgame 蓝，浅色与深色主题均适配；默认保留自定义背景，与鲲 Galgame「背景图 + 半透明卡片」的风格一致。",
-    "zh-TW": "依鯤 Galgame 的 KunUI 設計語言重新配色介面：淡紫調中性灰、幾乎無描邊的層級卡片、12px 圓角與鯤 Galgame 藍，淺色與深色主題皆適配；預設保留自訂背景，與鯤 Galgame「背景圖 + 半透明卡片」的風格一致。",
-    "en-US": "Recolors the interface with KunGal's KunUI design language: lavender-tinted neutral grays, nearly borderless layered cards, 12px corners and the KunGal blue, in both light and dark themes. Custom backgrounds stay on by default, matching KunGal's background-image-with-translucent-cards look.",
-    "ja-JP": "鯤 Galgame の KunUI デザイン言語でインターフェースを再配色します。淡い紫みのニュートラルグレー、ほぼ枠線のない階層カード、12px の角丸と鯤 Galgame ブルーをライト／ダーク両テーマで適用します。鯤 Galgame の「背景画像＋半透明カード」に合わせ、既定でカスタム背景を維持します。"
+    "zh-CN": "按鲲 Galgame 的 KunUI 设计语言重新配色界面",
+    "zh-TW": "依鯤 Galgame 的 KunUI 設計語言重新配色介面",
+    "en-US": "Recolors the interface with KunGal's KunUI design language",
+    "ja-JP": "鯤 Galgame の KunUI デザイン言語でインターフェースを再配色します。"
   },
   "author": "LunaBox",
   "homepage": "https://ui.kungal.com/",

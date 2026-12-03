@@ -13,10 +13,10 @@
     "ja-JP": "鯤 Galgame 詳細ページ"
   },
   "description": {
-    "zh-CN": "用鲲 Galgame（NextMoe 开放 API）的数据重做游戏详情页：仿鲲 Galgame 的信息卡片页头，显示多源评分与游玩时长；新增介绍、角色、画廊、关联、攻略五个标签页和标签、制作方信息栏。优先读取游戏已有的鲲 Galgame / VNDB / Bangumi / Steam 等元数据来源 ID，接口数据缓存在独立 SQLite 中。",
-    "zh-TW": "用鯤 Galgame（NextMoe 開放 API）的資料重做遊戲詳情頁：仿鯤 Galgame 的資訊卡片頁首，顯示多來源評分與遊玩時長；新增介紹、角色、畫廊、關聯、攻略五個分頁與標籤、製作方資訊欄。優先讀取遊戲既有的鯤 Galgame / VNDB / Bangumi / Steam 等中繼資料來源 ID，介面資料快取於獨立 SQLite。",
-    "en-US": "Rebuilds the game detail page with KunGal data (NextMoe Open API): a KunGal-style info card header with ratings and play times from several sources; Intro, Characters, Gallery, Relations, and Walkthrough tabs; and a side panel with tags and makers. Entries are matched through the game's KunGal / VNDB / Bangumi / Steam metadata source ids, and API data is cached in the plugin's own SQLite database.",
-    "ja-JP": "鯤 Galgame（NextMoe オープン API）のデータでゲーム詳細ページを再構成します。鯤 Galgame 風の情報カード型ヘッダーに複数ソースの評価とプレイ時間を表示し、紹介・キャラクター・ギャラリー・関連・攻略の 5 タブと、タグ・制作会社のサイドパネルを追加します。既存の鯤 Galgame / VNDB / Bangumi / Steam などのメタデータソース ID で照合し、API データは専用の SQLite にキャッシュします。"
+    "zh-CN": "用鲲 Galgame（NextMoe 开放 API）的数据重做游戏详情页",
+    "zh-TW": "用鯤 Galgame（NextMoe 開放 API）的資料重做遊戲詳情頁",
+    "en-US": "Rebuilds the game detail page with KunGal data (NextMoe Open API)",
+    "ja-JP": "鯤 Galgame（NextMoe オープン API）のデータでゲーム詳細ページを再構成します。"
   },
   "author": "LunaBox",
   "homepage": "https://developer.nextmoe.dev/docs/v2",
