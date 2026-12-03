@@ -1263,14 +1263,26 @@ function createRelationsTab(ctx, store) {
 }
 
 // lunabox-plugins/examples/kungal-detail/src/components/WalkthroughTab.tsx
-import { Badge as Badge2, Box as Box5, Button as Button3, Column as Column8, Divider as Divider3, Empty as Empty2, Icon as Icon3, IconButton as IconButton2, Image as Image5, Row as Row6, Skeleton as Skeleton4, Text as Text8, useEffect as useEffect5, useState as useState5 } from "lunabox";
-import { jsx as jsx8, jsxs as jsxs8 } from "lunabox/jsx-runtime";
+import { Badge as Badge3, Box as Box6, Button as Button4, Collapsible, Column as Column9, Empty as Empty2, Icon as Icon4, IconButton as IconButton3, Image as Image5, Row as Row7, Skeleton as Skeleton4, Switch, Text as Text9, useEffect as useEffect6, useState as useState6 } from "lunabox";
+
+// lunabox-plugins/examples/kungal-detail/src/components/WalkthroughFlowchart.tsx
+import { Badge as Badge2, Box as Box5, Button as Button3, Column as Column8, Divider as Divider3, Icon as Icon3, IconButton as IconButton2, Row as Row6, ScrollArea, Stack, Text as Text8, useEffect as useEffect5, useState as useState5 } from "lunabox";
+
+// lunabox-plugins/examples/kungal-detail/src/components/walkthroughModel.ts
 var COMMON_ROUTE_KEY = "__common__";
 var ALL_SECTIONS_KEY = "__all__";
-var STEP_PAGE_SIZE = 50;
-var CHAR_CARD_W = 112;
-var CHAR_AVATAR_H = 112;
 var ZH_ORDER = ["zh-Hans", "zh-Hant"];
+var ROUTE_PALETTE = [
+  "#3b82f6",
+  "#ec4899",
+  "#10b981",
+  "#d97706",
+  "#f43f5e",
+  "#8b5cf6",
+  "#06b6d4",
+  "#f97316"
+];
+var COMMON_ROUTE_COLOR = "#64748b";
 function resolveText(original, localized, mode) {
   const orig = String(original || "").trim();
   const zh = pickLocalized(localized, ZH_ORDER).trim();
@@ -1282,6 +1294,9 @@ function resolveText(original, localized, mode) {
     return { primary: zh, secondary: "" };
   }
   return { primary: zh, secondary: orig };
+}
+function formatInlineBilingual(t) {
+  return t.secondary ? `${t.primary} (${t.secondary})` : t.primary;
 }
 function hasAnyLocalized(chart) {
   if (!chart) return false;
@@ -1304,6 +1319,7 @@ function buildChartIndex(wt, order) {
   const saveMap = /* @__PURE__ */ new Map();
   const endingMap = /* @__PURE__ */ new Map();
   const saveOriginSection = /* @__PURE__ */ new Map();
+  const segmentRouteMap = /* @__PURE__ */ new Map();
   for (const s of chart.sections || []) sectionMap.set(s.key, s);
   for (const e of chart.entries || []) entryMap.set(e.key, e);
   for (const sv of chart.saves || []) saveMap.set(sv.key, sv);
@@ -1318,23 +1334,25 @@ function buildChartIndex(wt, order) {
   }
   const chars = wt.characters || [];
   const charBuckets = /* @__PURE__ */ new Map();
-  for (const c of chars) {
+  chars.forEach((c, idx) => {
     const label = pickLocalized(c.localized, order) || c.display_name || c.name;
     charBuckets.set(c.key, {
       key: c.key,
       name: label,
       originalName: c.display_name || c.name,
       characterId: String(c.character_id || ""),
+      color: ROUTE_PALETTE[idx % ROUTE_PALETTE.length],
       isCommon: false,
       endings: [],
       segments: []
     });
-  }
+  });
   const commonBucket = {
     key: COMMON_ROUTE_KEY,
     name: "\u5171\u901A / \u5176\u4ED6",
     originalName: "",
     characterId: "",
+    color: COMMON_ROUTE_COLOR,
     isCommon: true,
     endings: [],
     segments: []
@@ -1359,7 +1377,9 @@ function buildChartIndex(wt, order) {
     }
     if (owners.length === 0) {
       commonBucket.segments.push(seg);
+      segmentRouteMap.set(seg.key, COMMON_ROUTE_KEY);
     } else {
+      segmentRouteMap.set(seg.key, owners[0]);
       for (const k of owners) charBuckets.get(k).segments.push(seg);
     }
   }
@@ -1367,7 +1387,38 @@ function buildChartIndex(wt, order) {
   if (commonBucket.endings.length > 0 || commonBucket.segments.length > 0 || routes.length === 0) {
     routes.push(commonBucket);
   }
-  return { sectionMap, entryMap, saveMap, endingMap, saveOriginSection, routes };
+  const routeMap = /* @__PURE__ */ new Map();
+  for (const r of routes) routeMap.set(r.key, r);
+  return {
+    sectionMap,
+    entryMap,
+    saveMap,
+    endingMap,
+    saveOriginSection,
+    segmentRouteMap,
+    routeMap,
+    routes
+  };
+}
+function formatNodeLabel(index, nodeType, key, langMode) {
+  if (nodeType === "entry") {
+    const entry = key ? index.entryMap.get(key) : void 0;
+    if (entry) return resolveText(entry.label, entry.localized, langMode);
+    return { primary: "\u4ECE\u5934\u5F00\u59CB", secondary: "" };
+  }
+  if (nodeType === "save") {
+    const save = key ? index.saveMap.get(key) : void 0;
+    if (save) return resolveText(save.label, save.localized, langMode);
+    return { primary: key || "\u5B58\u6863\u70B9", secondary: "" };
+  }
+  if (nodeType === "ending") {
+    const end = key ? index.endingMap.get(key) : void 0;
+    if (end) return resolveText(end.name, end.localized, langMode);
+    return { primary: key || "\u7ED3\u5C40", secondary: "" };
+  }
+  if (nodeType === "collect") return { primary: "CG / \u8981\u7D20\u56DE\u6536", secondary: "" };
+  if (nodeType === "open") return { primary: "\u7EE7\u7EED\u540E\u7EED\u8DEF\u7EBF", secondary: "" };
+  return { primary: key || nodeType || "\u8282\u70B9", secondary: "" };
 }
 function endingTone(end) {
   const outcome = String(end?.outcome || end?.ending_type || "").toLowerCase();
@@ -1386,6 +1437,841 @@ function endingTagText(end) {
   if (end.other && end.other_label) return end.other_label;
   return "";
 }
+function estimateTextPx(text) {
+  let w = 0;
+  for (const ch of text) {
+    w += ch.charCodeAt(0) > 127 ? 12.5 : 7.2;
+  }
+  return w;
+}
+function makeNodeId(nodeType, key, segKey) {
+  if (nodeType === "entry" || nodeType === "save" || nodeType === "ending") {
+    return `${nodeType}:${key || segKey}`;
+  }
+  return `${nodeType}:${segKey}`;
+}
+function edgePillText(choiceCount, actionCount, stepCount) {
+  if (choiceCount > 0) return `${choiceCount} \u4E2A\u9009\u9879`;
+  if (actionCount > 0) return `${actionCount} \u9879\u884C\u52A8`;
+  if (stepCount > 0) return `${stepCount} \u6761\u8BF4\u660E`;
+  return "\u76F4\u63A5\u63A8\u8FDB";
+}
+function buildFlowGraph(wt, index, routeKey, langMode) {
+  const segments = routeKey && index.routeMap.has(routeKey) ? index.routeMap.get(routeKey).segments : wt.chart?.segments || [];
+  const nodeMap = /* @__PURE__ */ new Map();
+  const edges = [];
+  const ensureNode = (nodeType, rawKey, segKey, fallbackColor) => {
+    const kind = nodeType === "entry" || nodeType === "save" || nodeType === "ending" || nodeType === "collect" || nodeType === "open" ? nodeType : "open";
+    const id = makeNodeId(kind, rawKey, segKey);
+    const existing = nodeMap.get(id);
+    if (existing) return existing;
+    const resolved = formatNodeLabel(index, kind, rawKey, langMode);
+    const ending = kind === "ending" && rawKey ? index.endingMap.get(rawKey) : void 0;
+    let color = fallbackColor;
+    if (ending?.character_keys?.length) {
+      const r = index.routeMap.get(ending.character_keys[0]);
+      if (r) color = r.color;
+    } else if (kind === "ending") {
+      color = COMMON_ROUTE_COLOR;
+    }
+    const minW = kind === "ending" ? 148 : 112;
+    const maxW = kind === "ending" ? 220 : 186;
+    const w = Math.round(Math.max(minW, Math.min(maxW, estimateTextPx(resolved.primary) + 46)));
+    const h = kind === "ending" ? 42 : 36;
+    const node = {
+      id,
+      kind,
+      rawKey: String(rawKey || ""),
+      label: resolved.primary,
+      sublabel: resolved.secondary,
+      color,
+      ending,
+      level: 0,
+      x: 0,
+      y: 0,
+      w,
+      h
+    };
+    nodeMap.set(id, node);
+    return node;
+  };
+  for (const seg of segments) {
+    const ownerRouteKey = routeKey || index.segmentRouteMap.get(seg.key) || COMMON_ROUTE_KEY;
+    const routeColor = index.routeMap.get(ownerRouteKey)?.color || COMMON_ROUTE_COLOR;
+    const steps = seg.steps || [];
+    let curFromType = seg.from_node?.node_type || "entry";
+    let curFromKey = seg.from_node?.key || null;
+    let chunk = [];
+    let partIdx = 0;
+    const pushEdge = (toType, toKey, edgeSteps) => {
+      const fromNode = ensureNode(curFromType, curFromKey, seg.key, routeColor);
+      const toNode = ensureNode(toType, toKey, seg.key, routeColor);
+      const choiceCount = edgeSteps.filter((s) => s.step_type === "choice").length;
+      const actionCount = edgeSteps.filter((s) => s.step_type === "action").length;
+      const pillLabel = edgePillText(choiceCount, actionCount, edgeSteps.length);
+      const pillW = Math.round(Math.max(82, Math.min(130, estimateTextPx(pillLabel) + 34)));
+      edges.push({
+        id: `${seg.key}#${partIdx}`,
+        segmentKey: seg.key,
+        routeKey: ownerRouteKey,
+        color: routeColor,
+        fromId: fromNode.id,
+        toId: toNode.id,
+        steps: edgeSteps,
+        choiceCount,
+        actionCount,
+        pillLabel,
+        condition: partIdx === 0 ? seg.condition : null,
+        conditionLocalized: partIdx === 0 ? seg.condition_localized : void 0,
+        requiresEndingKeys: partIdx === 0 ? seg.requires_ending_keys || [] : [],
+        pillX: 0,
+        pillY: 0,
+        pillW,
+        pillH: 26,
+        points: []
+      });
+      partIdx += 1;
+    };
+    for (const st of steps) {
+      if (st.step_type === "save" && st.save_key) {
+        pushEdge("save", st.save_key, chunk);
+        curFromType = "save";
+        curFromKey = st.save_key;
+        chunk = [];
+      } else {
+        chunk.push(st);
+      }
+    }
+    pushEdge(seg.to_node?.node_type || "open", seg.to_node?.key, chunk);
+  }
+  const nodes = [...nodeMap.values()];
+  if (nodes.length === 0) {
+    return { nodes: [], edges: [], nodeMap, edgeMap: /* @__PURE__ */ new Map(), width: 320, height: 200 };
+  }
+  const outEdges = /* @__PURE__ */ new Map();
+  const inEdges = /* @__PURE__ */ new Map();
+  for (const n of nodes) {
+    outEdges.set(n.id, []);
+    inEdges.set(n.id, []);
+  }
+  for (const e of edges) {
+    outEdges.get(e.fromId).push(e);
+    inEdges.get(e.toId).push(e);
+  }
+  const maxRelax = Math.min(nodes.length + 2, 48);
+  for (let iter = 0; iter < maxRelax; iter++) {
+    let changed = false;
+    for (const e of edges) {
+      if (e.fromId === e.toId) continue;
+      const u = nodeMap.get(e.fromId);
+      const v = nodeMap.get(e.toId);
+      if (v.level < u.level + 1) {
+        v.level = u.level + 1;
+        changed = true;
+      }
+    }
+    if (!changed) break;
+  }
+  const maxLevel = nodes.reduce((m, n) => Math.max(m, n.level), 0);
+  const layers = Array.from({ length: maxLevel + 1 }, () => []);
+  for (const n of nodes) layers[n.level].push(n);
+  const indexInLayer = /* @__PURE__ */ new Map();
+  const syncOrder = () => {
+    for (const layer of layers) {
+      layer.forEach((n, i) => indexInLayer.set(n.id, i));
+    }
+  };
+  syncOrder();
+  for (let pass = 0; pass < 2; pass++) {
+    for (let lv = 1; lv <= maxLevel; lv++) {
+      layers[lv].sort((a, b) => {
+        const score = (node) => {
+          const parents = inEdges.get(node.id) || [];
+          if (parents.length === 0) return indexInLayer.get(node.id) || 0;
+          const sum = parents.reduce((s, e) => s + (indexInLayer.get(e.fromId) || 0), 0);
+          return sum / parents.length;
+        };
+        return score(a) - score(b);
+      });
+    }
+    syncOrder();
+  }
+  const PAD_X = 36;
+  const PAD_Y = 28;
+  const NODE_GAP_X = 28;
+  const LEVEL_GAP_Y = 82;
+  const layerWidths = layers.map((layer) => {
+    if (layer.length === 0) return 0;
+    return layer.reduce((s, n) => s + n.w, 0) + (layer.length - 1) * NODE_GAP_X;
+  });
+  const contentW = Math.max(300, ...layerWidths);
+  const totalW = contentW + PAD_X * 2;
+  let curY = PAD_Y;
+  for (let lv = 0; lv <= maxLevel; lv++) {
+    const layer = layers[lv];
+    const rowW = layerWidths[lv];
+    let curX = Math.round((totalW - rowW) / 2);
+    let maxH = 38;
+    for (const n of layer) {
+      n.x = curX;
+      n.y = curY;
+      curX += n.w + NODE_GAP_X;
+      if (n.h > maxH) maxH = n.h;
+    }
+    curY += maxH + LEVEL_GAP_Y;
+  }
+  const totalH = Math.max(220, curY - LEVEL_GAP_Y + PAD_Y);
+  const pairSeen = /* @__PURE__ */ new Map();
+  for (const e of edges) {
+    const from = nodeMap.get(e.fromId);
+    const to = nodeMap.get(e.toId);
+    const siblings = outEdges.get(from.id) || [];
+    const sibIdx = siblings.indexOf(e);
+    const sibOffset = siblings.length > 1 ? (sibIdx - (siblings.length - 1) / 2) * 14 : 0;
+    const pairKey = `${e.fromId}->${e.toId}`;
+    const dupIdx = pairSeen.get(pairKey) || 0;
+    pairSeen.set(pairKey, dupIdx + 1);
+    const dupOffset = dupIdx * 24;
+    const startX = Math.round(from.x + from.w / 2 + Math.max(-24, Math.min(24, sibOffset)));
+    const startY = from.y + from.h;
+    const endX = Math.round(to.x + to.w / 2 + dupOffset);
+    const endY = to.y;
+    const pillH = e.pillH;
+    const pillY = Math.round(endY - pillH - 18);
+    const busY = Math.round(
+      from.level + 1 === to.level ? startY + Math.min(20, Math.max(10, (pillY - startY) * 0.5)) : startY + 14 + sibIdx % 3 * 6
+    );
+    if (Math.abs(startX - endX) <= 2 && endY > startY) {
+      e.points = [
+        { x: startX, y: startY },
+        { x: startX, y: endY }
+      ];
+      e.pillX = Math.round(startX - e.pillW / 2);
+      e.pillY = Math.round(startY + (endY - startY - pillH) / 2);
+    } else if (endY > startY) {
+      e.points = [
+        { x: startX, y: startY },
+        { x: startX, y: busY },
+        { x: endX, y: busY },
+        { x: endX, y: endY }
+      ];
+      e.pillX = Math.round(endX - e.pillW / 2);
+      e.pillY = Math.max(busY + 4, pillY);
+    } else {
+      const sideX = Math.max(from.x + from.w, to.x + to.w) + 24;
+      e.points = [
+        { x: startX, y: startY },
+        { x: startX, y: startY + 14 },
+        { x: sideX, y: startY + 14 },
+        { x: sideX, y: endY - 14 },
+        { x: endX, y: endY - 14 },
+        { x: endX, y: endY }
+      ];
+      e.pillX = Math.round(sideX - e.pillW / 2);
+      e.pillY = Math.round((startY + endY - pillH) / 2);
+    }
+  }
+  const edgeMap = /* @__PURE__ */ new Map();
+  for (const e of edges) edgeMap.set(e.id, e);
+  return { nodes, edges, nodeMap, edgeMap, width: totalW, height: totalH };
+}
+
+// lunabox-plugins/examples/kungal-detail/src/components/WalkthroughFlowchart.tsx
+import { jsx as jsx8, jsxs as jsxs8 } from "lunabox/jsx-runtime";
+var CANVAS_H = 480;
+var DEFAULT_VIEW_W = 520;
+var MIN_ZOOM = 0.45;
+var MAX_ZOOM = 1.8;
+var INSPECTOR_STEP_CHUNK = 40;
+var MAX_FLOW_EDGES = 80;
+function clampZoom(v) {
+  return Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, Number(v.toFixed(3))));
+}
+function WalkthroughFlowchart({
+  k,
+  wt,
+  index,
+  routeKey,
+  showAllRoutes,
+  langMode,
+  onJumpToSegment
+}) {
+  const effectiveRouteKey = showAllRoutes ? null : routeKey;
+  const graph = buildFlowGraph(wt, index, effectiveRouteKey, langMode);
+  const [selection, setSelection] = useState5(null);
+  const [zoom, setZoom] = useState5(1);
+  const [panX, setPanX] = useState5(0);
+  const [panY, setPanY] = useState5(0);
+  const [stepLimit, setStepLimit] = useState5(INSPECTOR_STEP_CHUNK);
+  useEffect5(() => {
+    const fitScale = graph.width > DEFAULT_VIEW_W ? Math.max(MIN_ZOOM, Math.min(1, Number((DEFAULT_VIEW_W / graph.width).toFixed(2)))) : 1;
+    setZoom(fitScale);
+    setPanX(0);
+    setPanY(0);
+    setSelection(null);
+    setStepLimit(INSPECTOR_STEP_CHUNK);
+  }, [wt.id, effectiveRouteKey, showAllRoutes]);
+  useEffect5(() => {
+    setStepLimit(INSPECTOR_STEP_CHUNK);
+  }, [selection?.kind, selection?.id]);
+  if (graph.nodes.length === 0) {
+    return /* @__PURE__ */ jsx8(
+      Column8,
+      {
+        k: `${k}-empty`,
+        width: "full",
+        padding: 24,
+        radius: 14,
+        background: "cardBg",
+        border: 1,
+        borderColor: "cardBorder",
+        align: "center",
+        children: /* @__PURE__ */ jsx8(Text8, { text: "\u5F53\u524D\u8DEF\u7EBF\u6682\u65E0\u53EF\u7ED8\u5236\u7684\u5206\u652F\u6D41\u7A0B\u3002", size: "sm", tone: "muted" })
+      }
+    );
+  }
+  const truncated = graph.edges.length > MAX_FLOW_EDGES;
+  const renderEdges = truncated ? graph.edges.slice(0, MAX_FLOW_EDGES) : graph.edges;
+  const visibleNodeIds = truncated ? new Set(renderEdges.flatMap((e) => [e.fromId, e.toId])) : null;
+  const renderNodes = visibleNodeIds ? graph.nodes.filter((n) => visibleNodeIds.has(n.id)) : graph.nodes;
+  const scaledW = Math.round(graph.width * zoom);
+  const scaledH = Math.round(graph.height * zoom);
+  const baseOffsetX = Math.max(0, Math.round((DEFAULT_VIEW_W - scaledW) / 2));
+  const baseOffsetY = Math.max(0, Math.round((CANVAS_H - scaledH) / 2));
+  const originX = baseOffsetX + panX;
+  const originY = baseOffsetY + panY;
+  const selectedEdge = selection?.kind === "edge" ? graph.edgeMap.get(selection.id) || null : null;
+  const selectedNode = selection?.kind === "node" ? graph.nodeMap.get(selection.id) || null : null;
+  const resetView = () => {
+    const fitScale = graph.width > DEFAULT_VIEW_W ? Math.max(MIN_ZOOM, Math.min(1, Number((DEFAULT_VIEW_W / graph.width).toFixed(2)))) : 1;
+    setZoom(fitScale);
+    setPanX(0);
+    setPanY(0);
+  };
+  const handleWheel = (ev) => {
+    if (ev.scale && ev.scale > 0 && ev.scale !== 1) {
+      setZoom((z) => clampZoom(z * ev.scale));
+      return;
+    }
+    if (!ev.dy) return;
+    setZoom((z) => {
+      const delta = ev.precise ? -ev.dy * 25e-4 : ev.dy > 0 ? -0.12 : 0.12;
+      return clampZoom(z + delta);
+    });
+  };
+  const sx = (v) => Math.round(originX + v * zoom);
+  const sy = (v) => Math.round(originY + v * zoom);
+  const sw = (v) => Math.max(1, Math.round(v * zoom));
+  const renderEdgeLines = (edge) => {
+    const active = selectedEdge?.id === edge.id;
+    const lineColor = active ? "primary" : `${edge.color}@0.75`;
+    const z = active ? 4 : 1;
+    const pts = edge.points;
+    const segs = [];
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i];
+      const b = pts[i + 1];
+      const x1 = sx(a.x);
+      const y1 = sy(a.y);
+      const x2 = sx(b.x);
+      const y2 = sy(b.y);
+      const isHoriz = Math.abs(y1 - y2) <= 1;
+      const left = Math.min(x1, x2);
+      const top = Math.min(y1, y2);
+      const width = isHoriz ? Math.max(2, Math.abs(x2 - x1)) : 2;
+      const height = isHoriz ? 2 : Math.max(2, Math.abs(y2 - y1));
+      segs.push(
+        /* @__PURE__ */ jsx8(
+          Box5,
+          {
+            position: "absolute",
+            left,
+            top,
+            width,
+            height,
+            background: lineColor,
+            zIndex: z,
+            pointerEvents: "none"
+          },
+          `el-${edge.id}-${i}`
+        )
+      );
+    }
+    const last = pts[pts.length - 1];
+    if (last) {
+      segs.push(
+        /* @__PURE__ */ jsx8(
+          Box5,
+          {
+            position: "absolute",
+            left: sx(last.x) - 6,
+            top: sy(last.y) - 11,
+            zIndex: z + 1,
+            pointerEvents: "none",
+            children: /* @__PURE__ */ jsx8(Icon3, { name: "chevron-down", size: 14, color: lineColor })
+          },
+          `ea-${edge.id}`
+        )
+      );
+    }
+    return segs;
+  };
+  const renderEdgePill = (edge) => {
+    const active = selectedEdge?.id === edge.id;
+    const pillW = Math.max(74, sw(edge.pillW));
+    const pillH = Math.max(22, sw(edge.pillH));
+    const left = Math.round(sx(edge.pillX + edge.pillW / 2) - pillW / 2);
+    const top = Math.round(sy(edge.pillY + edge.pillH / 2) - pillH / 2);
+    return /* @__PURE__ */ jsxs8(
+      Row6,
+      {
+        position: "absolute",
+        left,
+        top,
+        width: pillW,
+        height: pillH,
+        zIndex: active ? 12 : 6,
+        radius: "full",
+        gap: 4,
+        paddingX: 8,
+        align: "center",
+        justify: "center",
+        background: active ? "primary" : "cardBg",
+        hoverBackground: active ? "primary" : "accentSoft",
+        border: 1,
+        borderColor: active ? "primary" : `${edge.color}@0.6`,
+        shadow: "sm",
+        label: edge.pillLabel,
+        onPress: () => setSelection({ kind: "edge", id: edge.id }),
+        children: [
+          /* @__PURE__ */ jsx8(
+            Icon3,
+            {
+              name: "format-list-bulleted",
+              size: 12,
+              color: active ? "white" : edge.color
+            }
+          ),
+          /* @__PURE__ */ jsx8(
+            Text8,
+            {
+              text: edge.pillLabel,
+              size: "xs",
+              weight: "medium",
+              color: active ? "white" : edge.color,
+              maxLines: 1,
+              wrap: false
+            }
+          )
+        ]
+      },
+      `ep-${edge.id}`
+    );
+  };
+  const renderNode = (node) => {
+    const active = selectedNode?.id === node.id;
+    const w = Math.max(92, sw(node.w));
+    const h = Math.max(30, sw(node.h));
+    const left = Math.round(sx(node.x + node.w / 2) - w / 2);
+    const top = Math.round(sy(node.y + node.h / 2) - h / 2);
+    const isEnding = node.kind === "ending";
+    const isSave = node.kind === "save";
+    const isEntry = node.kind === "entry";
+    const bg = isEnding ? { light: `${node.color}@0.13`, dark: `${node.color}@0.22` } : isSave || isEntry ? "cardBg" : "chipBg";
+    const borderCol = active ? "primary" : isEnding ? `${node.color}@0.45` : "cardBorder";
+    const iconName = isSave ? "content-save-outline" : isEnding ? "trophy-outline" : isEntry ? "play" : "file-tree-outline";
+    const iconColor = isEnding ? node.color : active ? "accent" : "textMuted";
+    const textColor = isEnding ? { light: node.color, dark: "textStrong" } : "textStrong";
+    return /* @__PURE__ */ jsxs8(
+      Row6,
+      {
+        position: "absolute",
+        left,
+        top,
+        width: w,
+        height: h,
+        zIndex: active ? 14 : 8,
+        radius: isEnding ? 14 : 999,
+        gap: 6,
+        paddingX: 12,
+        align: "center",
+        justify: "center",
+        background: bg,
+        hoverBackground: isEnding ? { light: `${node.color}@0.2`, dark: `${node.color}@0.3` } : "chipBg",
+        border: active ? 2 : 1,
+        borderColor: borderCol,
+        shadow: "sm",
+        label: node.label,
+        onPress: () => setSelection({ kind: "node", id: node.id }),
+        children: [
+          /* @__PURE__ */ jsx8(Icon3, { name: iconName, size: 14, color: iconColor }),
+          /* @__PURE__ */ jsx8(
+            Text8,
+            {
+              text: node.label,
+              size: "xs",
+              weight: isEnding || isSave ? "semibold" : "medium",
+              color: textColor,
+              maxLines: 1,
+              wrap: false
+            }
+          )
+        ]
+      },
+      `fn-${node.id}`
+    );
+  };
+  const renderInspectorStep = (step, idx, choiceNum) => {
+    const key = `ins-st-${idx}`;
+    if (step.step_type === "heading") {
+      const t2 = resolveText(step.text, step.localized, langMode);
+      if (!t2.primary) return null;
+      return /* @__PURE__ */ jsxs8(Row6, { gap: 4, align: "center", width: "full", marginTop: idx > 0 ? 4 : 0, children: [
+        /* @__PURE__ */ jsx8(Icon3, { name: "bookmark-outline", size: 12, tone: "muted" }),
+        /* @__PURE__ */ jsx8(Text8, { text: formatInlineBilingual(t2), size: "xs", weight: "semibold", tone: "muted" })
+      ] }, key);
+    }
+    if (step.step_type === "choice") {
+      const t2 = resolveText(step.text, step.localized, langMode);
+      return /* @__PURE__ */ jsxs8(Row6, { gap: 6, align: "start", width: "full", children: [
+        /* @__PURE__ */ jsx8(
+          Box5,
+          {
+            minWidth: 20,
+            paddingX: 4,
+            paddingY: 1,
+            radius: "full",
+            background: "chipBg",
+            align: "center",
+            shrink: 0,
+            children: /* @__PURE__ */ jsx8(Text8, { text: String(choiceNum), size: "xs", weight: "medium", tone: "muted", wrap: false })
+          }
+        ),
+        /* @__PURE__ */ jsxs8(Column8, { grow: 1, basis: 0, minWidth: 0, gap: 1, children: [
+          /* @__PURE__ */ jsx8(Text8, { text: t2.primary, size: "xs", weight: "medium", tone: "strong", selectable: true }),
+          t2.secondary ? /* @__PURE__ */ jsx8(Text8, { text: `(${t2.secondary})`, size: "xs", tone: "faint", selectable: true }) : null
+        ] })
+      ] }, key);
+    }
+    const t = resolveText(step.text, step.localized, langMode);
+    if (!t.primary) return null;
+    const isNote = step.step_type === "note";
+    return /* @__PURE__ */ jsxs8(Row6, { gap: 6, align: "start", width: "full", children: [
+      /* @__PURE__ */ jsx8(
+        Icon3,
+        {
+          name: isNote ? "information-outline" : "gamepad-variant-outline",
+          size: 13,
+          tone: isNote ? "muted" : "warning"
+        }
+      ),
+      /* @__PURE__ */ jsxs8(Column8, { grow: 1, basis: 0, minWidth: 0, gap: 1, children: [
+        /* @__PURE__ */ jsx8(Text8, { text: t.primary, size: "xs", tone: isNote ? "muted" : "default", selectable: true }),
+        t.secondary ? /* @__PURE__ */ jsx8(Text8, { text: `(${t.secondary})`, size: "xs", tone: "faint", selectable: true }) : null
+      ] })
+    ] }, key);
+  };
+  const renderInspector = () => {
+    if (selectedEdge) {
+      const fromNode = graph.nodeMap.get(selectedEdge.fromId);
+      const toNode = graph.nodeMap.get(selectedEdge.toId);
+      const steps = selectedEdge.steps || [];
+      const shown = steps.slice(0, stepLimit);
+      const remaining = steps.length - shown.length;
+      const reqNames = selectedEdge.requiresEndingKeys.map((rk) => {
+        const e = index.endingMap.get(rk);
+        return e ? resolveText(e.name, e.localized, langMode).primary : rk;
+      }).filter(Boolean);
+      const condText = selectedEdge.condition ? formatInlineBilingual(resolveText(selectedEdge.condition, selectedEdge.conditionLocalized, langMode)) : "";
+      let choiceSeq = 0;
+      return /* @__PURE__ */ jsxs8(Column8, { k: `ins-edge-${selectedEdge.id}`, gap: 12, width: "full", children: [
+        /* @__PURE__ */ jsx8(
+          Text8,
+          {
+            text: `${fromNode?.label || ""} \u2192 ${toNode?.label || ""}`,
+            size: "xs",
+            weight: "semibold",
+            tone: "muted"
+          }
+        ),
+        condText || reqNames.length > 0 ? /* @__PURE__ */ jsxs8(
+          Column8,
+          {
+            gap: 4,
+            width: "full",
+            padding: 10,
+            radius: 10,
+            background: { light: "#fef3c7", dark: "#78350f@0.32" },
+            children: [
+              /* @__PURE__ */ jsx8(Text8, { text: "\u524D\u7F6E\u6761\u4EF6", size: "xs", weight: "semibold", tone: "warning" }),
+              condText ? /* @__PURE__ */ jsx8(Text8, { text: condText, size: "xs", tone: "default" }) : null,
+              reqNames.length > 0 ? /* @__PURE__ */ jsx8(Text8, { text: `\u9700\u5148\u770B\u8FC7\uFF1A${reqNames.join("\u3001")}`, size: "xs", tone: "muted" }) : null
+            ]
+          }
+        ) : null,
+        shown.length === 0 ? /* @__PURE__ */ jsx8(Text8, { text: "\u8FD9\u4E00\u6BB5\u6CA1\u6709\u989D\u5916\u9009\u9879\uFF0C\u76F4\u63A5\u63A8\u8FDB\u5373\u53EF\u3002", size: "xs", tone: "muted" }) : /* @__PURE__ */ jsx8(Column8, { gap: 8, width: "full", children: shown.map((st, i) => {
+          if (st.step_type === "heading") choiceSeq = 0;
+          if (st.step_type === "choice") choiceSeq += 1;
+          return renderInspectorStep(st, i, choiceSeq);
+        }) }),
+        remaining > 0 ? /* @__PURE__ */ jsx8(
+          TextLink,
+          {
+            k: "ins-more",
+            text: `\u5C55\u5F00\u66F4\u591A\uFF08\u8FD8\u6709 ${remaining} \u9879\uFF09`,
+            onPress: () => setStepLimit((n) => n + INSPECTOR_STEP_CHUNK)
+          }
+        ) : null,
+        /* @__PURE__ */ jsx8(Box5, { marginTop: 4, width: "full", children: /* @__PURE__ */ jsx8(
+          Button3,
+          {
+            k: "ins-jump",
+            label: "\u5728\u8DEF\u7EBF\u5217\u8868\u4E2D\u67E5\u770B",
+            icon: "format-list-bulleted",
+            variant: "secondary",
+            size: "sm",
+            onPress: () => onJumpToSegment(selectedEdge.routeKey, selectedEdge.segmentKey)
+          }
+        ) })
+      ] });
+    }
+    if (selectedNode) {
+      const incoming = renderEdges.filter((e) => e.toId === selectedNode.id);
+      const outgoing = renderEdges.filter((e) => e.fromId === selectedNode.id);
+      const endTag = endingTagText(selectedNode.ending);
+      return /* @__PURE__ */ jsxs8(Column8, { k: `ins-node-${selectedNode.id}`, gap: 12, width: "full", children: [
+        /* @__PURE__ */ jsxs8(Column8, { gap: 4, width: "full", children: [
+          /* @__PURE__ */ jsxs8(Row6, { gap: 6, align: "center", wrap: true, children: [
+            /* @__PURE__ */ jsx8(Text8, { text: selectedNode.label, size: "sm", weight: "bold", tone: "strong" }),
+            endTag ? /* @__PURE__ */ jsx8(Badge2, { label: endTag, tone: endingTone(selectedNode.ending) }) : null
+          ] }),
+          selectedNode.sublabel ? /* @__PURE__ */ jsx8(Text8, { text: selectedNode.sublabel, size: "xs", tone: "faint" }) : null
+        ] }),
+        /* @__PURE__ */ jsx8(Divider3, { subtle: true }),
+        incoming.length > 0 ? /* @__PURE__ */ jsxs8(Column8, { gap: 8, width: "full", children: [
+          /* @__PURE__ */ jsx8(Text8, { text: `\u5230\u8FBE\u6B64\u8282\u70B9\uFF08${incoming.length}\uFF09`, size: "xs", weight: "semibold", tone: "muted" }),
+          incoming.map((e) => {
+            const from = graph.nodeMap.get(e.fromId);
+            return /* @__PURE__ */ jsxs8(
+              Row6,
+              {
+                width: "full",
+                justify: "between",
+                align: "center",
+                gap: 6,
+                paddingX: 10,
+                paddingY: 8,
+                radius: 8,
+                background: "chipBg",
+                hoverBackground: "accentSoft",
+                onPress: () => setSelection({ kind: "edge", id: e.id }),
+                children: [
+                  /* @__PURE__ */ jsx8(Text8, { text: `\u6765\u81EA ${from?.label || ""}`, size: "xs", tone: "default", maxLines: 1 }),
+                  /* @__PURE__ */ jsx8(Text8, { text: e.pillLabel, size: "xs", tone: "accent", wrap: false })
+                ]
+              },
+              `in-${e.id}`
+            );
+          })
+        ] }) : null,
+        outgoing.length > 0 ? /* @__PURE__ */ jsxs8(Column8, { gap: 8, width: "full", children: [
+          /* @__PURE__ */ jsx8(Text8, { text: `\u63A5\u4E0B\u6765\u7684\u53BB\u5411\uFF08${outgoing.length}\uFF09`, size: "xs", weight: "semibold", tone: "muted" }),
+          outgoing.map((e) => {
+            const to = graph.nodeMap.get(e.toId);
+            return /* @__PURE__ */ jsxs8(
+              Row6,
+              {
+                width: "full",
+                justify: "between",
+                align: "center",
+                gap: 6,
+                paddingX: 10,
+                paddingY: 8,
+                radius: 8,
+                background: "chipBg",
+                hoverBackground: "accentSoft",
+                onPress: () => setSelection({ kind: "edge", id: e.id }),
+                children: [
+                  /* @__PURE__ */ jsx8(Text8, { text: `\u524D\u5F80 ${to?.label || ""}`, size: "xs", tone: "default", maxLines: 1 }),
+                  /* @__PURE__ */ jsx8(Text8, { text: e.pillLabel, size: "xs", tone: "accent", wrap: false })
+                ]
+              },
+              `out-${e.id}`
+            );
+          })
+        ] }) : null
+      ] });
+    }
+    return /* @__PURE__ */ jsxs8(
+      Column8,
+      {
+        k: "ins-placeholder",
+        width: "full",
+        height: CANVAS_H - 32,
+        justify: "center",
+        align: "center",
+        gap: 10,
+        paddingX: 8,
+        children: [
+          /* @__PURE__ */ jsx8(Icon3, { name: "file-tree-outline", size: 28, tone: "faint" }),
+          /* @__PURE__ */ jsx8(Text8, { text: "\u9009\u62E9\u8FDE\u7EBF\u6216\u8282\u70B9", size: "sm", weight: "medium", tone: "muted" }),
+          /* @__PURE__ */ jsx8(
+            Text8,
+            {
+              text: "\u70B9\u51FB\u8FDE\u7EBF\u4E0A\u7684\u300CN \u4E2A\u9009\u9879\u300D\u67E5\u770B\u8BE5\u6BB5\u8981\u9009\u7684\u9009\u9879\uFF1B\u70B9\u51FB\u5B58\u6863\u6216\u7ED3\u5C40\uFF0C\u67E5\u770B\u5230\u8FBE\u65B9\u5F0F\u4E0E\u540E\u7EED\u53BB\u5411\u3002",
+              size: "xs",
+              tone: "faint"
+            }
+          ),
+          truncated ? /* @__PURE__ */ jsx8(
+            Text8,
+            {
+              text: `\u63D0\u793A\uFF1A\u5168\u8DEF\u7EBF\u56FE\u5206\u652F\u8F83\u591A\uFF0C\u5F53\u524D\u4EC5\u5C55\u793A\u524D ${MAX_FLOW_EDGES} \u6761\u5206\u652F\uFF1B\u5173\u95ED\u300C\u663E\u793A\u5168\u90E8\u8DEF\u7EBF\u300D\u53EF\u67E5\u770B\u5355\u89D2\u8272\u5B8C\u6574\u6D41\u7A0B\u3002`,
+              size: "xs",
+              tone: "warning"
+            }
+          ) : null
+        ]
+      }
+    );
+  };
+  return /* @__PURE__ */ jsxs8(
+    Row6,
+    {
+      k,
+      width: "full",
+      radius: 14,
+      background: "cardBg",
+      border: 1,
+      borderColor: "cardBorder",
+      clip: true,
+      align: "stretch",
+      children: [
+        /* @__PURE__ */ jsxs8(
+          Stack,
+          {
+            k: `${k}-canvas`,
+            grow: 1,
+            basis: 0,
+            minWidth: 0,
+            height: CANVAS_H,
+            background: { light: "#f8f9fc", dark: "#13141a" },
+            clip: true,
+            onWheel: handleWheel,
+            children: [
+              /* @__PURE__ */ jsx8(
+                Box5,
+                {
+                  k: `${k}-pan-bg`,
+                  position: "absolute",
+                  inset: 0,
+                  zIndex: 0,
+                  onPan: (ev) => {
+                    setPanX((x) => Math.round(x + ev.dx));
+                    setPanY((y) => Math.round(y + ev.dy));
+                  }
+                }
+              ),
+              renderEdges.flatMap(renderEdgeLines),
+              renderEdges.map(renderEdgePill),
+              renderNodes.map(renderNode),
+              /* @__PURE__ */ jsxs8(
+                Column8,
+                {
+                  k: `${k}-controls`,
+                  position: "absolute",
+                  top: 10,
+                  right: 10,
+                  zIndex: 20,
+                  gap: 4,
+                  padding: 4,
+                  radius: 12,
+                  background: "cardBg",
+                  border: 1,
+                  borderColor: "cardBorder",
+                  shadow: "sm",
+                  align: "center",
+                  children: [
+                    /* @__PURE__ */ jsx8(
+                      IconButton2,
+                      {
+                        k: `${k}-zoom-in`,
+                        icon: "magnify-plus-outline",
+                        size: "sm",
+                        label: "\u653E\u5927",
+                        disabled: zoom >= MAX_ZOOM,
+                        onPress: () => setZoom((z) => clampZoom(z + 0.15))
+                      }
+                    ),
+                    /* @__PURE__ */ jsx8(
+                      IconButton2,
+                      {
+                        k: `${k}-zoom-out`,
+                        icon: "magnify-minus-outline",
+                        size: "sm",
+                        label: "\u7F29\u5C0F",
+                        disabled: zoom <= MIN_ZOOM,
+                        onPress: () => setZoom((z) => clampZoom(z - 0.15))
+                      }
+                    ),
+                    /* @__PURE__ */ jsx8(
+                      IconButton2,
+                      {
+                        k: `${k}-reset`,
+                        icon: "refresh",
+                        size: "sm",
+                        label: "\u91CD\u7F6E\u89C6\u56FE",
+                        onPress: resetView
+                      }
+                    )
+                  ]
+                }
+              ),
+              /* @__PURE__ */ jsx8(
+                Box5,
+                {
+                  k: `${k}-hint`,
+                  position: "absolute",
+                  bottom: 10,
+                  left: 12,
+                  zIndex: 18,
+                  pointerEvents: "none",
+                  children: /* @__PURE__ */ jsx8(
+                    Text8,
+                    {
+                      text: "\u6EDA\u8F6E\u7F29\u653E \xB7 \u62D6\u62FD\u7A7A\u767D\u5E73\u79FB \xB7 \u70B9\u51FB\u300CN \u4E2A\u9009\u9879\u300D\u6216\u5B58\u6863\u3001\u7ED3\u5C40\u67E5\u770B\u8BE6\u60C5",
+                      size: "xs",
+                      tone: "faint"
+                    }
+                  )
+                }
+              )
+            ]
+          }
+        ),
+        /* @__PURE__ */ jsx8(
+          Column8,
+          {
+            k: `${k}-inspector`,
+            width: 252,
+            shrink: 0,
+            height: CANVAS_H,
+            borderLeft: true,
+            borderColor: "divider",
+            background: "cardBg",
+            children: /* @__PURE__ */ jsx8(ScrollArea, { k: `${k}-ins-scroll`, height: CANVAS_H, padding: "lg", gap: "md", children: renderInspector() })
+          }
+        )
+      ]
+    }
+  );
+}
+
+// lunabox-plugins/examples/kungal-detail/src/components/WalkthroughTab.tsx
+import { jsx as jsx9, jsxs as jsxs9 } from "lunabox/jsx-runtime";
+var STEP_PAGE_SIZE = 60;
+var FLOW_CHAR_CARD_W = 108;
+var FLOW_CHAR_AVATAR_H = 96;
 function walkthroughOptionLabel(item, idx) {
   const parts = [];
   if (item.release?.display_name) parts.push(item.release.display_name);
@@ -1393,6 +2279,13 @@ function walkthroughOptionLabel(item, idx) {
   if (item.lang) parts.push(languageLabel(item.lang));
   if (Number(item.ending_count) > 0) parts.push(`${item.ending_count} \u7ED3\u5C40`);
   return parts.length > 0 ? parts.join(" \xB7 ") : `\u653B\u7565 ${idx + 1}`;
+}
+function segmentCountLabel(steps) {
+  const choiceCount = steps.filter((s) => s.step_type === "choice").length;
+  const actionCount = steps.filter((s) => s.step_type === "action").length;
+  if (choiceCount > 0) return `${choiceCount} \u4E2A\u9009\u9879`;
+  if (actionCount > 0) return `${actionCount} \u9879\u884C\u52A8`;
+  return `${steps.length} \u6B65`;
 }
 function createWalkthroughTab(ctx, store) {
   return function WalkthroughTab({ game, blurNsfw }) {
@@ -1403,34 +2296,40 @@ function createWalkthroughTab(ctx, store) {
     const order = langOrder(ctx.i18n.getLanguage());
     const cfg = store.getConfig();
     const listState = store.useWalkthroughList(workId);
-    const [selectedWtId, setSelectedWtId] = useState5("");
+    const [selectedWtId, setSelectedWtId] = useState6("");
     const activeWtSummary = listState.items.find((it) => it.id === selectedWtId) || listState.items[0] || null;
     const activeWtId = activeWtSummary?.id || "";
     const wtState = store.useWalkthrough(activeWtId);
-    const [viewMode, setViewMode] = useState5("character");
-    const [langMode, setLangMode] = useState5("bilingual");
-    const [selectedRoute, setSelectedRoute] = useState5("");
-    const [selectedSection, setSelectedSection] = useState5(ALL_SECTIONS_KEY);
-    const [choicesOnly, setChoicesOnly] = useState5(false);
-    const [expandedSegs, setExpandedSegs] = useState5({});
-    const [stepLimits, setStepLimits] = useState5({});
-    const [revealedChars, setRevealedChars] = useState5({});
-    useEffect5(() => {
+    const [viewMode, setViewMode] = useState6("character");
+    const [langMode, setLangMode] = useState6("bilingual");
+    const [selectedRoute, setSelectedRoute] = useState6("");
+    const [selectedSegKey, setSelectedSegKey] = useState6("");
+    const [selectedSection, setSelectedSection] = useState6(ALL_SECTIONS_KEY);
+    const [showAllRoutes, setShowAllRoutes] = useState6(false);
+    const [choicesOnly, setChoicesOnly] = useState6(false);
+    const [focusedOrderSeg, setFocusedOrderSeg] = useState6("");
+    const [stepLimits, setStepLimits] = useState6({});
+    const [revealedChars, setRevealedChars] = useState6({});
+    useEffect6(() => {
       setSelectedWtId("");
       setSelectedRoute("");
+      setSelectedSegKey("");
       setSelectedSection(ALL_SECTIONS_KEY);
-      setExpandedSegs({});
+      setShowAllRoutes(false);
+      setFocusedOrderSeg("");
       setStepLimits({});
       setRevealedChars({});
     }, [gameId, workId]);
-    useEffect5(() => {
+    useEffect6(() => {
       setSelectedRoute("");
+      setSelectedSegKey("");
       setSelectedSection(ALL_SECTIONS_KEY);
-      setExpandedSegs({});
+      setShowAllRoutes(false);
+      setFocusedOrderSeg("");
       setStepLimits({});
     }, [activeWtId]);
     if (!work) {
-      return /* @__PURE__ */ jsx8(StatusView, { k: "wt", state, store, game, what: "\u653B\u7565" });
+      return /* @__PURE__ */ jsx9(StatusView, { k: "wt", state, store, game, what: "\u653B\u7565" });
     }
     const handleRefresh = () => {
       if (!workId) return;
@@ -1438,15 +2337,15 @@ function createWalkthroughTab(ctx, store) {
       if (activeWtId) void store.loadWalkthrough(activeWtId, { force: true });
     };
     if (listState.status === "loading" || listState.status === "idle") {
-      return /* @__PURE__ */ jsxs8(Column8, { k: `wt-loading-${workId}`, gap: "md", width: "full", children: [
-        /* @__PURE__ */ jsx8(SectionTitle, { k: "wt-title-loading", title: "\u6E38\u620F\u653B\u7565" }),
-        /* @__PURE__ */ jsx8(Text8, { text: "\u6B63\u5728\u4ECE\u9CB2 Galgame \u52A0\u8F7D\u653B\u7565\u2026", size: "sm", tone: "muted" }),
-        /* @__PURE__ */ jsx8(Skeleton4, { lines: 6, height: 16 })
+      return /* @__PURE__ */ jsxs9(Column9, { k: `wt-loading-${workId}`, gap: "md", width: "full", children: [
+        /* @__PURE__ */ jsx9(SectionTitle, { k: "wt-title-loading", title: "\u6E38\u620F\u653B\u7565" }),
+        /* @__PURE__ */ jsx9(Text9, { text: "\u6B63\u5728\u4ECE\u9CB2 Galgame \u52A0\u8F7D\u653B\u7565\u2026", size: "sm", tone: "muted" }),
+        /* @__PURE__ */ jsx9(Skeleton4, { lines: 6, height: 16 })
       ] });
     }
     if (listState.status === "error" && listState.items.length === 0) {
-      return /* @__PURE__ */ jsxs8(Column8, { k: `wt-err-${workId}`, gap: "md", width: "full", align: "center", children: [
-        /* @__PURE__ */ jsx8(
+      return /* @__PURE__ */ jsxs9(Column9, { k: `wt-err-${workId}`, gap: "md", width: "full", align: "center", children: [
+        /* @__PURE__ */ jsx9(
           Empty2,
           {
             icon: "cloud-alert-outline",
@@ -1454,8 +2353,8 @@ function createWalkthroughTab(ctx, store) {
             description: listState.error
           }
         ),
-        /* @__PURE__ */ jsx8(
-          Button3,
+        /* @__PURE__ */ jsx9(
+          Button4,
           {
             k: "wt-list-retry",
             label: "\u91CD\u8BD5",
@@ -1468,14 +2367,14 @@ function createWalkthroughTab(ctx, store) {
       ] });
     }
     if (listState.items.length === 0) {
-      return /* @__PURE__ */ jsxs8(Column8, { k: `wt-empty-${workId}`, gap: "md", width: "full", children: [
-        /* @__PURE__ */ jsx8(
+      return /* @__PURE__ */ jsxs9(Column9, { k: `wt-empty-${workId}`, gap: "md", width: "full", children: [
+        /* @__PURE__ */ jsx9(
           SectionTitle,
           {
             k: "wt-title-empty",
             title: "\u6E38\u620F\u653B\u7565",
-            extra: /* @__PURE__ */ jsx8(
-              IconButton2,
+            extra: /* @__PURE__ */ jsx9(
+              IconButton3,
               {
                 k: "wt-empty-refresh",
                 icon: "refresh",
@@ -1487,7 +2386,7 @@ function createWalkthroughTab(ctx, store) {
             )
           }
         ),
-        /* @__PURE__ */ jsx8(
+        /* @__PURE__ */ jsx9(
           Empty2,
           {
             icon: "text-box-search-outline",
@@ -1500,8 +2399,8 @@ function createWalkthroughTab(ctx, store) {
     const wt = wtState.detail;
     if (!wt) {
       if (wtState.status === "error") {
-        return /* @__PURE__ */ jsxs8(Column8, { k: `wt-detail-err-${activeWtId}`, gap: "md", width: "full", align: "center", children: [
-          /* @__PURE__ */ jsx8(
+        return /* @__PURE__ */ jsxs9(Column9, { k: `wt-detail-err-${activeWtId}`, gap: "md", width: "full", align: "center", children: [
+          /* @__PURE__ */ jsx9(
             Empty2,
             {
               icon: "cloud-alert-outline",
@@ -1509,8 +2408,8 @@ function createWalkthroughTab(ctx, store) {
               description: wtState.error
             }
           ),
-          /* @__PURE__ */ jsx8(
-            Button3,
+          /* @__PURE__ */ jsx9(
+            Button4,
             {
               k: "wt-detail-retry",
               label: "\u91CD\u8BD5",
@@ -1522,16 +2421,16 @@ function createWalkthroughTab(ctx, store) {
           )
         ] });
       }
-      return /* @__PURE__ */ jsxs8(Column8, { k: `wt-detail-loading-${activeWtId}`, gap: "md", width: "full", children: [
-        /* @__PURE__ */ jsx8(SectionTitle, { k: "wt-title-detail-loading", title: "\u6E38\u620F\u653B\u7565" }),
-        /* @__PURE__ */ jsx8(Text8, { text: "\u6B63\u5728\u52A0\u8F7D\u9009\u9879\u4E0E\u8DEF\u7EBF\u7ED3\u6784\u2026", size: "sm", tone: "muted" }),
-        /* @__PURE__ */ jsx8(Skeleton4, { lines: 8, height: 16 })
+      return /* @__PURE__ */ jsxs9(Column9, { k: `wt-detail-loading-${activeWtId}`, gap: "md", width: "full", children: [
+        /* @__PURE__ */ jsx9(SectionTitle, { k: "wt-title-detail-loading", title: "\u6E38\u620F\u653B\u7565" }),
+        /* @__PURE__ */ jsx9(Text9, { text: "\u6B63\u5728\u52A0\u8F7D\u9009\u9879\u4E0E\u8DEF\u7EBF\u7ED3\u6784\u2026", size: "sm", tone: "muted" }),
+        /* @__PURE__ */ jsx9(Skeleton4, { lines: 8, height: 16 })
       ] });
     }
     const chart = wt.chart || {};
     const index = buildChartIndex(wt, order);
     const hasChars = (wt.characters || []).length > 0;
-    const effectiveView = hasChars ? viewMode : "order";
+    const effectiveView = !hasChars && viewMode === "character" ? "order" : viewMode;
     const hasTranslations = hasAnyLocalized(chart);
     const effectiveLang = hasTranslations ? langMode : "original";
     const workCharMap = /* @__PURE__ */ new Map();
@@ -1543,65 +2442,37 @@ function createWalkthroughTab(ctx, store) {
     const allSegments = chart.segments || [];
     const activeSectionKey = selectedSection === ALL_SECTIONS_KEY || sections.some((s) => s.key === selectedSection) ? selectedSection : sections[0]?.key || ALL_SECTIONS_KEY;
     const effectiveSectionKey = effectiveView === "order" && activeSectionKey === ALL_SECTIONS_KEY && sections.length > 1 && allSegments.length > 8 ? sections[0].key : activeSectionKey;
-    const visibleSegments = effectiveView === "character" ? activeRoute?.segments || [] : effectiveSectionKey === ALL_SECTIONS_KEY ? allSegments : allSegments.filter((s) => s.section_key === effectiveSectionKey);
-    const totalVisibleSteps = visibleSegments.reduce((sum, s) => sum + (s.steps?.length || 0), 0);
-    const autoExpandAll = visibleSegments.length <= 3 && totalVisibleSteps <= 80;
-    const isExpanded = (seg, idx) => {
-      if (seg.key in expandedSegs) return Boolean(expandedSegs[seg.key]);
-      if (autoExpandAll) return true;
-      return idx === 0;
-    };
-    const toggleSeg = (segKey, currentlyOpen) => {
-      setExpandedSegs((prev) => ({ ...prev, [segKey]: !currentlyOpen }));
-    };
-    const formatNodeLabel = (nodeType, key) => {
-      if (nodeType === "entry") {
-        const entry = key ? index.entryMap.get(key) : void 0;
-        if (entry) return resolveText(entry.label, entry.localized, effectiveLang);
-        return { primary: "\u4ECE\u5934\u5F00\u59CB", secondary: "" };
+    const orderSegments = effectiveSectionKey === ALL_SECTIONS_KEY ? allSegments : allSegments.filter((s) => s.section_key === effectiveSectionKey);
+    const handleJumpFromFlowchart = (routeKey, segmentKey) => {
+      if (hasChars && index.routeMap.has(routeKey)) {
+        setViewMode("character");
+        setSelectedRoute(routeKey);
+        setSelectedSegKey(segmentKey);
+      } else {
+        setViewMode("order");
+        const seg = allSegments.find((s) => s.key === segmentKey);
+        if (seg?.section_key) setSelectedSection(seg.section_key);
+        setFocusedOrderSeg(segmentKey);
       }
-      if (nodeType === "save") {
-        const save = key ? index.saveMap.get(key) : void 0;
-        if (save) return resolveText(save.label, save.localized, effectiveLang);
-        return { primary: key || "\u5B58\u6863\u70B9", secondary: "" };
-      }
-      if (nodeType === "ending") {
-        const end = key ? index.endingMap.get(key) : void 0;
-        if (end) return resolveText(end.name, end.localized, effectiveLang);
-        return { primary: key || "\u7ED3\u5C40", secondary: "" };
-      }
-      if (nodeType === "collect") return { primary: "CG / \u8981\u7D20\u56DE\u6536", secondary: "" };
-      if (nodeType === "open") return { primary: "\u7EE7\u7EED\u540E\u7EED\u8DEF\u7EBF", secondary: "" };
-      return { primary: key || nodeType || "\u8282\u70B9", secondary: "" };
     };
     const renderStep = (step, idx, choiceNum, segKey) => {
       const k = `st-${segKey}-${idx}`;
       if (step.step_type === "heading") {
         const t2 = resolveText(step.text, step.localized, effectiveLang);
         if (!t2.primary) return null;
-        return /* @__PURE__ */ jsxs8(
-          Row6,
-          {
-            gap: 6,
-            align: "center",
-            width: "full",
-            marginTop: idx > 0 ? 6 : 0,
-            paddingY: 2,
-            borderBottom: true,
-            borderColor: "divider",
-            children: [
-              /* @__PURE__ */ jsx8(Text8, { text: t2.primary, size: "xs", weight: "bold", tone: "muted", selectable: true }),
-              t2.secondary ? /* @__PURE__ */ jsx8(Text8, { text: t2.secondary, size: "xs", tone: "faint", selectable: true }) : null
-            ]
-          },
-          k
-        );
+        return /* @__PURE__ */ jsxs9(Row7, { gap: 6, align: "center", width: "full", marginTop: idx > 0 ? 8 : 0, children: [
+          /* @__PURE__ */ jsx9(Icon4, { name: "bookmark-outline", size: 14, tone: "muted" }),
+          /* @__PURE__ */ jsxs9(Row7, { gap: 6, align: "center", wrap: true, grow: 1, basis: 0, minWidth: 0, children: [
+            /* @__PURE__ */ jsx9(Text9, { text: t2.primary, size: "xs", weight: "semibold", tone: "strong", selectable: true }),
+            t2.secondary ? /* @__PURE__ */ jsx9(Text9, { text: `(${t2.secondary})`, size: "xs", tone: "faint", selectable: true }) : null
+          ] })
+        ] }, k);
       }
       if (step.step_type === "save") {
         const sv = step.save_key ? index.saveMap.get(step.save_key) : void 0;
         const t2 = sv ? resolveText(sv.label, sv.localized, effectiveLang) : resolveText(step.text || step.save_key || "\u5B58\u6863\u70B9", step.localized, effectiveLang);
-        return /* @__PURE__ */ jsxs8(
-          Row6,
+        return /* @__PURE__ */ jsxs9(
+          Row7,
           {
             gap: 8,
             align: "center",
@@ -1611,19 +2482,19 @@ function createWalkthroughTab(ctx, store) {
             radius: 8,
             background: "accentSoft",
             children: [
-              /* @__PURE__ */ jsx8(Icon3, { name: "content-save-outline", size: 14, color: "accentSoftText" }),
-              /* @__PURE__ */ jsxs8(Column8, { grow: 1, basis: 0, minWidth: 0, gap: 1, children: [
-                /* @__PURE__ */ jsx8(
-                  Text8,
+              /* @__PURE__ */ jsx9(Icon4, { name: "content-save-outline", size: 14, color: "accentSoftText" }),
+              /* @__PURE__ */ jsxs9(Row7, { gap: 6, align: "center", wrap: true, grow: 1, basis: 0, minWidth: 0, children: [
+                /* @__PURE__ */ jsx9(
+                  Text9,
                   {
-                    text: `\u5B58\u6863\u70B9\uFF1A${t2.primary}`,
+                    text: `\u5728\u6B64\u5B58\u6863\uFF1A${t2.primary}`,
                     size: "xs",
                     weight: "semibold",
                     color: "accentSoftText",
                     selectable: true
                   }
                 ),
-                t2.secondary ? /* @__PURE__ */ jsx8(Text8, { text: t2.secondary, size: "xs", tone: "muted", selectable: true }) : null
+                t2.secondary ? /* @__PURE__ */ jsx9(Text9, { text: `(${t2.secondary})`, size: "xs", tone: "muted", selectable: true }) : null
               ] })
             ]
           },
@@ -1633,232 +2504,262 @@ function createWalkthroughTab(ctx, store) {
       if (step.step_type === "choice") {
         const t2 = resolveText(step.text, step.localized, effectiveLang);
         const remark = step.remark ? resolveText(step.remark, step.remark_localized, effectiveLang) : null;
-        const alts = (step.alternatives || []).map((a) => resolveText(a.text, a.localized, effectiveLang).primary).filter(Boolean);
+        const alts = (step.alternatives || []).map((a) => formatInlineBilingual(resolveText(a.text, a.localized, effectiveLang))).filter(Boolean);
         const extraLine = [
           alts.length > 0 ? `\u53EF\u9009\u66FF\u4EE3\uFF1A${alts.join(" / ")}` : "",
-          remark?.primary ? `\u5907\u6CE8\uFF1A${remark.primary}` : ""
+          remark?.primary ? `\u5907\u6CE8\uFF1A${formatInlineBilingual(remark)}` : ""
         ].filter(Boolean).join(" \xB7 ");
-        return /* @__PURE__ */ jsxs8(
-          Row6,
-          {
-            gap: 8,
-            align: "start",
-            width: "full",
-            paddingX: 10,
-            paddingY: 6,
-            radius: 8,
-            background: "chipBg",
-            children: [
-              /* @__PURE__ */ jsx8(
-                Box5,
-                {
-                  minWidth: 22,
-                  paddingX: 5,
-                  paddingY: 1,
-                  radius: 6,
-                  background: "cardBg",
-                  align: "center",
-                  shrink: 0,
-                  children: /* @__PURE__ */ jsx8(Text8, { text: String(choiceNum), size: "xs", weight: "semibold", tone: "accent", wrap: false })
-                }
-              ),
-              /* @__PURE__ */ jsxs8(Column8, { grow: 1, basis: 0, minWidth: 0, gap: 2, children: [
-                /* @__PURE__ */ jsxs8(Row6, { gap: 6, align: "center", wrap: true, children: [
-                  /* @__PURE__ */ jsx8(Text8, { text: t2.primary, size: "sm", weight: "medium", tone: "strong", selectable: true }),
-                  step.achievement ? /* @__PURE__ */ jsx8(Badge2, { label: "\u6210\u5C31", tone: "warning", icon: "trophy" }) : null
-                ] }),
-                t2.secondary ? /* @__PURE__ */ jsx8(Text8, { text: t2.secondary, size: "xs", tone: "muted", selectable: true }) : null,
-                extraLine ? /* @__PURE__ */ jsx8(Text8, { text: extraLine, size: "xs", tone: "faint", selectable: true }) : null
-              ] })
-            ]
-          },
-          k
-        );
+        return /* @__PURE__ */ jsxs9(Row7, { gap: 8, align: "start", width: "full", paddingY: 2, children: [
+          /* @__PURE__ */ jsx9(
+            Box6,
+            {
+              minWidth: 22,
+              height: 22,
+              paddingX: 5,
+              radius: "full",
+              background: "chipBg",
+              align: "center",
+              justify: "center",
+              shrink: 0,
+              children: /* @__PURE__ */ jsx9(Text9, { text: String(choiceNum), size: "xs", weight: "medium", tone: "muted", wrap: false })
+            }
+          ),
+          /* @__PURE__ */ jsxs9(Column9, { grow: 1, basis: 0, minWidth: 0, gap: 2, children: [
+            /* @__PURE__ */ jsxs9(Row7, { gap: 6, align: "center", wrap: true, children: [
+              /* @__PURE__ */ jsx9(Text9, { text: t2.primary, size: "sm", weight: "medium", tone: "strong", selectable: true }),
+              t2.secondary ? /* @__PURE__ */ jsx9(Text9, { text: `(${t2.secondary})`, size: "xs", tone: "muted", selectable: true }) : null,
+              step.achievement ? /* @__PURE__ */ jsx9(Badge3, { label: "\u6210\u5C31", tone: "warning", icon: "trophy" }) : null
+            ] }),
+            extraLine ? /* @__PURE__ */ jsx9(Text9, { text: extraLine, size: "xs", tone: "faint", selectable: true }) : null
+          ] })
+        ] }, k);
       }
       if (step.step_type === "note") {
         const t2 = resolveText(step.text, step.localized, effectiveLang);
         if (!t2.primary) return null;
-        return /* @__PURE__ */ jsxs8(Row6, { gap: 6, align: "start", width: "full", paddingX: 6, paddingY: 2, children: [
-          /* @__PURE__ */ jsx8(Icon3, { name: "information-outline", size: 14, tone: "muted" }),
-          /* @__PURE__ */ jsxs8(Column8, { grow: 1, basis: 0, minWidth: 0, gap: 1, children: [
-            /* @__PURE__ */ jsx8(Text8, { text: t2.primary, size: "xs", tone: "muted", selectable: true }),
-            t2.secondary ? /* @__PURE__ */ jsx8(Text8, { text: t2.secondary, size: "xs", tone: "faint", selectable: true }) : null
+        return /* @__PURE__ */ jsxs9(Row7, { gap: 6, align: "start", width: "full", paddingY: 2, children: [
+          /* @__PURE__ */ jsx9(Icon4, { name: "information-outline", size: 14, tone: "muted" }),
+          /* @__PURE__ */ jsxs9(Row7, { gap: 6, align: "center", wrap: true, grow: 1, basis: 0, minWidth: 0, children: [
+            /* @__PURE__ */ jsx9(Text9, { text: t2.primary, size: "xs", tone: "muted", selectable: true }),
+            t2.secondary ? /* @__PURE__ */ jsx9(Text9, { text: `(${t2.secondary})`, size: "xs", tone: "faint", selectable: true }) : null
           ] })
         ] }, k);
       }
       const t = resolveText(step.text, step.localized, effectiveLang);
       if (!t.primary) return null;
-      return /* @__PURE__ */ jsxs8(Row6, { gap: 6, align: "start", width: "full", paddingX: 6, paddingY: 2, children: [
-        /* @__PURE__ */ jsx8(Icon3, { name: "skip-next-circle", size: 14, tone: "faint" }),
-        /* @__PURE__ */ jsxs8(Column8, { grow: 1, basis: 0, minWidth: 0, gap: 1, children: [
-          /* @__PURE__ */ jsx8(Text8, { text: t.primary, size: "xs", tone: "default", selectable: true }),
-          t.secondary ? /* @__PURE__ */ jsx8(Text8, { text: t.secondary, size: "xs", tone: "faint", selectable: true }) : null
+      return /* @__PURE__ */ jsxs9(Row7, { gap: 8, align: "start", width: "full", paddingY: 2, children: [
+        /* @__PURE__ */ jsx9(
+          Box6,
+          {
+            width: 22,
+            height: 22,
+            radius: "full",
+            background: { light: "#fef3c7", dark: "#78350f@0.38" },
+            align: "center",
+            justify: "center",
+            shrink: 0,
+            children: /* @__PURE__ */ jsx9(Icon4, { name: "gamepad-variant-outline", size: 13, tone: "warning" })
+          }
+        ),
+        /* @__PURE__ */ jsxs9(Row7, { gap: 6, align: "center", wrap: true, grow: 1, basis: 0, minWidth: 0, children: [
+          /* @__PURE__ */ jsx9(Text9, { text: t.primary, size: "sm", tone: "default", selectable: true }),
+          t.secondary ? /* @__PURE__ */ jsx9(Text9, { text: `(${t.secondary})`, size: "xs", tone: "muted", selectable: true }) : null
         ] })
       ] }, k);
     };
-    const renderSegment = (seg, idx) => {
-      const open = isExpanded(seg, idx);
-      const fromText = formatNodeLabel(seg.from_node?.node_type || "entry", seg.from_node?.key);
-      const toText = formatNodeLabel(seg.to_node?.node_type || "open", seg.to_node?.key);
-      const targetEnding = seg.to_node?.node_type === "ending" && seg.to_node.key ? index.endingMap.get(seg.to_node.key) : void 0;
+    const renderSegmentDetail = (seg, routeColor, showSectionName) => {
+      const fromType = seg.from_node?.node_type || "entry";
+      const fromText = formatNodeLabel(index, fromType, seg.from_node?.key, effectiveLang);
+      const toType = seg.to_node?.node_type || "open";
+      const toText = formatNodeLabel(index, toType, seg.to_node?.key, effectiveLang);
+      const targetEnding = toType === "ending" && seg.to_node?.key ? index.endingMap.get(seg.to_node.key) : void 0;
       const endTag = endingTagText(targetEnding);
       const sec = seg.section_key ? index.sectionMap.get(seg.section_key) : void 0;
       const secTitle = sec ? resolveText(sec.title, sec.localized, effectiveLang).primary : "";
       const rawSteps = seg.steps || [];
-      const choiceCount = rawSteps.filter((s) => s.step_type === "choice").length;
-      const saveCount = rawSteps.filter((s) => s.step_type === "save").length;
-      const actionCount = rawSteps.filter((s) => s.step_type === "action").length;
-      const countSummary = [
-        choiceCount > 0 ? `${choiceCount} \u9009\u9879` : "",
-        saveCount > 0 ? `${saveCount} \u5B58\u6863` : "",
-        actionCount > 0 ? `${actionCount} \u884C\u52A8` : ""
-      ].filter(Boolean).join(" \xB7 ") || `${rawSteps.length} \u6B65`;
       const filteredSteps = choicesOnly ? rawSteps.filter((s) => s.step_type === "choice" || s.step_type === "save" || s.step_type === "heading") : rawSteps;
       const hiddenCount = rawSteps.length - filteredSteps.length;
       const limit = stepLimits[seg.key] || STEP_PAGE_SIZE;
       const shownSteps = filteredSteps.slice(0, limit);
       const remainingSteps = filteredSteps.length - shownSteps.length;
-      const reqNames = (seg.requires_ending_keys || []).map((k) => {
-        const e = index.endingMap.get(k);
-        return e ? resolveText(e.name, e.localized, effectiveLang).primary : k;
-      }).filter(Boolean);
-      const condText = seg.condition ? resolveText(seg.condition, seg.condition_localized, effectiveLang).primary : "";
-      const prerequisiteLine = [
-        reqNames.length > 0 ? `\u524D\u7F6E\u7ED3\u5C40\uFF1A${reqNames.join("\u3001")}` : "",
-        condText ? `\u6761\u4EF6\uFF1A${condText}` : ""
-      ].filter(Boolean).join(" \xB7 ");
-      const saveOriginKey = seg.from_node?.node_type === "save" && seg.from_node.key ? index.saveOriginSection.get(seg.from_node.key) || "" : "";
+      const reqEndings = (seg.requires_ending_keys || []).map((rk) => {
+        const e = index.endingMap.get(rk);
+        return { key: rk, label: e ? resolveText(e.name, e.localized, effectiveLang).primary : rk };
+      }).filter((r) => r.label);
+      const condResolved = seg.condition ? resolveText(seg.condition, seg.condition_localized, effectiveLang) : null;
+      const saveOriginKey = fromType === "save" && seg.from_node?.key ? index.saveOriginSection.get(seg.from_node.key) || "" : "";
       const saveOriginSec = saveOriginKey ? index.sectionMap.get(saveOriginKey) : void 0;
       const saveOriginTitle = saveOriginSec ? resolveText(saveOriginSec.title, saveOriginSec.localized, effectiveLang).primary : "";
+      const fromLabel = fromType === "save" ? `\u8BFB\u53D6\u300C${fromText.primary}\u300D` : fromText.primary;
       let choiceSeq = 0;
-      return /* @__PURE__ */ jsxs8(
-        Column8,
-        {
-          width: "full",
-          radius: 14,
-          background: "cardBg",
-          border: 1,
-          borderColor: "cardBorder",
-          children: [
-            /* @__PURE__ */ jsxs8(
-              Row6,
+      return /* @__PURE__ */ jsxs9(Row7, { gap: 14, align: "stretch", width: "full", children: [
+        /* @__PURE__ */ jsx9(Box6, { width: 3, radius: "full", background: routeColor, shrink: 0 }),
+        /* @__PURE__ */ jsxs9(Column9, { grow: 1, basis: 0, minWidth: 0, gap: 12, children: [
+          /* @__PURE__ */ jsxs9(Row7, { gap: 8, align: "center", wrap: true, width: "full", children: [
+            /* @__PURE__ */ jsxs9(
+              Row7,
               {
-                k: `seg-hdr-${seg.key}`,
-                width: "full",
-                justify: "between",
+                gap: 5,
                 align: "center",
-                gap: "sm",
-                paddingX: 14,
-                paddingY: 12,
-                radius: 14,
-                hoverBackground: "chipBg",
-                label: `${fromText.primary} \u2192 ${toText.primary}`,
-                onPress: () => toggleSeg(seg.key, open),
+                paddingX: 10,
+                paddingY: 4,
+                radius: 8,
+                background: fromType === "save" ? "accentSoft" : "chipBg",
                 children: [
-                  /* @__PURE__ */ jsxs8(Row6, { gap: 8, align: "center", wrap: true, grow: 1, basis: 0, minWidth: 0, children: [
-                    /* @__PURE__ */ jsxs8(
-                      Row6,
-                      {
-                        gap: 4,
-                        align: "center",
-                        paddingX: 8,
-                        paddingY: 3,
-                        radius: 8,
-                        background: seg.from_node?.node_type === "save" ? "accentSoft" : "chipBg",
-                        children: [
-                          /* @__PURE__ */ jsx8(
-                            Icon3,
-                            {
-                              name: seg.from_node?.node_type === "save" ? "content-save-outline" : "play",
-                              size: 13,
-                              color: seg.from_node?.node_type === "save" ? "accentSoftText" : "textMuted"
-                            }
-                          ),
-                          /* @__PURE__ */ jsx8(
-                            Text8,
-                            {
-                              text: fromText.primary,
-                              size: "xs",
-                              weight: "medium",
-                              color: seg.from_node?.node_type === "save" ? "accentSoftText" : "textMuted",
-                              wrap: false
-                            }
-                          )
-                        ]
-                      }
-                    ),
-                    /* @__PURE__ */ jsx8(Icon3, { name: "arrow-right", size: 14, tone: "faint" }),
-                    /* @__PURE__ */ jsx8(
-                      Text8,
-                      {
-                        text: toText.primary,
-                        size: "sm",
-                        weight: "semibold",
-                        tone: targetEnding ? "strong" : "default"
-                      }
-                    ),
-                    endTag ? /* @__PURE__ */ jsx8(Badge2, { label: endTag, tone: endingTone(targetEnding) }) : null,
-                    effectiveView === "character" && secTitle ? /* @__PURE__ */ jsx8(Text8, { text: `\xB7 ${secTitle}`, size: "xs", tone: "faint" }) : null
-                  ] }),
-                  /* @__PURE__ */ jsxs8(Row6, { gap: 8, align: "center", shrink: 0, children: [
-                    /* @__PURE__ */ jsx8(Text8, { text: countSummary, size: "xs", tone: "faint", wrap: false }),
-                    /* @__PURE__ */ jsx8(Icon3, { name: open ? "chevron-down" : "chevron-right", size: 16, tone: "muted" })
-                  ] })
+                  /* @__PURE__ */ jsx9(
+                    Icon4,
+                    {
+                      name: fromType === "save" ? "content-save-outline" : "play",
+                      size: 13,
+                      color: fromType === "save" ? "accentSoftText" : "textMuted"
+                    }
+                  ),
+                  /* @__PURE__ */ jsx9(
+                    Text9,
+                    {
+                      text: fromLabel,
+                      size: "xs",
+                      weight: "semibold",
+                      color: fromType === "save" ? "accentSoftText" : "textMuted",
+                      wrap: false
+                    }
+                  )
                 ]
               }
             ),
-            open ? /* @__PURE__ */ jsxs8(Column8, { width: "full", gap: 8, paddingX: 14, paddingBottom: 14, children: [
-              /* @__PURE__ */ jsx8(Divider3, { subtle: true }),
-              prerequisiteLine ? /* @__PURE__ */ jsxs8(
-                Row6,
-                {
-                  gap: 6,
-                  align: "center",
-                  width: "full",
-                  paddingX: 10,
-                  paddingY: 6,
-                  radius: 8,
-                  background: "chipBg",
-                  children: [
-                    /* @__PURE__ */ jsx8(Icon3, { name: "lock", size: 13, tone: "warning" }),
-                    /* @__PURE__ */ jsx8(Text8, { text: prerequisiteLine, size: "xs", tone: "warning", selectable: true })
-                  ]
-                }
-              ) : null,
-              saveOriginTitle && saveOriginKey !== seg.section_key ? /* @__PURE__ */ jsx8(
-                Text8,
-                {
-                  text: `\u63D0\u793A\uFF1A\u8D77\u70B9\u5B58\u6863\u300C${fromText.primary}\u300D\u4F4D\u4E8E\u300C${saveOriginTitle}\u300D\u4E2D\u3002`,
-                  size: "xs",
-                  tone: "faint"
-                }
-              ) : null,
-              shownSteps.length === 0 ? /* @__PURE__ */ jsx8(
-                Text8,
-                {
-                  text: hiddenCount > 0 ? `\u672C\u6BB5\u6CA1\u6709\u9009\u9879\u6216\u5B58\u6863\u70B9\uFF08\u5DF2\u9690\u85CF ${hiddenCount} \u6761\u884C\u52A8/\u5907\u6CE8\uFF09\u3002` : "\u672C\u6BB5\u65E0\u989D\u5916\u9009\u9879\uFF0C\u76F4\u63A5\u63A8\u8FDB\u5373\u53EF\u3002",
-                  size: "xs",
-                  tone: "muted"
-                }
-              ) : /* @__PURE__ */ jsx8(Column8, { gap: 6, width: "full", children: shownSteps.map((st, i) => {
-                if (st.step_type === "choice") choiceSeq += 1;
-                return renderStep(st, i, choiceSeq, seg.key);
-              }) }),
-              remainingSteps > 0 ? /* @__PURE__ */ jsx8(Row6, { gap: "sm", align: "center", marginTop: 4, children: /* @__PURE__ */ jsx8(
-                TextLink,
-                {
-                  k: `seg-more-${seg.key}`,
-                  text: `\u5C55\u5F00\u540E\u7EED\u6B65\u9AA4\uFF08\u8FD8\u6709 ${remainingSteps} \u9879\uFF09`,
-                  onPress: () => setStepLimits((prev) => ({
-                    ...prev,
-                    [seg.key]: (prev[seg.key] || STEP_PAGE_SIZE) + STEP_PAGE_SIZE
-                  }))
-                }
-              ) }) : null
-            ] }) : null
-          ]
-        },
-        `seg-${seg.key}`
+            /* @__PURE__ */ jsx9(Icon4, { name: "arrow-right", size: 14, tone: "faint" }),
+            /* @__PURE__ */ jsxs9(
+              Row7,
+              {
+                gap: 5,
+                align: "center",
+                paddingX: 10,
+                paddingY: 4,
+                radius: 8,
+                background: targetEnding ? { light: `${routeColor}@0.13`, dark: `${routeColor}@0.24` } : "chipBg",
+                children: [
+                  /* @__PURE__ */ jsx9(
+                    Icon4,
+                    {
+                      name: targetEnding ? "trophy-outline" : "file-tree-outline",
+                      size: 13,
+                      color: targetEnding ? routeColor : "textMuted"
+                    }
+                  ),
+                  /* @__PURE__ */ jsx9(
+                    Text9,
+                    {
+                      text: toText.primary,
+                      size: "xs",
+                      weight: "semibold",
+                      color: targetEnding ? { light: routeColor, dark: "textStrong" } : "textStrong",
+                      wrap: false
+                    }
+                  )
+                ]
+              }
+            ),
+            endTag ? /* @__PURE__ */ jsx9(Badge3, { label: endTag, tone: endingTone(targetEnding) }) : null,
+            /* @__PURE__ */ jsx9(Text9, { text: segmentCountLabel(rawSteps), size: "xs", tone: "faint", wrap: false }),
+            showSectionName && secTitle ? /* @__PURE__ */ jsx9(Text9, { text: `\xB7 ${secTitle}`, size: "xs", tone: "faint" }) : null
+          ] }),
+          condResolved?.primary || reqEndings.length > 0 ? /* @__PURE__ */ jsxs9(
+            Column9,
+            {
+              gap: 6,
+              width: "full",
+              paddingX: 14,
+              paddingY: 10,
+              radius: 12,
+              background: { light: "#fef6e0", dark: "#78350f@0.28" },
+              border: 1,
+              borderColor: { light: "#f59e0b@0.25", dark: "#f59e0b@0.3" },
+              children: [
+                /* @__PURE__ */ jsx9(Text9, { text: "\u524D\u7F6E\u6761\u4EF6", size: "xs", weight: "bold", tone: "warning" }),
+                condResolved?.primary ? /* @__PURE__ */ jsxs9(Row7, { gap: 6, align: "center", wrap: true, children: [
+                  /* @__PURE__ */ jsx9(Text9, { text: condResolved.primary, size: "xs", tone: "strong", selectable: true }),
+                  condResolved.secondary ? /* @__PURE__ */ jsx9(Text9, { text: `(${condResolved.secondary})`, size: "xs", tone: "muted", selectable: true }) : null
+                ] }) : null,
+                reqEndings.length > 0 ? /* @__PURE__ */ jsxs9(Row7, { gap: 6, align: "center", wrap: true, children: [
+                  /* @__PURE__ */ jsx9(Text9, { text: "\u9700\u5148\u770B\u8FC7", size: "xs", tone: "muted", wrap: false }),
+                  reqEndings.map((re) => /* @__PURE__ */ jsx9(Badge3, { label: re.label, tone: "warning" }, `req-${re.key}`))
+                ] }) : null
+              ]
+            }
+          ) : null,
+          saveOriginTitle && saveOriginKey !== seg.section_key ? /* @__PURE__ */ jsx9(
+            Text9,
+            {
+              text: `\u5B58\u6863\u6765\u6E90\uFF1A\u300C${fromText.primary}\u300D\u4F4D\u4E8E\u300C${saveOriginTitle}\u300D\u5206\u652F\u4E2D`,
+              size: "xs",
+              tone: "faint"
+            }
+          ) : null,
+          shownSteps.length === 0 ? /* @__PURE__ */ jsx9(
+            Text9,
+            {
+              text: hiddenCount > 0 ? `\u672C\u6BB5\u6CA1\u6709\u9009\u9879\u6216\u5B58\u6863\u70B9\uFF08\u5DF2\u9690\u85CF ${hiddenCount} \u6761\u884C\u52A8/\u5907\u6CE8\uFF09\u3002` : "\u672C\u6BB5\u65E0\u989D\u5916\u9009\u9879\uFF0C\u76F4\u63A5\u63A8\u8FDB\u5373\u53EF\u3002",
+              size: "xs",
+              tone: "muted"
+            }
+          ) : /* @__PURE__ */ jsx9(Column9, { gap: 6, width: "full", children: shownSteps.map((st, i) => {
+            if (st.step_type === "heading") choiceSeq = 0;
+            if (st.step_type === "choice") choiceSeq += 1;
+            return renderStep(st, i, choiceSeq, seg.key);
+          }) }),
+          remainingSteps > 0 ? /* @__PURE__ */ jsx9(
+            TextLink,
+            {
+              k: `seg-more-${seg.key}`,
+              text: `\u5C55\u5F00\u540E\u7EED\u6B65\u9AA4\uFF08\u8FD8\u6709 ${remainingSteps} \u9879\uFF09`,
+              onPress: () => setStepLimits((prev) => ({
+                ...prev,
+                [seg.key]: (prev[seg.key] || STEP_PAGE_SIZE) + STEP_PAGE_SIZE
+              }))
+            }
+          ) : null
+        ] })
+      ] }, `seg-detail-${seg.key}`);
+    };
+    const renderCharAvatar = (route, size, radius, fullWidth = false) => {
+      const wc = route.characterId ? workCharMap.get(route.characterId) : void 0;
+      const img = wc?.image || wc?.figure || null;
+      const blurred = Boolean(blurNsfw) && isSensitive(img, Boolean(cfg.blurSuggestive)) && !revealedChars[route.key];
+      if (img?.url) {
+        return /* @__PURE__ */ jsx9(
+          Image5,
+          {
+            k: `wt-av-${route.key}-${size}`,
+            src: img.url,
+            width: fullWidth ? "full" : size,
+            height: size,
+            radius,
+            fit: "cover",
+            blur: blurred,
+            onPress: blurred ? () => setRevealedChars((prev) => ({ ...prev, [route.key]: true })) : void 0
+          }
+        );
+      }
+      return /* @__PURE__ */ jsx9(
+        Column9,
+        {
+          k: `wt-avph-${route.key}-${size}`,
+          width: fullWidth ? "full" : size,
+          height: size,
+          radius,
+          background: "chipBg",
+          align: "center",
+          justify: "center",
+          shrink: 0,
+          children: /* @__PURE__ */ jsx9(
+            Icon4,
+            {
+              name: route.isCommon ? "file-tree-outline" : "account",
+              size: size > 40 ? 24 : 15,
+              tone: "muted"
+            }
+          )
+        }
       );
     };
     const sourceName2 = walkthroughSourceLabel(wt.source, wt.source_url);
@@ -1870,14 +2771,26 @@ function createWalkthroughTab(ctx, store) {
       hasTranslations ? "\u4E2D\u6587\u9009\u9879\u4E3A\u673A\u5668\u7FFB\u8BD1\uFF0C\u6E38\u620F\u5185\u4EE5\u539F\u6587\u4E3A\u51C6" : ""
     ].filter(Boolean).join(" \xB7 ");
     const legend = chart.legend || [];
-    return /* @__PURE__ */ jsxs8(Column8, { k: `wt-${gameId}-${activeWtId}`, gap: 20, width: "full", children: [
-      /* @__PURE__ */ jsx8(
+    const viewItems = hasChars ? [
+      { key: "character", label: "\u6309\u89D2\u8272" },
+      { key: "order", label: "\u6309\u987A\u5E8F" },
+      { key: "flowchart", label: "\u6D41\u7A0B\u56FE" }
+    ] : [
+      { key: "order", label: "\u6309\u987A\u5E8F" },
+      { key: "flowchart", label: "\u6D41\u7A0B\u56FE" }
+    ];
+    const routeSegments = activeRoute?.segments || [];
+    const activeCharSeg = routeSegments.find((s) => s.key === selectedSegKey) || routeSegments[0] || null;
+    const orderTotalSteps = orderSegments.reduce((s, seg) => s + (seg.steps?.length || 0), 0);
+    const orderAutoExpand = orderSegments.length <= 3 && orderTotalSteps <= 80;
+    return /* @__PURE__ */ jsxs9(Column9, { k: `wt-${gameId}-${activeWtId}`, gap: 18, width: "full", children: [
+      /* @__PURE__ */ jsx9(
         SectionTitle,
         {
           k: "wt-title",
           title: "\u6E38\u620F\u653B\u7565",
-          extra: /* @__PURE__ */ jsxs8(Row6, { gap: 8, align: "center", children: [
-            hasTranslations ? /* @__PURE__ */ jsx8(
+          extra: /* @__PURE__ */ jsxs9(Row7, { gap: 8, align: "center", children: [
+            hasTranslations ? /* @__PURE__ */ jsx9(
               Segmented,
               {
                 k: "wt-lang",
@@ -1890,8 +2803,8 @@ function createWalkthroughTab(ctx, store) {
                 onChange: setLangMode
               }
             ) : null,
-            /* @__PURE__ */ jsx8(
-              IconButton2,
+            /* @__PURE__ */ jsx9(
+              IconButton3,
               {
                 k: "wt-refresh",
                 icon: "refresh",
@@ -1904,9 +2817,9 @@ function createWalkthroughTab(ctx, store) {
           ] })
         }
       ),
-      listState.items.length > 1 ? /* @__PURE__ */ jsxs8(Row6, { k: "wt-picker", gap: 6, wrap: true, align: "center", width: "full", children: [
-        /* @__PURE__ */ jsx8(Text8, { text: "\u5207\u6362\u653B\u7565", size: "xs", tone: "muted", wrap: false }),
-        listState.items.map((it, i) => /* @__PURE__ */ jsx8(
+      listState.items.length > 1 ? /* @__PURE__ */ jsxs9(Row7, { k: "wt-picker", gap: 6, wrap: true, align: "center", width: "full", children: [
+        /* @__PURE__ */ jsx9(Text9, { text: "\u5207\u6362\u653B\u7565", size: "xs", tone: "muted", wrap: false }),
+        listState.items.map((it, i) => /* @__PURE__ */ jsx9(
           Chip,
           {
             k: `wt-pick-${it.id}`,
@@ -1916,8 +2829,8 @@ function createWalkthroughTab(ctx, store) {
           }
         ))
       ] }) : null,
-      /* @__PURE__ */ jsxs8(
-        Column8,
+      /* @__PURE__ */ jsxs9(
+        Column9,
         {
           k: "wt-meta-card",
           gap: 10,
@@ -1928,27 +2841,27 @@ function createWalkthroughTab(ctx, store) {
           border: 1,
           borderColor: "cardBorder",
           children: [
-            /* @__PURE__ */ jsxs8(Row6, { justify: "between", align: "center", wrap: true, gap: "sm", width: "full", children: [
-              /* @__PURE__ */ jsxs8(Row6, { gap: 12, align: "center", wrap: true, children: [
-                /* @__PURE__ */ jsxs8(Row6, { gap: 4, align: "center", children: [
-                  /* @__PURE__ */ jsx8(Icon3, { name: "trophy-outline", size: 14, tone: "muted" }),
-                  /* @__PURE__ */ jsx8(Text8, { text: `${wt.ending_count ?? (chart.endings?.length || 0)} \u4E2A\u7ED3\u5C40`, size: "xs", tone: "muted", wrap: false })
+            /* @__PURE__ */ jsxs9(Row7, { justify: "between", align: "center", wrap: true, gap: "sm", width: "full", children: [
+              /* @__PURE__ */ jsxs9(Row7, { gap: 12, align: "center", wrap: true, children: [
+                /* @__PURE__ */ jsxs9(Row7, { gap: 4, align: "center", children: [
+                  /* @__PURE__ */ jsx9(Icon4, { name: "trophy-outline", size: 14, tone: "muted" }),
+                  /* @__PURE__ */ jsx9(Text9, { text: `${wt.ending_count ?? (chart.endings?.length || 0)} \u4E2A\u7ED3\u5C40`, size: "xs", tone: "muted", wrap: false })
                 ] }),
-                /* @__PURE__ */ jsxs8(Row6, { gap: 4, align: "center", children: [
-                  /* @__PURE__ */ jsx8(Icon3, { name: "content-save-outline", size: 14, tone: "muted" }),
-                  /* @__PURE__ */ jsx8(Text8, { text: `${wt.save_count ?? (chart.saves?.length || 0)} \u4E2A\u5B58\u6863\u70B9`, size: "xs", tone: "muted", wrap: false })
+                /* @__PURE__ */ jsxs9(Row7, { gap: 4, align: "center", children: [
+                  /* @__PURE__ */ jsx9(Icon4, { name: "content-save-outline", size: 14, tone: "muted" }),
+                  /* @__PURE__ */ jsx9(Text9, { text: `${wt.save_count ?? (chart.saves?.length || 0)} \u4E2A\u5B58\u6863\u70B9`, size: "xs", tone: "muted", wrap: false })
                 ] }),
-                hasChars ? /* @__PURE__ */ jsxs8(Row6, { gap: 4, align: "center", children: [
-                  /* @__PURE__ */ jsx8(Icon3, { name: "account", size: 14, tone: "muted" }),
-                  /* @__PURE__ */ jsx8(Text8, { text: `${wt.characters.length} \u540D\u89D2\u8272`, size: "xs", tone: "muted", wrap: false })
+                hasChars ? /* @__PURE__ */ jsxs9(Row7, { gap: 4, align: "center", children: [
+                  /* @__PURE__ */ jsx9(Icon4, { name: "account", size: 14, tone: "muted" }),
+                  /* @__PURE__ */ jsx9(Text9, { text: `${wt.characters.length} \u540D\u89D2\u8272`, size: "xs", tone: "muted", wrap: false })
                 ] }) : null,
-                /* @__PURE__ */ jsxs8(Row6, { gap: 4, align: "center", children: [
-                  /* @__PURE__ */ jsx8(Icon3, { name: "file-tree-outline", size: 14, tone: "muted" }),
-                  /* @__PURE__ */ jsx8(Text8, { text: `${wt.segment_count ?? allSegments.length} \u6BB5\u5206\u652F`, size: "xs", tone: "muted", wrap: false })
+                /* @__PURE__ */ jsxs9(Row7, { gap: 4, align: "center", children: [
+                  /* @__PURE__ */ jsx9(Icon4, { name: "file-tree-outline", size: 14, tone: "muted" }),
+                  /* @__PURE__ */ jsx9(Text9, { text: `${wt.segment_count ?? allSegments.length} \u6BB5\u5206\u652F`, size: "xs", tone: "muted", wrap: false })
                 ] })
               ] }),
-              wt.source_url ? /* @__PURE__ */ jsx8(
-                Button3,
+              wt.source_url ? /* @__PURE__ */ jsx9(
+                Button4,
                 {
                   k: "wt-open-source",
                   label: "\u67E5\u770B\u539F\u653B\u7565\u9875\u9762",
@@ -1959,34 +2872,34 @@ function createWalkthroughTab(ctx, store) {
                 }
               ) : null
             ] }),
-            metaNotice ? /* @__PURE__ */ jsx8(Text8, { text: metaNotice, size: "xs", tone: "faint" }) : null,
-            legend.length > 0 ? /* @__PURE__ */ jsx8(Column8, { gap: 4, width: "full", padding: 10, radius: 10, background: "chipBg", children: legend.map((lg, i) => {
+            metaNotice ? /* @__PURE__ */ jsx9(Text9, { text: metaNotice, size: "xs", tone: "faint" }) : null,
+            legend.length > 0 ? /* @__PURE__ */ jsx9(Column9, { gap: 4, width: "full", padding: 10, radius: 10, background: "chipBg", children: legend.map((lg, i) => {
               const t = resolveText(lg.text, lg.localized, effectiveLang);
-              return /* @__PURE__ */ jsxs8(Row6, { gap: 6, align: "start", width: "full", children: [
-                /* @__PURE__ */ jsx8(Icon3, { name: "information-outline", size: 14, tone: "accent" }),
-                /* @__PURE__ */ jsxs8(Column8, { grow: 1, basis: 0, minWidth: 0, gap: 1, children: [
-                  /* @__PURE__ */ jsx8(Text8, { text: t.primary, size: "xs", tone: "default", selectable: true }),
-                  t.secondary ? /* @__PURE__ */ jsx8(Text8, { text: t.secondary, size: "xs", tone: "muted", selectable: true }) : null
+              return /* @__PURE__ */ jsxs9(Row7, { gap: 6, align: "start", width: "full", children: [
+                /* @__PURE__ */ jsx9(Icon4, { name: "information-outline", size: 14, tone: "accent" }),
+                /* @__PURE__ */ jsxs9(Column9, { grow: 1, basis: 0, minWidth: 0, gap: 1, children: [
+                  /* @__PURE__ */ jsx9(Text9, { text: t.primary, size: "xs", tone: "default", selectable: true }),
+                  t.secondary ? /* @__PURE__ */ jsx9(Text9, { text: t.secondary, size: "xs", tone: "muted", selectable: true }) : null
                 ] })
               ] }, `lg-${i}`);
             }) }) : null
           ]
         }
       ),
-      /* @__PURE__ */ jsxs8(Row6, { k: "wt-controls", justify: "between", align: "center", wrap: true, gap: "sm", width: "full", children: [
-        hasChars ? /* @__PURE__ */ jsx8(
+      /* @__PURE__ */ jsxs9(Row7, { k: "wt-controls", justify: "between", align: "center", wrap: true, gap: "sm", width: "full", children: [
+        /* @__PURE__ */ jsx9(
           Segmented,
           {
             k: "wt-view-mode",
             value: effectiveView,
-            items: [
-              { key: "character", label: "\u6309\u89D2\u8272" },
-              { key: "order", label: "\u6309\u987A\u5E8F" }
-            ],
+            items: viewItems,
             onChange: setViewMode
           }
-        ) : /* @__PURE__ */ jsx8(Text8, { text: "\u6309\u653B\u7565\u987A\u5E8F", size: "sm", weight: "semibold", tone: "muted" }),
-        /* @__PURE__ */ jsx8(Row6, { gap: 6, align: "center", children: /* @__PURE__ */ jsx8(
+        ),
+        /* @__PURE__ */ jsx9(Row7, { gap: 10, align: "center", children: effectiveView === "flowchart" && hasChars ? /* @__PURE__ */ jsxs9(Row7, { gap: 6, align: "center", children: [
+          /* @__PURE__ */ jsx9(Switch, { checked: showAllRoutes, onChange: setShowAllRoutes }),
+          /* @__PURE__ */ jsx9(Text9, { text: "\u663E\u793A\u5168\u90E8\u8DEF\u7EBF", size: "xs", tone: "muted", wrap: false })
+        ] }) : effectiveView !== "flowchart" ? /* @__PURE__ */ jsx9(
           Chip,
           {
             k: "wt-choices-only",
@@ -1994,20 +2907,185 @@ function createWalkthroughTab(ctx, store) {
             tone: choicesOnly ? "accent" : "neutral",
             onPress: () => setChoicesOnly(!choicesOnly)
           }
-        ) })
+        ) : null })
       ] }),
-      effectiveView === "character" ? /* @__PURE__ */ jsxs8(Column8, { k: "wt-char-routes", gap: 12, width: "full", children: [
-        /* @__PURE__ */ jsx8(Row6, { gap: 10, wrap: true, width: "full", children: index.routes.map((route) => {
+      effectiveView === "character" ? /* @__PURE__ */ jsxs9(Row7, { k: "wt-char-view", gap: 16, align: "start", width: "full", children: [
+        /* @__PURE__ */ jsx9(Column9, { k: "wt-char-sidebar", width: 168, shrink: 0, gap: 4, children: index.routes.map((route) => {
           const active = route.key === activeRoute?.key;
-          const wc = route.characterId ? workCharMap.get(route.characterId) : void 0;
-          const img = wc?.image || wc?.figure || null;
-          const blurred = Boolean(blurNsfw) && isSensitive(img, Boolean(cfg.blurSuggestive)) && !revealedChars[route.key];
-          return /* @__PURE__ */ jsxs8(
-            Column8,
+          return /* @__PURE__ */ jsxs9(
+            Row7,
             {
-              width: CHAR_CARD_W,
-              gap: 6,
-              padding: 8,
+              width: "full",
+              gap: 8,
+              align: "center",
+              paddingX: 10,
+              paddingY: 7,
+              radius: 10,
+              background: active ? "accentSoft" : "transparent",
+              hoverBackground: active ? "accentSoft" : "chipBg",
+              label: route.name,
+              onPress: () => {
+                setSelectedRoute(route.key);
+                setSelectedSegKey("");
+              },
+              children: [
+                renderCharAvatar(route, 28, "full"),
+                /* @__PURE__ */ jsx9(Column9, { grow: 1, basis: 0, minWidth: 0, children: /* @__PURE__ */ jsx9(
+                  Text9,
+                  {
+                    text: route.name,
+                    size: "xs",
+                    weight: active ? "semibold" : "medium",
+                    color: active ? "accentSoftText" : "textStrong",
+                    maxLines: 1
+                  }
+                ) }),
+                /* @__PURE__ */ jsx9(Box6, { width: 7, height: 7, radius: "full", background: route.color, shrink: 0 })
+              ]
+            },
+            `cnav-${route.key}`
+          );
+        }) }),
+        /* @__PURE__ */ jsxs9(Column9, { k: "wt-char-content", grow: 1, basis: 0, minWidth: 0, gap: 16, children: [
+          routeSegments.length > 1 ? /* @__PURE__ */ jsxs9(
+            Column9,
+            {
+              k: "wt-seg-index",
+              width: "full",
+              gap: 4,
+              padding: 12,
+              radius: 12,
+              background: "cardBg",
+              border: 1,
+              borderColor: "cardBorder",
+              children: [
+                /* @__PURE__ */ jsx9(
+                  Text9,
+                  {
+                    text: `\u672C\u8DEF\u7EBF\u5206 ${routeSegments.length} \u6BB5\uFF0C\u70B9\u51FB\u5207\u6362\u5230\u5BF9\u5E94\u6BB5\u843D`,
+                    size: "xs",
+                    tone: "muted",
+                    marginBottom: 4
+                  }
+                ),
+                routeSegments.map((seg, i) => {
+                  const active = seg.key === activeCharSeg?.key;
+                  const fromT = formatNodeLabel(index, seg.from_node?.node_type || "entry", seg.from_node?.key, effectiveLang);
+                  const toT = formatNodeLabel(index, seg.to_node?.node_type || "open", seg.to_node?.key, effectiveLang);
+                  return /* @__PURE__ */ jsxs9(
+                    Row7,
+                    {
+                      width: "full",
+                      justify: "between",
+                      align: "center",
+                      gap: 8,
+                      paddingX: 10,
+                      paddingY: 6,
+                      radius: 8,
+                      background: active ? "accentSoft" : "transparent",
+                      hoverBackground: active ? "accentSoft" : "chipBg",
+                      label: `${fromT.primary} \u2192 ${toT.primary}`,
+                      onPress: () => setSelectedSegKey(seg.key),
+                      children: [
+                        /* @__PURE__ */ jsxs9(Row7, { gap: 8, align: "center", grow: 1, basis: 0, minWidth: 0, children: [
+                          /* @__PURE__ */ jsx9(
+                            Text9,
+                            {
+                              text: String(i + 1),
+                              size: "xs",
+                              weight: "semibold",
+                              color: active ? "accentSoftText" : "textFaint",
+                              wrap: false
+                            }
+                          ),
+                          /* @__PURE__ */ jsx9(
+                            Text9,
+                            {
+                              text: `${fromT.primary} \u2192 ${toT.primary}`,
+                              size: "xs",
+                              weight: active ? "semibold" : "medium",
+                              color: active ? "accentSoftText" : "textStrong",
+                              maxLines: 1
+                            }
+                          )
+                        ] }),
+                        /* @__PURE__ */ jsx9(
+                          Text9,
+                          {
+                            text: segmentCountLabel(seg.steps || []),
+                            size: "xs",
+                            color: active ? "accentSoftText" : "textFaint",
+                            wrap: false
+                          }
+                        )
+                      ]
+                    },
+                    `sidx-${seg.key}`
+                  );
+                })
+              ]
+            }
+          ) : null,
+          activeCharSeg ? renderSegmentDetail(activeCharSeg, activeRoute?.color || "#64748b", true) : /* @__PURE__ */ jsx9(Text9, { text: "\u8BE5\u89D2\u8272\u8DEF\u7EBF\u4E0B\u6682\u65E0\u653B\u7565\u5206\u652F\u3002", size: "sm", tone: "muted" })
+        ] })
+      ] }) : null,
+      effectiveView === "order" ? /* @__PURE__ */ jsxs9(Column9, { k: "wt-order-view", gap: 14, width: "full", children: [
+        sections.length > 1 ? /* @__PURE__ */ jsxs9(Row7, { k: "wt-sections", gap: 6, wrap: true, width: "full", children: [
+          allSegments.length <= 8 ? /* @__PURE__ */ jsx9(
+            Chip,
+            {
+              k: "wt-sec-all",
+              text: "\u5168\u90E8\u7AE0\u8282",
+              count: String(allSegments.length),
+              tone: effectiveSectionKey === ALL_SECTIONS_KEY ? "accent" : "neutral",
+              onPress: () => setSelectedSection(ALL_SECTIONS_KEY)
+            }
+          ) : null,
+          sections.map((sec) => {
+            const segCount = allSegments.filter((s) => s.section_key === sec.key).length;
+            const title = resolveText(sec.title, sec.localized, effectiveLang).primary || sec.key;
+            return /* @__PURE__ */ jsx9(
+              Chip,
+              {
+                k: `wt-sec-${sec.key}`,
+                text: title,
+                count: String(segCount),
+                tone: effectiveSectionKey === sec.key ? "accent" : "neutral",
+                onPress: () => setSelectedSection(sec.key)
+              }
+            );
+          })
+        ] }) : null,
+        orderSegments.length === 0 ? /* @__PURE__ */ jsx9(Text9, { text: "\u8BE5\u7AE0\u8282\u4E0B\u6682\u65E0\u653B\u7565\u5206\u652F\u3002", size: "sm", tone: "muted" }) : /* @__PURE__ */ jsx9(Column9, { k: "wt-order-segs", gap: 12, width: "full", children: orderSegments.map((seg, i) => {
+          const rKey = index.segmentRouteMap.get(seg.key) || "";
+          const rColor = index.routeMap.get(rKey)?.color || "#64748b";
+          const fromT = formatNodeLabel(index, seg.from_node?.node_type || "entry", seg.from_node?.key, effectiveLang);
+          const toT = formatNodeLabel(index, seg.to_node?.node_type || "open", seg.to_node?.key, effectiveLang);
+          const isEnding = seg.to_node?.node_type === "ending";
+          const focused = seg.key === focusedOrderSeg;
+          const segKey = `oseg-${wt.id}-${seg.key}${focused ? "-focus" : ""}`;
+          return /* @__PURE__ */ jsx9(
+            Collapsible,
+            {
+              k: segKey,
+              title: `${fromT.primary} \u2192 ${toT.primary}  \xB7  ${segmentCountLabel(seg.steps || [])}`,
+              icon: isEnding ? "trophy-outline" : "file-tree-outline",
+              defaultOpen: focused || orderAutoExpand || i === 0,
+              children: renderSegmentDetail(seg, rColor, false)
+            },
+            segKey
+          );
+        }) })
+      ] }) : null,
+      effectiveView === "flowchart" ? /* @__PURE__ */ jsxs9(Column9, { k: "wt-flow-view", gap: 14, width: "full", children: [
+        hasChars && !showAllRoutes ? /* @__PURE__ */ jsx9(Row7, { k: "wt-flow-chars", gap: 10, wrap: true, width: "full", children: index.routes.map((route) => {
+          const active = route.key === activeRoute?.key;
+          return /* @__PURE__ */ jsxs9(
+            Column9,
+            {
+              width: FLOW_CHAR_CARD_W,
+              gap: 5,
+              padding: 7,
               radius: 14,
               background: active ? "accentSoft" : "cardBg",
               border: active ? 2 : 1,
@@ -2016,50 +3094,22 @@ function createWalkthroughTab(ctx, store) {
               label: route.name,
               onPress: () => setSelectedRoute(route.key),
               children: [
-                img?.url ? /* @__PURE__ */ jsx8(
-                  Image5,
-                  {
-                    k: `route-img-${route.key}`,
-                    src: img.url,
-                    width: "full",
-                    height: CHAR_AVATAR_H,
-                    radius: 10,
-                    fit: "cover",
-                    blur: blurred,
-                    onPress: blurred ? () => setRevealedChars((prev) => ({ ...prev, [route.key]: true })) : void 0
-                  }
-                ) : /* @__PURE__ */ jsx8(
-                  Column8,
-                  {
-                    k: `route-ph-${route.key}`,
-                    width: "full",
-                    height: CHAR_AVATAR_H,
-                    radius: 10,
-                    background: "chipBg",
-                    align: "center",
-                    justify: "center",
-                    children: /* @__PURE__ */ jsx8(
-                      Icon3,
-                      {
-                        name: route.isCommon ? "file-tree-outline" : "account",
-                        size: 26,
-                        tone: active ? "accent" : "muted"
-                      }
-                    )
-                  }
-                ),
-                /* @__PURE__ */ jsx8(
-                  Text8,
-                  {
-                    text: route.name,
-                    size: "xs",
-                    weight: "semibold",
-                    color: active ? "accentSoftText" : "textStrong",
-                    maxLines: 1
-                  }
-                ),
-                /* @__PURE__ */ jsx8(
-                  Text8,
+                renderCharAvatar(route, FLOW_CHAR_AVATAR_H, 10, true),
+                /* @__PURE__ */ jsxs9(Row7, { gap: 5, align: "center", width: "full", children: [
+                  /* @__PURE__ */ jsx9(Box6, { width: 6, height: 6, radius: "full", background: route.color, shrink: 0 }),
+                  /* @__PURE__ */ jsx9(Column9, { grow: 1, basis: 0, minWidth: 0, children: /* @__PURE__ */ jsx9(
+                    Text9,
+                    {
+                      text: route.name,
+                      size: "xs",
+                      weight: "semibold",
+                      color: active ? "accentSoftText" : "textStrong",
+                      maxLines: 1
+                    }
+                  ) })
+                ] }),
+                /* @__PURE__ */ jsx9(
+                  Text9,
                   {
                     text: `${route.endings.length} \u4E2A\u7ED3\u5C40 \xB7 ${route.segments.length} \u6BB5`,
                     size: "xs",
@@ -2069,52 +3119,22 @@ function createWalkthroughTab(ctx, store) {
                 )
               ]
             },
-            `route-${route.key}`
+            `froute-${route.key}`
           );
-        }) }),
-        activeRoute && activeRoute.endings.length > 0 ? /* @__PURE__ */ jsxs8(Row6, { k: "wt-route-endings", gap: 6, wrap: true, align: "center", width: "full", children: [
-          /* @__PURE__ */ jsx8(Text8, { text: "\u8DEF\u7EBF\u7ED3\u5C40", size: "xs", tone: "muted", wrap: false }),
-          activeRoute.endings.map((end) => {
-            const t = resolveText(end.name, end.localized, effectiveLang);
-            const tag = endingTagText(end);
-            return /* @__PURE__ */ jsx8(
-              Badge2,
-              {
-                label: tag ? `${t.primary} \xB7 ${tag}` : t.primary,
-                tone: endingTone(end)
-              },
-              `rend-${end.key}`
-            );
-          })
-        ] }) : null
-      ] }) : null,
-      effectiveView === "order" && sections.length > 1 ? /* @__PURE__ */ jsxs8(Row6, { k: "wt-sections", gap: 6, wrap: true, width: "full", children: [
-        allSegments.length <= 8 ? /* @__PURE__ */ jsx8(
-          Chip,
+        }) }) : null,
+        /* @__PURE__ */ jsx9(
+          WalkthroughFlowchart,
           {
-            k: "wt-sec-all",
-            text: "\u5168\u90E8\u7AE0\u8282",
-            count: String(allSegments.length),
-            tone: effectiveSectionKey === ALL_SECTIONS_KEY ? "accent" : "neutral",
-            onPress: () => setSelectedSection(ALL_SECTIONS_KEY)
+            k: `wt-fc-${activeWtId}-${showAllRoutes ? "all" : activeRoute?.key || ""}`,
+            wt,
+            index,
+            routeKey: activeRoute?.key || null,
+            showAllRoutes,
+            langMode: effectiveLang,
+            onJumpToSegment: handleJumpFromFlowchart
           }
-        ) : null,
-        sections.map((sec) => {
-          const segCount = allSegments.filter((s) => s.section_key === sec.key).length;
-          const title = resolveText(sec.title, sec.localized, effectiveLang).primary || sec.key;
-          return /* @__PURE__ */ jsx8(
-            Chip,
-            {
-              k: `wt-sec-${sec.key}`,
-              text: title,
-              count: String(segCount),
-              tone: effectiveSectionKey === sec.key ? "accent" : "neutral",
-              onPress: () => setSelectedSection(sec.key)
-            }
-          );
-        })
-      ] }) : null,
-      visibleSegments.length === 0 ? /* @__PURE__ */ jsx8(Text8, { text: "\u8BE5\u5206\u7C7B\u4E0B\u6682\u65E0\u653B\u7565\u5206\u652F\u3002", size: "sm", tone: "muted" }) : /* @__PURE__ */ jsx8(Column8, { k: "wt-segments", gap: 12, width: "full", children: visibleSegments.map((seg, i) => renderSegment(seg, i)) })
+        )
+      ] }) : null
     ] });
   };
 }
@@ -2206,7 +3226,7 @@ function createCacheDB(ctx) {
 }
 
 // lunabox-plugins/examples/kungal-detail/src/store.ts
-import { useEffect as useEffect6, useState as useState6 } from "lunabox";
+import { useEffect as useEffect7, useState as useState7 } from "lunabox";
 var NEGATIVE_CACHE_MS = 6 * 60 * 60 * 1e3;
 function emptyEntry() {
   return {
@@ -2519,8 +3539,8 @@ function createDetailStore(ctx, db, api) {
     return task;
   }
   function useSubscription() {
-    const [, setTick] = useState6(0);
-    useEffect6(() => {
+    const [, setTick] = useState7(0);
+    useEffect7(() => {
       const fn = () => setTick((n) => n + 1);
       listeners.add(fn);
       return () => {
@@ -2532,28 +3552,28 @@ function createDetailStore(ctx, db, api) {
     useSubscription();
     const gameId = game?.id ? String(game.id) : "";
     const sig = sourceSignature(game);
-    useEffect6(() => {
+    useEffect7(() => {
       if (gameId) void loadGame(game);
     }, [gameId, sig]);
     return getEntry(gameId);
   }
   function useSeries(seriesId) {
     useSubscription();
-    useEffect6(() => {
+    useEffect7(() => {
       if (seriesId) loadSeries(seriesId);
     }, [seriesId]);
     return series.get(seriesId) || { loading: Boolean(seriesId), works: [], error: "" };
   }
   function useWalkthroughList(workId) {
     useSubscription();
-    useEffect6(() => {
+    useEffect7(() => {
       if (workId) void loadWalkthroughList(workId);
     }, [workId]);
     return getWtList(workId);
   }
   function useWalkthrough(wtId) {
     useSubscription();
-    useEffect6(() => {
+    useEffect7(() => {
       if (wtId) void loadWalkthrough(wtId);
     }, [wtId]);
     return getWtDetail(wtId);
