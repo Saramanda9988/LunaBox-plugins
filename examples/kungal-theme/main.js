@@ -1,7 +1,7 @@
-// lunabox-plugins/examples/kungal-theme/src/index.ts
+// src/index.ts
 import { defineThemePreset } from "lunabox";
 
-// lunabox-plugins/examples/kungal-theme/src/kunui.ts
+// src/kunui.ts
 var primary = {
   light: {
     100: "#e2eeff",
@@ -100,7 +100,7 @@ var dark = {
 };
 var radius = { control: 12, panel: 16 };
 
-// lunabox-plugins/examples/kungal-theme/src/index.ts
+// src/index.ts
 function toPalette(r, isDark) {
   const n = isDark ? neutral.dark : neutral.light;
   return {
@@ -225,10 +225,17 @@ function apply(ctx) {
         default: false
       },
       {
+        key: "showWordmark",
+        type: "boolean",
+        label: "\u663E\u793A\u9CB2 Galgame \u5B57\u6807",
+        description: "\u4FA7\u8FB9\u680F\u4E0E\u9876\u680F\u7684 LunaBox \u5B57\u6807\u66FF\u6362\u4E3A\u300C\u9CB2 Galgame\u300D\u5B57\u6807\uFF1B\u5173\u95ED\u540E\u4FDD\u7559 LunaBox \u5B57\u6807\u3002",
+        default: true
+      },
+      {
         key: "showMascot",
         type: "boolean",
         label: "\u4FA7\u8FB9\u680F\u663E\u793A\u9CB2 Galgame \u770B\u677F\u5A18",
-        description: "\u628A\u4FA7\u8FB9\u680F\u5B57\u6807\u524D\u7684\u6708\u4EAE\u56FE\u6807\u6362\u6210\u9CB2 Galgame \u7684\u770B\u677F\u5A18\u5934\u50CF\u3002",
+        description: "\u628A\u4FA7\u8FB9\u680F\u5B57\u6807\u524D\u7684\u6708\u4EAE\u56FE\u6807\u6362\u6210\u9CB2 Galgame \u7684\u770B\u677F\u5A18\u5934\u50CF\uFF08\u5706\u89D2\uFF0C\u540C\u9CB2 Galgame \u4FA7\u8FB9\u680F\u7684\u7AD9\u70B9\u56FE\u6807\uFF09\u3002",
         default: true
       },
       {
@@ -256,8 +263,12 @@ function apply(ctx) {
         light: { ...toPalette(light, false), ...onMaterial ? sidebarOnMaterial(false) : {} },
         dark: { ...toPalette(dark, true), ...onMaterial ? sidebarOnMaterial(true) : {} },
         shape: { control: radius.control, panel: radius.panel },
-        // 只换图标、保留 LunaBox 字标：看板娘头像是方图，不适合当字标
-        ...cfg.showMascot !== false ? { brand: { icon: "assets/kungal-logo.webp" } } : {},
+        // 鲲 Galgame 站点只有一个圆角头像、没有现成字标；字标是用 MiSans 转成路径的「鲲 Galgame」，
+        // 「鲲」取 KunUI 主色，深色模式换成 primary-600 与 foreground。头像已裁成 rounded-2xl（边长 1/3）的圆角
+        brand: {
+          ...cfg.showWordmark !== false ? { wordmark: "assets/kungal-wordmark.svg", wordmarkDark: "assets/kungal-wordmark-dark.svg" } : {},
+          ...cfg.showMascot !== false ? { icon: "assets/kungal-icon.webp" } : {}
+        },
         ...onMaterial ? { material: { sidebar: material, tint: sidebarTint.light, tintDark: sidebarTint.dark } } : {},
         // 不锁定时不声明 glass，保持用户自己的背景与玻璃设置
         ...cfg.lockBackground === true ? { glass: { enabled: false } } : {}

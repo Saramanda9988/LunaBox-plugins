@@ -125,6 +125,7 @@ function toPalette(r: KunRoles, isDark: boolean): ThemePaletteTokens {
 
 interface KunConfig {
   lockBackground?: boolean;
+  showWordmark?: boolean;
   showMascot?: boolean;
   sidebarMaterial?: 'acrylic' | 'mica' | 'off';
 }
@@ -156,10 +157,17 @@ export function apply(ctx: Context) {
         default: false,
       },
       {
+        key: 'showWordmark',
+        type: 'boolean',
+        label: '显示鲲 Galgame 字标',
+        description: '侧边栏与顶栏的 LunaBox 字标替换为「鲲 Galgame」字标；关闭后保留 LunaBox 字标。',
+        default: true,
+      },
+      {
         key: 'showMascot',
         type: 'boolean',
         label: '侧边栏显示鲲 Galgame 看板娘',
-        description: '把侧边栏字标前的月亮图标换成鲲 Galgame 的看板娘头像。',
+        description: '把侧边栏字标前的月亮图标换成鲲 Galgame 的看板娘头像（圆角，同鲲 Galgame 侧边栏的站点图标）。',
         default: true,
       },
       {
@@ -190,8 +198,14 @@ export function apply(ctx: Context) {
         light: { ...toPalette(light, false), ...(onMaterial ? sidebarOnMaterial(false) : {}) },
         dark: { ...toPalette(dark, true), ...(onMaterial ? sidebarOnMaterial(true) : {}) },
         shape: { control: radius.control, panel: radius.panel },
-        // 只换图标、保留 LunaBox 字标：看板娘头像是方图，不适合当字标
-        ...(cfg.showMascot !== false ? { brand: { icon: 'assets/kungal-logo.webp' } } : {}),
+        // 鲲 Galgame 站点只有一个圆角头像、没有现成字标；字标是用 MiSans 转成路径的「鲲 Galgame」，
+        // 「鲲」取 KunUI 主色，深色模式换成 primary-600 与 foreground。头像已裁成 rounded-2xl（边长 1/3）的圆角
+        brand: {
+          ...(cfg.showWordmark !== false
+            ? { wordmark: 'assets/kungal-wordmark.svg', wordmarkDark: 'assets/kungal-wordmark-dark.svg' }
+            : {}),
+          ...(cfg.showMascot !== false ? { icon: 'assets/kungal-icon.webp' } : {}),
+        },
         ...(onMaterial ? { material: { sidebar: material, tint: sidebarTint.light, tintDark: sidebarTint.dark } } : {}),
         // 不锁定时不声明 glass，保持用户自己的背景与玻璃设置
         ...(cfg.lockBackground === true ? { glass: { enabled: false } } : {}),
