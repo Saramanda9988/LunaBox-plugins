@@ -1,0 +1,23 @@
+{
+  "id": "hitode",
+  "version": "0.1.0",
+  "apiVersion": 1,
+  "main": "main.js",
+  "name": {
+    "zh-CN": "Hitode 运行时",
+    "zh-TW": "Hitode 執行時期",
+    "en-US": "Hitode Runtime",
+    "ja-JP": "Hitode ランタイム"
+  },
+  "description": {
+    "zh-CN": "在 Apple Silicon macOS 上通过独立 Hitode 播放器原生运行 32 位 Windows 视觉小说（支持超分、字体替换、虚拟光驱与悬浮控制栏）",
+    "zh-TW": "在 Apple Silicon macOS 上透過獨立 Hitode 播放器原生執行 32 位元 Windows 視覺小說（支援超解析度、字型替換、虛擬光碟機與懸浮控制列）",
+    "en-US": "Run 32-bit Windows visual novels natively on Apple Silicon macOS via a standalone Hitode subprocess player (upscaling, fonts, virtual discs & HUD overlay)",
+    "ja-JP": "Apple Silicon macOS 上で独立した Hitode プレイヤーを用いて 32 ビット Windows ビジュアルノベルをネイティブ実行します（超解像・フォント置換・仮想ドライブ・HUD オーバーレイ対応）"
+  },
+  "author": "LunaBox",
+  "homepage": "https://github.com/hitode-project/hitode",
+  "license": "GPL-3.0-or-later",
+  "icon": "assets/hitode-icon.png",
+  "keywords": ["hitode", "macos", "arm64", "runner", "compatibility"]
+}

@@ -1,0 +1,11 @@
+{
+  "name": "hitode",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node ../../../packages/plugin-sdk/bin/lunabox-plugin.mjs build .",
+    "typecheck": "node tools/workspace-tools.cjs --noEmit",
+    "test": "node --test test/plugin.test.mjs"
+  }
+}
