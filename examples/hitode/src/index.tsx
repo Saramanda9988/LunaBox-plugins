@@ -1,5 +1,5 @@
 import {
-  Badge, Button, Column, Input, NumberInput, Row, Select, Switch, Text,
+  Badge, Button, Column, Divider, Input, Row, Select, Text,
   useEffect, useRef, useState,
   type Context, type SelectOption, type VNode,
 } from 'lunabox';
@@ -7,25 +7,49 @@ import { createRuntime, defaultManifestUrl, type RuntimeConfig, type InstallStag
 
 const choices = {
   codepage: ['auto', '932', '936', '950'],
-  upscaler: ['off', 'anime4k', 'cunny', 'artcnn', 'k7'],
   scaling: ['fit', 'integer', 'stretch'],
+  upscaler: ['off', 'anime4k', 'cunny', 'artcnn', 'k7'],
   fontSmoothing: ['auto', 'on', 'off'],
-  fastForwardToggle: ['on', 'off'],
+  fastForwardToggle: ['off', 'on'],
 } as const;
+
+const FONT_ALIASES = {
+  fontGothic: ['ＭＳ ゴシック', 'ＭＳ Ｐゴシック', 'MS Gothic', 'MS PGothic'],
+  fontMincho: ['ＭＳ 明朝', 'ＭＳ Ｐ明朝', 'MS Mincho', 'MS PMincho'],
+  fontChinese: [
+    'SimSun', 'NSimSun', 'SimHei', 'Microsoft YaHei', 'Microsoft YaHei UI',
+    '宋体', '新宋体', '黑体', '微软雅黑',
+    'MingLiU', 'PMingLiU', 'Microsoft JhengHei', 'Microsoft JhengHei UI',
+    '細明體', '新細明體', '微軟正黑體',
+  ],
+} as const;
+
+const AUTO_FONT_VALUE = '__auto__';
 
 type ChoiceKey = keyof typeof choices;
 type Choice<K extends ChoiceKey> = (typeof choices)[K][number];
-type TextKey = 'fontFamily' | 'fontFile' | 'cdromD' | 'cdromE';
-type FlagKey = 'd3d9Sm3' | 'noCodeCache';
+type FontSlotKey = keyof typeof FONT_ALIASES;
+type TextKey = 'fontFile' | 'cdromD' | 'cdromE';
+
+const fontSlots: readonly FontSlotKey[] = ['fontGothic', 'fontMincho', 'fontChinese'];
+
 type GameSettings = Partial<
-  { [K in ChoiceKey]: '' | Choice<K> } & Record<TextKey, string> &
-  Record<FlagKey, boolean> & { volume: string | number }
+  { [K in ChoiceKey]: '' | Choice<K> } &
+  Record<FontSlotKey, string> &
+  Record<TextKey, string> & {
+    // Legacy keys kept for backward-compatible reads in plan().
+    fontFamily: string;
+    volume: string | number;
+  }
 >;
 
 interface Config extends RuntimeConfig {
   defaultCodepage: Choice<'codepage'>;
-  defaultUpscaler: Choice<'upscaler'>;
   defaultScaling: Choice<'scaling'>;
+  defaultUpscaler: Choice<'upscaler'>;
+  fontGothic: string;
+  fontMincho: string;
+  fontChinese: string;
   defaultFont: string;
   fontSmoothing: Choice<'fontSmoothing'>;
   defaultVolume: number;
@@ -33,9 +57,19 @@ interface Config extends RuntimeConfig {
 }
 
 const defaults: Config = {
-  manifestUrl: defaultManifestUrl, mirrorPrefix: '',
-  playerPath: '', wineDistPath: '', defaultCodepage: 'auto', defaultUpscaler: 'anime4k',
-  defaultScaling: 'fit', defaultFont: '', fontSmoothing: 'auto', defaultVolume: 100,
+  manifestUrl: defaultManifestUrl,
+  mirrorPrefix: '',
+  playerPath: '',
+  wineDistPath: '',
+  defaultCodepage: 'auto',
+  defaultScaling: 'fit',
+  defaultUpscaler: 'anime4k',
+  fontGothic: '',
+  fontMincho: '',
+  fontChinese: '',
+  defaultFont: '',
+  fontSmoothing: 'auto',
+  defaultVolume: 100,
   fastForwardToggle: false,
 };
 
@@ -79,29 +113,51 @@ function splitArgs(input: string, quoteError: string): string[] {
   return args;
 }
 
+function appendFontArgs(args: string[], settings: GameSettings, cfg: Config) {
+  const legacyFont = settings.fontFamily?.trim() || cfg.defaultFont.trim();
+  if (legacyFont) {
+    args.push('--font', legacyFont.includes('=') ? legacyFont : `*=${legacyFont}`);
+  }
+  for (const slot of fontSlots) {
+    const family = settings[slot]?.trim() || cfg[slot].trim();
+    if (!family) continue;
+    for (const alias of FONT_ALIASES[slot]) {
+      args.push('--font', `${alias}=${family}`);
+    }
+  }
+}
+
 export function apply(ctx: Context) {
   const t = ctx.i18n.t;
   const runtime = createRuntime(ctx);
   const { resolvePlayerPath, resolveWineDistPath, installOrUpdateRuntime } = runtime;
   const config = (): Config => ({ ...defaults, ...ctx.config.get<Partial<Config>>() });
   const readGame = (id: string): GameSettings => ctx.storage.get<GameSettings>(`game:${id}`) ?? {};
+
+  const optionLabel = (key: ChoiceKey, value: string): string => {
+    if (key === 'fontSmoothing' && value === 'auto') return t('followGame');
+    if (key === 'fastForwardToggle') return t(value === 'on' ? 'ffToggle' : 'ffHold');
+    return t(value);
+  };
   const optionsFor = (key: ChoiceKey): SelectOption[] =>
-    choices[key].map(value => ({ value, label: t(value) }));
+    choices[key].map(value => ({ value, label: optionLabel(key, value) }));
 
   ctx.config.define({
     title: t('globalTitle'),
     fields: [
+      { key: 'defaultCodepage', type: 'enum', label: t('codepage'), description: t('codepageHint'), options: optionsFor('codepage'), default: defaults.defaultCodepage },
+      { key: 'defaultScaling', type: 'enum', label: t('scaling'), options: optionsFor('scaling'), default: defaults.defaultScaling },
+      { key: 'defaultUpscaler', type: 'enum', label: t('upscaler'), options: optionsFor('upscaler'), default: defaults.defaultUpscaler },
+      { key: 'fontGothic', type: 'string', label: t('fontGothic'), description: t('fontSlotHint'), default: '' },
+      { key: 'fontMincho', type: 'string', label: t('fontMincho'), description: t('fontSlotHint'), default: '' },
+      { key: 'fontChinese', type: 'string', label: t('fontChinese'), description: t('fontSlotHint'), default: '' },
+      { key: 'fontSmoothing', type: 'enum', label: t('fontSmoothing'), options: optionsFor('fontSmoothing'), default: defaults.fontSmoothing },
+      { key: 'fastForwardToggle', type: 'boolean', label: t('fastForwardToggle'), default: false },
+      { key: 'defaultVolume', type: 'number', label: t('volume'), min: 0, max: 100, step: 1, default: defaults.defaultVolume },
       { key: 'playerPath', type: 'string', label: t('playerPath'), description: t('playerHint'), default: '' },
       { key: 'wineDistPath', type: 'string', label: t('wineDistPath'), description: t('wineHint'), default: '' },
       { key: 'manifestUrl', type: 'string', label: t('manifestUrl'), default: defaultManifestUrl },
       { key: 'mirrorPrefix', type: 'string', label: t('mirrorPrefix'), description: t('mirrorHint'), default: '' },
-      { key: 'defaultCodepage', type: 'enum', label: t('codepage'), options: optionsFor('codepage'), default: defaults.defaultCodepage },
-      { key: 'defaultUpscaler', type: 'enum', label: t('upscaler'), options: optionsFor('upscaler'), default: defaults.defaultUpscaler },
-      { key: 'defaultScaling', type: 'enum', label: t('scaling'), options: optionsFor('scaling'), default: defaults.defaultScaling },
-      { key: 'defaultFont', type: 'string', label: t('fontFamily'), description: t('fontHint'), default: '' },
-      { key: 'fontSmoothing', type: 'enum', label: t('fontSmoothing'), options: optionsFor('fontSmoothing'), default: defaults.fontSmoothing },
-      { key: 'defaultVolume', type: 'number', label: t('volume'), min: 0, max: 100, step: 1, default: defaults.defaultVolume },
-      { key: 'fastForwardToggle', type: 'boolean', label: t('fastForwardToggle'), default: false },
     ],
   });
 
@@ -114,25 +170,13 @@ export function apply(ctx: Context) {
       'ja-JP': 'Hitode（ARM64 独立プレイヤー）',
     },
     description: {
-      'zh-CN': '使用独立 Hitode 进程原生运行 32 位 Windows 视觉小说，支持 Metal 超分、字体替换、虚拟光驱与悬浮控制栏',
-      'zh-TW': '使用獨立 Hitode 處理程序原生執行 32 位元 Windows 視覺小說，支援 Metal 超解析度、字型替換、虛擬光碟機與懸浮控制列',
-      'en-US': 'Run 32-bit Windows visual novels in an isolated Hitode subprocess with Metal upscaling, font overrides, virtual discs, and HUD overlay',
-      'ja-JP': '独立した Hitode プロセスで 32 ビット Windows ビジュアルノベルをネイティブ実行します（Metal 超解像・フォント置換・仮想ドライブ・HUD オーバーレイ対応）',
+      'zh-CN': '使用独立 Hitode 进程原生运行 32 位 Windows 视觉小说，支持编码切换、字体替换、Metal 超分与虚拟光驱',
+      'zh-TW': '使用獨立 Hitode 處理程序原生執行 32 位元 Windows 視覺小說，支援編碼切換、字型替換、Metal 超解析度與虛擬光碟機',
+      'en-US': 'Run 32-bit Windows visual novels in an isolated Hitode subprocess with encoding selection, font mapping, Metal upscaling, and virtual discs',
+      'ja-JP': '独立した Hitode プロセスで 32 ビット Windows ビジュアルノベルをネイティブ実行します（文字コード切替・フォント置換・Metal 超解像・仮想ドライブ対応）',
     },
     platforms: ['darwin'], extensions: ['.exe', '.bat'],
-    supportsArgs: true, supportsPrefix: true,
-    prefixLabel: {
-      'zh-CN': 'Hitode Prefix 目录',
-      'zh-TW': 'Hitode Prefix 目錄',
-      'en-US': 'Hitode Prefix Directory',
-      'ja-JP': 'Hitode Prefix ディレクトリ',
-    },
-    prefixHint: {
-      'zh-CN': '留空时自动在插件数据目录下为每个游戏创建独立 Prefix',
-      'zh-TW': '留空時自動在外掛資料目錄下為每個遊戲建立獨立 Prefix',
-      'en-US': 'Leave empty to use an isolated per-game prefix in plugin data dir',
-      'ja-JP': '空欄の場合、プラグインデータディレクトリ内にゲームごとの独立した Prefix を自動作成します',
-    },
+    supportsArgs: false, supportsPrefix: false,
     tracking: 'launcher', timeout: 600000,
     async plan({ game, options }) {
       if (!game.path) throw new Error(t('exeMissing'));
@@ -165,15 +209,12 @@ export function apply(ctx: Context) {
       if (await ctx.fs.exists(fallbackIcon)) args.push('--icon', fallbackIcon);
       const smoothing = settings.fontSmoothing || cfg.fontSmoothing;
       if (smoothing === 'on' || smoothing === 'off') args.push('--font-smoothing', smoothing);
-      const font = settings.fontFamily?.trim() || cfg.defaultFont.trim();
-      if (font) args.push('--font', font.includes('=') ? font : `*=${font}`);
+      appendFontArgs(args, settings, cfg);
       if (settings.fontFile?.trim()) args.push('--font-file', settings.fontFile.trim());
       if (settings.cdromD?.trim()) args.push('--cdrom', 'D=' + settings.cdromD.trim());
       if (settings.cdromE?.trim()) args.push('--cdrom', 'E=' + settings.cdromE.trim());
       if (settings.fastForwardToggle ? settings.fastForwardToggle === 'on' : cfg.fastForwardToggle)
         args.push('--fast-forward-toggle');
-      if (settings.d3d9Sm3) args.push('--d3d9-sm3');
-      if (settings.noCodeCache) args.push('--no-code-cache');
       args.push(...splitArgs(options.wine_args || game.wine_args || '', t('badQuote')));
 
       const slash = game.path.lastIndexOf('/');
@@ -199,12 +240,13 @@ export function apply(ctx: Context) {
         setStage(next);
         if (next === null) setRevision(n => n + 1);
       }), []);
-      const [listing, setListing] = useState(false);
+      const [listingSlot, setListingSlot] = useState<FontSlotKey | null>(null);
+      const fontCache = useRef<{ player: string; families: string[] } | null>(null);
       const fontRequest = useRef(0);
 
       useEffect(() => {
         setSettings(readGame(gameId));
-        setListing(false);
+        setListingSlot(null);
         return () => { fontRequest.current++; };
       }, [gameId]);
       useEffect(() => ctx.config.onChange(() => setConfig(config())), []);
@@ -243,50 +285,86 @@ export function apply(ctx: Context) {
         setSettings(next);
       }
 
-      async function chooseFont() {
+      async function loadFontFamilies(playerBin: string): Promise<string[]> {
+        if (fontCache.current && fontCache.current.player === playerBin) {
+          return fontCache.current.families;
+        }
+        const result = await ctx.process.exec(playerBin, ['--list-fonts'], { timeout: 10000 });
+        if (result.timedOut || result.truncated) throw new Error(t('fontIncomplete'));
+        if (result.code !== 0) throw new Error(result.stderr.trim() || String(result.code));
+        const output = result.stdout.trim();
+        // Accept both a JSON array of families and one family per line.
+        const list: unknown = output.startsWith('[') ? JSON.parse(output) : output.split(/\r?\n/);
+        if (!Array.isArray(list)) throw new Error(t('fontIncomplete'));
+        const families = [...new Set(list.filter((v): v is string => typeof v === 'string')
+          .map(v => v.trim()).filter(Boolean))].sort();
+        if (!families.length) throw new Error(t('fontEmpty'));
+        fontCache.current = { player: playerBin, families };
+        return families;
+      }
+
+      async function chooseFont(slot: FontSlotKey) {
         if (!player) return;
         const request = ++fontRequest.current;
-        setListing(true);
+        setListingSlot(slot);
         try {
-          const result = await ctx.process.exec(player, ['--list-fonts'], { timeout: 10000 });
+          const families = await loadFontFamilies(player);
           if (fontRequest.current !== request) return;
-          if (result.timedOut || result.truncated) throw new Error(t('fontIncomplete'));
-          if (result.code !== 0) throw new Error(result.stderr.trim() || String(result.code));
-          const output = result.stdout.trim();
-          // Accept both a JSON array of families and one family per line.
-          const list: unknown = output.startsWith('[') ? JSON.parse(output) : output.split(/\r?\n/);
-          if (!Array.isArray(list)) throw new Error(t('fontIncomplete'));
-          const families = [...new Set(list.filter((v): v is string => typeof v === 'string')
-            .map(v => v.trim()).filter(Boolean))].sort();
-          if (!families.length) throw new Error(t('fontEmpty'));
-          const font = await ctx.ui.select({
-            title: t('chooseFont'), default: readGame(gameId).fontFamily || cfg.defaultFont,
-            options: families.map(value => ({ value, label: value })),
+          const current = readGame(gameId)[slot]?.trim() || '';
+          const picked = await ctx.ui.select({
+            title: t('chooseFontFor', { target: t(slot) }),
+            default: current || AUTO_FONT_VALUE,
+            options: [
+              { value: AUTO_FONT_VALUE, label: t('auto') },
+              ...families.map(value => ({ value, label: value })),
+            ],
           });
-          if (font && fontRequest.current === request) save({ fontFamily: font });
+          if (picked && fontRequest.current === request) {
+            save({ [slot]: picked === AUTO_FONT_VALUE ? '' : picked });
+          }
         } catch (err) {
           if (fontRequest.current === request)
             ctx.ui.toast(t('fontError', { detail: err instanceof Error ? err.message : String(err) }), 'error');
         } finally {
-          if (fontRequest.current === request) setListing(false);
+          if (fontRequest.current === request) setListingSlot(null);
         }
       }
 
-      function field(key: string, control: VNode) {
-        return <Column k={key} gap="xs"><Text text={t(key)} weight="medium" />{control}</Column>;
+      function sectionTitle(key: string) {
+        return <Text k={key} text={t(key)} size="sm" weight="semibold" tone="muted" />;
       }
-      function choice(key: ChoiceKey) {
+      function field(key: string, control: VNode, hintKey?: string) {
+        return <Column k={key} gap="xs">
+          <Text text={t(key)} weight="medium" />
+          {control}
+          {hintKey && <Text text={t(hintKey)} size="xs" tone="muted" wrap />}
+        </Column>;
+      }
+      function choice(key: ChoiceKey, hintKey?: string) {
         const options = [{ value: '', label: t('inherit') }, ...optionsFor(key)];
         return field(key, <Select value={settings[key] || ''} options={options}
-          onChange={value => save({ [key]: value })} />);
+          onChange={value => save({ [key]: value })} />, hintKey);
       }
       function input(key: TextKey, hint: string) {
         return field(key, <Input value={settings[key] || ''} placeholder={t(hint)}
           onChange={value => save({ [key]: value })} />);
       }
-      function toggle(key: string, checked: boolean, onChange: (checked: boolean) => void) {
-        return <Row k={key} align="center" justify="between" gap="sm">
-          <Text text={t(key)} /><Switch checked={checked} onChange={onChange} />
+      function fontRow(slot: FontSlotKey) {
+        const override = settings[slot]?.trim() || '';
+        const inherited = cfg[slot].trim();
+        const display = override || (inherited ? t('inheritedValue', { value: inherited }) : t('auto'));
+        return <Row k={slot} align="center" justify="between" gap="sm">
+          <Column gap="xs">
+            <Text text={t(slot)} weight="medium" />
+            <Text text={display} size="xs" tone={override ? 'accent' : 'muted'} />
+          </Column>
+          <Row align="center" gap="xs">
+            {!!override && <Button label={t('restoreAuto')} variant="ghost" size="sm"
+              onPress={() => save({ [slot]: '' })} />}
+            <Button label={t('chooseFont')} variant="secondary" size="sm"
+              disabled={!player || listingSlot !== null} loading={listingSlot === slot}
+              onPress={() => chooseFont(slot)} />
+          </Row>
         </Row>;
       }
       function badge(name: string, path: string | null) {
@@ -294,37 +372,58 @@ export function apply(ctx: Context) {
         return <Badge label={t(status, { name: t(name) })}
           tone={path === null ? 'default' : path ? 'success' : 'warning'} />;
       }
-      const customVolume = settings.volume !== undefined && settings.volume !== '';
-      const defaultVolume = volume(cfg.defaultVolume, 100);
+
+      const runtimeMissing = player === '' || wine === '';
+      const runtimeReady = !!player && !!wine;
+      const showSecondDisc = !!(settings.cdromD?.trim() || settings.cdromE?.trim());
+
       return <Column gap="md">
-        <Row gap="sm" wrap>{badge('player', player)}{badge('wine', wine)}
-          {!!version && <Badge label={t('installedVersion', { version })} />}
-        </Row>
-        <Button label={t(player && wine ? 'updateRuntime' : 'installRuntime')} loading={installing}
-          disabled={installing || player === null || wine === null} onPress={updateRuntime} />
-        {stage && <Text text={t(stage)} size="sm" tone="muted" wrap />}
-        {choice('codepage')}
-        {choice('upscaler')}
+        {(runtimeMissing || installing) && <Column k="runtime-banner" gap="sm">
+          <Row gap="sm" wrap>{badge('player', player)}{badge('wine', wine)}
+            {!!version && <Badge label={t('installedVersion', { version })} />}
+          </Row>
+          <Button label={t(runtimeReady ? 'updateRuntime' : 'installRuntime')} loading={installing}
+            disabled={installing || player === null || wine === null} onPress={updateRuntime} />
+          {stage && <Text text={t(stage)} size="sm" tone="muted" wrap />}
+          <Divider subtle />
+        </Column>}
+
+        {sectionTitle('sectionRun')}
+        {choice('codepage', 'codepageHint')}
+
+        <Divider subtle />
+        {sectionTitle('sectionDisplay')}
         {choice('scaling')}
-        {input('fontFamily', 'inherit')}
-        <Text text={t('fontHint')} size="sm" tone="muted" wrap />
-        <Button label={t('chooseFont')} disabled={!player || listing} loading={listing} onPress={chooseFont} />
-        {input('fontFile', 'fontFileHint')}
+        {choice('upscaler')}
+
+        <Divider subtle />
+        {sectionTitle('sectionFont')}
+        <Text text={t('fontEffectHint')} size="xs" tone="muted" wrap />
+        {fontRow('fontGothic')}
+        {fontRow('fontMincho')}
+        {fontRow('fontChinese')}
         {choice('fontSmoothing')}
-        {input('cdromD', 'discHint')}
-        {input('cdromE', 'discHint')}
-        {toggle('overrideVolume', customVolume, enabled => save({ volume: enabled ? defaultVolume : '' }))}
-        {field('volume', <NumberInput value={volume(settings.volume, defaultVolume)}
-          min={0} max={100} step={1} disabled={!customVolume} onChange={value => save({ volume: value })} />)}
+        {input('fontFile', 'fontFileHint')}
+
+        <Divider subtle />
+        {sectionTitle('sectionInputDisc')}
         {choice('fastForwardToggle')}
-        {toggle('d3d9Sm3', !!settings.d3d9Sm3, value => save({ d3d9Sm3: value }))}
-        {toggle('noCodeCache', !!settings.noCodeCache, value => save({ noCodeCache: value }))}
-        <Button label={t('reset')} onPress={() => {
-          fontRequest.current++;
-          setListing(false);
-          ctx.storage.delete(`game:${gameId}`);
-          setSettings({});
-        }} />
+        {input('cdromD', 'discHint')}
+        {showSecondDisc && input('cdromE', 'discHint')}
+
+        <Divider subtle />
+        <Row k="footer-actions" align="center" justify="between" gap="sm" wrap>
+          <Button label={t('reset')} variant="ghost" size="sm" onPress={() => {
+            fontRequest.current++;
+            setListingSlot(null);
+            ctx.storage.delete(`game:${gameId}`);
+            setSettings({});
+          }} />
+          {runtimeReady && !installing && <Row align="center" gap="sm" wrap>
+            {!!version && <Badge label={t('installedVersion', { version })} />}
+            <Button label={t('updateRuntime')} variant="secondary" size="sm" onPress={updateRuntime} />
+          </Row>}
+        </Row>
       </Column>;
     },
   });

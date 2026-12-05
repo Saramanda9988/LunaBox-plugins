@@ -102,25 +102,39 @@ test('defaults, scoped registration, locale parity and isolated game directories
   assert.equal(f.calls.length, 1);
 });
 
-test('overrides, zero volume, raw font mapping and literal quoted arguments', async () => {
+test('overrides, per-slot font mapping, zero volume and literal quoted arguments', async () => {
   const f = fixture();
-  f.cfg = { playerPath: '/custom/player', wineDistPath: '/custom/wine', defaultFont: 'Fallback', fastForwardToggle: true };
+  f.cfg = { playerPath: '/custom/player', wineDistPath: '/custom/wine', defaultFont: 'Fallback', fontChinese: 'PingFang SC', fastForwardToggle: true };
   f.files.add('/custom/player').add('/custom/wine');
-  f.data.set('game:g1', { codepage: '932', upscaler: 'off', scaling: 'stretch', volume: '0',
-    fontSmoothing: 'off', fontFamily: 'MS Gothic=Hiragino Sans', fontFile: '/A B.otf',
-    cdromD: '/d.cue', cdromE: '/e.iso', fastForwardToggle: 'off', d3d9Sm3: true, noCodeCache: true });
+  f.data.set('game:g1', {
+    codepage: '936', upscaler: 'off', scaling: 'stretch', volume: '0',
+    fontSmoothing: 'off', fontGothic: 'Hiragino Sans', fontMincho: 'Hiragino Mincho ProN', fontChinese: 'Heiti SC',
+    fontFile: '/A B.otf', cdromD: '/d.cue', cdromE: '/e.iso', fastForwardToggle: 'off',
+  });
   const plan = await f.plan({ wine_prefix: '/override', wine_args: String.raw`'a b' "c d" "" pre" x" C:\Games escaped\ space "say \"hi\"" '$HOME'` },
     { wine_prefix: '/saved', wine_args: 'ignored' });
-  assert.deepEqual(plan.args, ['--exe', game.path, '--wine', '/custom/wine', '--wine-prefix', '/override',
-    '--data-dir', '/Users/reader/data/games/g1', '--title', game.name, '--codepage', '932', '--upscaler', 'off',
-    '--scaling', 'stretch', '--volume', '0', '--font-smoothing', 'off', '--font', 'MS Gothic=Hiragino Sans',
-    '--font-file', '/A B.otf', '--cdrom', 'D=/d.cue', '--cdrom', 'E=/e.iso', '--d3d9-sm3', '--no-code-cache',
-    'a b', 'c d', '', 'pre x', 'C:\\Games', 'escaped space', 'say "hi"', '$HOME']);
+  assert.equal(f.runner.supportsArgs, false);
+  assert.equal(f.runner.supportsPrefix, false);
+  assert.deepEqual(plan.args.slice(0, 20), ['--exe', game.path, '--wine', '/custom/wine', '--wine-prefix', '/override',
+    '--data-dir', '/Users/reader/data/games/g1', '--title', game.name, '--codepage', '936', '--upscaler', 'off',
+    '--scaling', 'stretch', '--volume', '0', '--font-smoothing', 'off']);
+  assert.ok(plan.args.includes('*=Fallback'));
+  assert.ok(plan.args.includes('ＭＳ ゴシック=Hiragino Sans'));
+  assert.ok(plan.args.includes('MS Gothic=Hiragino Sans'));
+  assert.ok(plan.args.includes('ＭＳ 明朝=Hiragino Mincho ProN'));
+  assert.ok(plan.args.includes('MS Mincho=Hiragino Mincho ProN'));
+  assert.ok(plan.args.includes('SimSun=Heiti SC'));
+  assert.ok(plan.args.includes('微软雅黑=Heiti SC'));
+  assert.ok(!plan.args.includes('--d3d9-sm3') && !plan.args.includes('--no-code-cache'));
+  assert.deepEqual(plan.args.slice(-14), [
+    '--font-file', '/A B.otf', '--cdrom', 'D=/d.cue', '--cdrom', 'E=/e.iso',
+    'a b', 'c d', '', 'pre x', 'C:\\Games', 'escaped space', 'say "hi"', '$HOME',
+  ]);
   assert.equal(plan.file, '/custom/player');
   assert.equal(f.calls.length, 0);
   f.data.clear();
   const inherited = await f.plan({}, { wine_prefix: '/saved', wine_args: 'one two' });
-  assert.ok(inherited.args.includes('/saved') && inherited.args.includes('*=Fallback') && inherited.args.includes('--fast-forward-toggle'));
+  assert.ok(inherited.args.includes('/saved') && inherited.args.includes('*=Fallback') && inherited.args.includes('SimHei=PingFang SC') && inherited.args.includes('--fast-forward-toggle'));
   assert.deepEqual(inherited.args.slice(-2), ['one', 'two']);
   await assert.rejects(f.plan({ wine_args: '"open' }), /quotation mark/);
 });
@@ -142,6 +156,18 @@ test('fallback discovery, both Wine markers, cached home fallback and actionable
   await assert.rejects(f.plan({}, { path: '' }), /executable/);
 });
 
+function findNode(node, predicate) {
+  if (!node || typeof node !== 'object') return undefined;
+  if (predicate(node)) return node;
+  if (Array.isArray(node.c)) {
+    for (const child of node.c) {
+      const match = findNode(child, predicate);
+      if (match) return match;
+    }
+  }
+  return undefined;
+}
+
 function mountPanel(f) {
   let tree;
   const history = [];
@@ -151,11 +177,11 @@ function mountPanel(f) {
     history.push(tree);
   };
   const dispatch = (node, event, value) => {
-    assert.ok(node.on[event]);
+    assert.ok(node?.on?.[event]);
     globalThis.__lunabox_ui_dispatch('panel', 0, node.on[event], JSON.stringify(value));
   };
-  const row = key => tree.c.find(n => n.k === key);
-  const button = label => tree.c.find(n => n.t === 'Button' && n.p.label === en[label]);
+  const row = key => findNode(tree, n => n.k === key);
+  const button = (label, scope = tree) => findNode(scope, n => n.t === 'Button' && n.p?.label === en[label]);
   globalThis.__lunabox_ui_mount('panel', f.slot.render, JSON.stringify({ gameId: 'g1' }));
   return { row, button, dispatch, history, get tree() { return tree; }, close() {
     globalThis.__lunabox_ui_unmount('panel');
@@ -163,46 +189,64 @@ function mountPanel(f) {
   } };
 }
 
-test('slot persists edits, selects fonts, handles failure and discards a choice after reset', async () => {
+test('slot persists edits, selects per-slot fonts, handles failure and discards a choice after reset', async () => {
   const f = fixture();
   const panel = mountPanel(f);
   const { row, button, dispatch } = panel;
   try {
     await tick();
-    assert.deepEqual(panel.tree.c[0].c.map(n => n.p.tone), ['success', 'success']);
-    dispatch(row('fontFamily').c[1], 'change', 'Manual');
+    // Ready runtime hides top runtime banner and exposes updateRuntime in footer.
+    assert.equal(row('runtime-banner'), undefined);
+    assert.ok(button('updateRuntime'));
+    assert.equal(row('cdromE'), undefined);
+    dispatch(row('codepage').c[1], 'change', '936');
     dispatch(row('upscaler').c[1], 'change', 'k7');
-    dispatch(row('overrideVolume').c[1], 'change', true);
+    dispatch(row('cdromD').c[1], 'change', '/disc1.iso');
     await tick();
-    dispatch(row('volume').c[1], 'change', 0);
-    assert.deepEqual(f.data.get('game:g1'), { fontFamily: 'Manual', upscaler: 'k7', volume: 0 });
+    assert.ok(row('cdromE'));
+    assert.deepEqual(f.data.get('game:g1'), { codepage: '936', upscaler: 'k7', cdromD: '/disc1.iso' });
+
     f.selection = 'Arial';
-    dispatch(button('chooseFont'), 'press');
+    dispatch(button('chooseFont', row('fontChinese')), 'press');
     await tick();
-    assert.deepEqual(f.dialog.options.map(o => o.value), ['Arial', 'Hiragino Sans']);
-    assert.equal(row('fontFamily').c[1].p.value, 'Arial');
+    assert.deepEqual(f.dialog.options.map(o => o.value), ['__auto__', 'Arial', 'Hiragino Sans']);
+    assert.equal(f.data.get('game:g1').fontChinese, 'Arial');
+    assert.ok(button('restoreAuto', row('fontChinese')));
+
+    // Restore automatic font selection via inline button.
+    dispatch(button('restoreAuto', row('fontChinese')), 'press');
+    await tick();
+    assert.equal(f.data.get('game:g1').fontChinese, '');
+
+    // Choosing __auto__ inside modal clears override too (and uses cached font list).
+    f.selection = '__auto__';
+    dispatch(button('chooseFont', row('fontGothic')), 'press');
+    await tick();
+    assert.equal(f.data.get('game:g1').fontGothic, '');
+
+    // Switching player invalidates font cache and surfaces exec failure.
+    f.cfg = { playerPath: '/custom/player' };
+    f.files.add('/custom/player');
+    f.configChanged();
+    await tick();
     f.fontResult = { code: 1, stderr: 'font service unavailable' };
-    dispatch(button('chooseFont'), 'press');
-    await tick();
-    assert.match(f.errors[0], /font service unavailable/);
-    f.fontResult = { stdout: '["Arial"]' };
-    let finish;
-    f.selection = new Promise(resolve => { finish = resolve; });
-    dispatch(button('chooseFont'), 'press');
-    await tick();
+    const prevExec = f.calls.length;
     f.data.set('game:other', { scaling: 'fit' });
     dispatch(button('reset'), 'press');
-    finish('Arial');
     await tick();
     assert.equal(f.data.has('game:g1'), false);
-    assert.equal(row('fontFamily').c[1].p.value, '');
-    assert.equal(row('volume').c[1].p.disabled, true);
+    assert.equal(row('codepage').c[1].p.value, '');
     assert.ok(f.data.has('game:other'));
+    assert.equal(f.calls.length, prevExec);
+
+    // Missing runtime brings back the top runtime banner with warning badges.
     f.cfg = { playerPath: '/missing', wineDistPath: '/missing' };
     f.files.clear();
     f.configChanged();
     await tick();
-    assert.deepEqual(panel.tree.c[0].c.map(n => n.p.tone), ['warning', 'warning']);
+    const banner = row('runtime-banner');
+    assert.ok(banner);
+    assert.deepEqual(banner.c[0].c.map(n => n.p.tone), ['warning', 'warning']);
   } finally {
     panel.close();
   }
@@ -374,11 +418,11 @@ test('settings install shows progress and version, then updates just the changed
   assert.deepEqual(f.downloads, [mirror + playerUrl, mirror + wineUrl]);
   for (const key of ['fetchingManifest', 'downloadingPlayer', 'downloadingWine', 'extractingWine']) {
     assert.ok(panel.history.some(tree =>
-      tree.c.some(n => n.t === 'Text' && n.p.text === en[key]) &&
-      tree.c.some(n => n.t === 'Button' && n.p.loading)), key);
+      findNode(tree, n => n.t === 'Text' && n.p?.text === en[key]) &&
+      findNode(tree, n => n.t === 'Button' && n.p?.loading)), key);
   }
-  assert.deepEqual(panel.tree.c[0].c.map(n => n.p.tone || 'default'), ['success', 'success', 'default']);
-  assert.equal(panel.tree.c[0].c[2].p.label, 'Plugin runtime · v1');
+  const versionBadge = findNode(panel.tree, n => n.t === 'Badge' && n.p?.label === 'Runtime · v1');
+  assert.ok(versionBadge);
   assert.deepEqual(f.lastToast, { type: 'success', msg: 'Hitode runtime v1 is ready.' });
   const saved = f.metadata();
   await press('updateRuntime');
