@@ -13,6 +13,221 @@ import {
   useRef,
   useState
 } from "lunabox";
+
+// src/runtime.ts
+var defaultManifestUrl = "https://github.com/Saramanda9988/hitode/releases/download/player-latest/manifest.json";
+function applyMirror(url, mirror) {
+  const prefix = mirror.trim().replace(/\/+$/, "");
+  return prefix && url.startsWith("https://github.com/") && !url.startsWith(prefix + "/") ? prefix + "/" + url : url;
+}
+function validName(name) {
+  return typeof name === "string" && !!name.trim() && name !== "." && name !== ".." && !/[\/\\\x00]/.test(name);
+}
+function validArchivePath(path) {
+  return path === void 0 || path === "" || typeof path === "string" && path.split("/").every(validName);
+}
+function validManifest(value) {
+  const m = value;
+  const validAsset = (asset) => typeof asset?.url === "string" && /^https?:\/\//i.test(asset.url) && typeof asset.sha256 === "string" && /^[a-f\d]{64}$/i.test(asset.sha256);
+  return !!m?.player && !!m.wine && typeof m.player.version === "string" && !!m.player.version.trim() && validAsset(m.player) && validAsset(m.wine) && validName(m.wine.id) && validArchivePath(m.player.binary) && validArchivePath(m.wine.directory);
+}
+function createRuntime(ctx) {
+  const t = ctx.i18n.t;
+  const root = `${ctx.paths.data}/runtime`;
+  const playerPath = `${root}/player/hitode-player`;
+  const wineRoot = `${root}/wine`;
+  const receipt = `${root}/installed.json`;
+  let homePromise;
+  function home() {
+    homePromise ??= (async () => {
+      const fallback = ctx.paths.data.match(/^\/Users\/[^/]+/)?.[0] ?? "";
+      try {
+        const result = await ctx.process.exec("sh", ["-c", 'printf %s "$HOME"'], { timeout: 2e3 });
+        if (result.code === 0 && result.stdout.startsWith("/")) return result.stdout;
+      } catch {
+      }
+      return fallback;
+    })();
+    return homePromise;
+  }
+  async function absolutePath(value) {
+    const path = value.trim();
+    if (path.startsWith("~/")) {
+      const base = await home();
+      return base ? base + path.slice(1) : "";
+    }
+    return path.startsWith("/") ? path : "";
+  }
+  async function readInstalled() {
+    if (!await ctx.fs.exists(receipt)) return {};
+    try {
+      const saved = JSON.parse(await ctx.fs.readFile(receipt));
+      if (!saved || typeof saved !== "object") return {};
+      return Object.fromEntries(Object.entries(saved).filter(([, value]) => typeof value === "string"));
+    } catch (err) {
+      ctx.logger.warn(String(err));
+      return {};
+    }
+  }
+  async function resolvePlayerPath(cfg) {
+    const custom = await absolutePath(cfg.playerPath);
+    if (custom && await ctx.fs.exists(custom)) return custom;
+    if (await ctx.fs.exists(playerPath)) return playerPath;
+    const bundled = `${ctx.paths.plugin}/bin/hitode-player`;
+    return await ctx.fs.exists(bundled) ? bundled : "";
+  }
+  async function isReadyWineDir(dir) {
+    return await ctx.fs.exists(dir + "/.ready") || await ctx.fs.exists(dir + "/lib/wine");
+  }
+  async function scanWine(parent) {
+    if (!await ctx.fs.exists(parent)) return "";
+    const entries = await ctx.fs.readDir(parent).catch((err) => {
+      ctx.logger.warn(String(err));
+      return [];
+    });
+    for (const entry of entries) {
+      const path = `${parent}/${entry.name}`;
+      if (entry.is_dir && await isReadyWineDir(path)) return path;
+    }
+    return "";
+  }
+  async function resolveWineDistPath(cfg) {
+    const custom = await absolutePath(cfg.wineDistPath);
+    if (custom && await ctx.fs.exists(custom)) return custom;
+    const { wineId } = await readInstalled();
+    if (validName(wineId) && await isReadyWineDir(`${wineRoot}/${wineId}`)) return `${wineRoot}/${wineId}`;
+    const managed = await scanWine(wineRoot);
+    if (managed) return managed;
+    const base = await home();
+    return base ? scanWine(`${base}/Library/Application Support/org.hitode.launcher/runtime`) : "";
+  }
+  let activeInstall;
+  let stage = null;
+  const listeners = /* @__PURE__ */ new Set();
+  function subscribeStage(fn) {
+    listeners.add(fn);
+    if (stage) fn(stage);
+    return () => {
+      listeners.delete(fn);
+    };
+  }
+  function report(next) {
+    stage = next;
+    for (const listener of listeners) listener(next);
+  }
+  async function exec(command, args, timeout = 6e4) {
+    const result = await ctx.process.exec(command, args, { timeout });
+    if (result.code !== 0 || result.timedOut) {
+      throw new Error(t("commandError", { command, code: result.code, detail: result.stderr.trim() }));
+    }
+    return result.stdout;
+  }
+  async function download(asset, mirror, archive, name) {
+    const url = applyMirror(asset.url, mirror);
+    if (!/^https?:\/\//i.test(url)) throw new Error(t("invalidManifest"));
+    await exec("curl", ["-fSL", "--retry", "3", "-o", archive, url], 3e5);
+    const output = await exec("shasum", ["-a", "256", archive]);
+    const actual = output.trim().split(/\s+/, 1)[0];
+    if (actual.toLowerCase() !== asset.sha256.toLowerCase()) {
+      throw new Error(t("checksumError", { name }));
+    }
+  }
+  async function install(cfg) {
+    report("fetchingManifest");
+    const url = applyMirror(cfg.manifestUrl.trim() || defaultManifestUrl, cfg.mirrorPrefix);
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(t("manifestHttpError", { status: response.status }));
+    const manifest = await response.json().catch(() => null);
+    if (!validManifest(manifest)) throw new Error(t("invalidManifest"));
+    const { player, wine } = manifest;
+    const result = { playerVersion: player.version, wineId: wine.id };
+    const installed = await readInstalled();
+    const winePath = `${wineRoot}/${wine.id}`;
+    const needPlayer = !await ctx.fs.exists(playerPath) || installed.playerSha256?.toLowerCase() !== player.sha256.toLowerCase();
+    const needWine = !await isReadyWineDir(winePath) || installed.wineSha256?.toLowerCase() !== wine.sha256.toLowerCase();
+    if (!needPlayer && !needWine) return { updated: false, ...result };
+    const tmp = `${root}/tmp`;
+    await ctx.fs.mkdir(tmp);
+    await ctx.fs.mkdir(`${root}/player`);
+    await ctx.fs.mkdir(wineRoot);
+    const work = `${tmp}/install-${crypto.randomUUID()}`;
+    await ctx.fs.mkdir(work);
+    const replacements = [];
+    const moves = [];
+    async function move(from, to) {
+      await exec("mv", ["-f", from, to]);
+      moves.push([from, to]);
+    }
+    let clean = true;
+    try {
+      if (needPlayer) {
+        report("downloadingPlayer");
+        const archive = `${work}/player.tar.gz`;
+        const dir = `${work}/player`;
+        await download(player, cfg.mirrorPrefix, archive, "hitode-player");
+        await ctx.fs.mkdir(dir);
+        await exec("tar", ["-xzf", archive, "-C", dir]);
+        const binary = `${dir}/${player.binary || "hitode-player"}`;
+        await exec("chmod", ["755", binary]);
+        replacements.push([binary, playerPath]);
+      }
+      if (needWine) {
+        report("downloadingWine");
+        const archive = `${work}/wine.tar.xz`;
+        const dir = `${work}/wine`;
+        await download(wine, cfg.mirrorPrefix, archive, "Wine");
+        report("extractingWine");
+        await ctx.fs.mkdir(dir);
+        await exec("tar", ["-xJf", archive, "-C", dir], 18e4);
+        const subdir = wine.directory && `${dir}/${wine.directory}`;
+        const source = subdir && await ctx.fs.exists(subdir) ? subdir : dir;
+        await ctx.fs.writeFile(source + "/.ready", "");
+        replacements.push([source, winePath]);
+      }
+      const metadata = {
+        ...result,
+        playerSha256: player.sha256,
+        wineSha256: wine.sha256,
+        updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+      };
+      const stagedReceipt = `${work}/installed.json`;
+      await ctx.fs.writeFile(stagedReceipt, JSON.stringify(metadata, null, 2));
+      replacements.push([stagedReceipt, receipt]);
+      if (await ctx.fs.exists(receipt)) await move(receipt, `${work}/previous-receipt`);
+      for (const [source, dest] of replacements) {
+        if (await ctx.fs.exists(dest)) await move(dest, `${work}/previous-${moves.length}`);
+        await move(source, dest);
+      }
+      return { updated: true, ...result };
+    } catch (err) {
+      for (const [from, to] of moves.reverse()) {
+        try {
+          await exec("mv", ["-f", to, from]);
+        } catch (restoreError) {
+          clean = false;
+          ctx.logger.warn(String(restoreError), work);
+          break;
+        }
+      }
+      throw err;
+    } finally {
+      if (clean) await ctx.fs.remove(work).catch((err) => ctx.logger.warn(String(err)));
+    }
+  }
+  function installOrUpdateRuntime(cfg, onStage) {
+    const unsubscribe = onStage && subscribeStage((next) => {
+      if (next) onStage(next);
+    });
+    activeInstall ??= install(cfg).finally(() => {
+      activeInstall = void 0;
+      report(null);
+    });
+    return unsubscribe ? activeInstall.finally(unsubscribe) : activeInstall;
+  }
+  return { readInstalled, resolvePlayerPath, resolveWineDistPath, installOrUpdateRuntime, subscribeStage };
+}
+
+// src/index.tsx
 import { jsx, jsxs } from "lunabox/jsx-runtime";
 var choices = {
   codepage: ["auto", "932", "936", "950"],
@@ -22,6 +237,8 @@ var choices = {
   fastForwardToggle: ["on", "off"]
 };
 var defaults = {
+  manifestUrl: defaultManifestUrl,
+  mirrorPrefix: "",
   playerPath: "",
   wineDistPath: "",
   defaultCodepage: "auto",
@@ -69,6 +286,8 @@ function splitArgs(input, quoteError) {
 }
 function apply(ctx) {
   const t = ctx.i18n.t;
+  const runtime = createRuntime(ctx);
+  const { resolvePlayerPath, resolveWineDistPath, installOrUpdateRuntime } = runtime;
   const config = () => ({ ...defaults, ...ctx.config.get() });
   const readGame = (id) => ctx.storage.get(`game:${id}`) ?? {};
   const optionsFor = (key) => choices[key].map((value) => ({ value, label: t(value) }));
@@ -77,6 +296,8 @@ function apply(ctx) {
     fields: [
       { key: "playerPath", type: "string", label: t("playerPath"), description: t("playerHint"), default: "" },
       { key: "wineDistPath", type: "string", label: t("wineDistPath"), description: t("wineHint"), default: "" },
+      { key: "manifestUrl", type: "string", label: t("manifestUrl"), default: defaultManifestUrl },
+      { key: "mirrorPrefix", type: "string", label: t("mirrorPrefix"), description: t("mirrorHint"), default: "" },
       { key: "defaultCodepage", type: "enum", label: t("codepage"), options: optionsFor("codepage"), default: defaults.defaultCodepage },
       { key: "defaultUpscaler", type: "enum", label: t("upscaler"), options: optionsFor("upscaler"), default: defaults.defaultUpscaler },
       { key: "defaultScaling", type: "enum", label: t("scaling"), options: optionsFor("scaling"), default: defaults.defaultScaling },
@@ -86,51 +307,6 @@ function apply(ctx) {
       { key: "fastForwardToggle", type: "boolean", label: t("fastForwardToggle"), default: false }
     ]
   });
-  let homePromise;
-  function home() {
-    homePromise ??= (async () => {
-      const fallback = ctx.paths.data.match(/^\/Users\/[^/]+/)?.[0] ?? "";
-      try {
-        const result = await ctx.process.exec("sh", ["-c", 'printf %s "$HOME"'], { timeout: 2e3 });
-        if (result.code === 0 && result.stdout.startsWith("/")) return result.stdout;
-      } catch {
-      }
-      return fallback;
-    })();
-    return homePromise;
-  }
-  async function absolutePath(value) {
-    const path = value.trim();
-    if (path.startsWith("~/")) {
-      const base = await home();
-      return base ? base + path.slice(1) : "";
-    }
-    return path.startsWith("/") ? path : "";
-  }
-  async function resolvePlayerPath(cfg) {
-    const custom = await absolutePath(cfg.playerPath);
-    if (custom && await ctx.fs.exists(custom)) return custom;
-    const bundled = `${ctx.paths.plugin}/bin/hitode-player`;
-    return await ctx.fs.exists(bundled) ? bundled : "";
-  }
-  async function resolveWineDistPath(cfg) {
-    const custom = await absolutePath(cfg.wineDistPath);
-    if (custom && await ctx.fs.exists(custom)) return custom;
-    const base = await home();
-    if (!base) return "";
-    const runtime = `${base}/Library/Application Support/org.hitode.launcher/runtime`;
-    if (!await ctx.fs.exists(runtime)) return "";
-    const entries = await ctx.fs.readDir(runtime).catch((err) => {
-      ctx.logger.warn(String(err));
-      return [];
-    });
-    for (const entry of entries) {
-      if (!entry.is_dir) continue;
-      const path = `${runtime}/${entry.name}`;
-      if (await ctx.fs.exists(path + "/.ready") || await ctx.fs.exists(path + "/lib/wine")) return path;
-    }
-    return "";
-  }
   ctx.launchers.register({
     id: "hitode",
     name: {
@@ -162,14 +338,25 @@ function apply(ctx) {
       "ja-JP": "\u7A7A\u6B04\u306E\u5834\u5408\u3001\u30D7\u30E9\u30B0\u30A4\u30F3\u30C7\u30FC\u30BF\u30C7\u30A3\u30EC\u30AF\u30C8\u30EA\u5185\u306B\u30B2\u30FC\u30E0\u3054\u3068\u306E\u72EC\u7ACB\u3057\u305F Prefix \u3092\u81EA\u52D5\u4F5C\u6210\u3057\u307E\u3059"
     },
     tracking: "launcher",
-    timeout: 15e3,
+    timeout: 6e5,
     async plan({ game, options }) {
       if (!game.path) throw new Error(t("exeMissing"));
       const cfg = config();
-      const player = await resolvePlayerPath(cfg);
-      if (!player) throw new Error(t("playerMissing"));
-      const wine = await resolveWineDistPath(cfg);
-      if (!wine) throw new Error(t("wineMissing"));
+      const detect = () => Promise.all([resolvePlayerPath(cfg), resolveWineDistPath(cfg)]);
+      let [player, wine] = await detect();
+      if (!player || !wine) {
+        const confirmed = await ctx.ui.confirm({
+          title: t("installPromptTitle"),
+          message: t("installPromptMessage"),
+          confirmText: t("installRuntime"),
+          cancelText: t("cancel")
+        });
+        if (!confirmed) return { cancel: true, reason: t("runtimeInstallCancelled") };
+        await installOrUpdateRuntime(cfg);
+        [player, wine] = await detect();
+        if (!player) throw new Error(t("playerMissing"));
+        if (!wine) throw new Error(t("wineMissing"));
+      }
       const settings = readGame(game.id);
       const prefix = options.wine_prefix || game.wine_prefix || `${ctx.paths.data}/prefixes/${game.id}`;
       const args = [
@@ -192,6 +379,8 @@ function apply(ctx) {
         "--volume",
         String(volume(settings.volume, volume(cfg.defaultVolume, 100)))
       ];
+      const fallbackIcon = `${ctx.paths.plugin}/assets/lunabox-icon.png`;
+      if (await ctx.fs.exists(fallbackIcon)) args.push("--icon", fallbackIcon);
       const smoothing = settings.fontSmoothing || cfg.fontSmoothing;
       if (smoothing === "on" || smoothing === "off") args.push("--font-smoothing", smoothing);
       const font = settings.fontFamily?.trim() || cfg.defaultFont.trim();
@@ -218,6 +407,14 @@ function apply(ctx) {
       const [cfg, setConfig] = useState(config);
       const [player, setPlayer] = useState(null);
       const [wine, setWine] = useState(null);
+      const [version, setVersion] = useState("");
+      const [stage, setStage] = useState(null);
+      const [revision, setRevision] = useState(0);
+      const installing = stage !== null;
+      useEffect(() => runtime.subscribeStage((next) => {
+        setStage(next);
+        if (next === null) setRevision((n) => n + 1);
+      }), []);
       const [listing, setListing] = useState(false);
       const fontRequest = useRef(0);
       useEffect(() => {
@@ -232,6 +429,7 @@ function apply(ctx) {
         let active = true;
         setPlayer(null);
         setWine(null);
+        setVersion("");
         const check = async (resolve, set) => {
           try {
             const path = await resolve();
@@ -243,10 +441,19 @@ function apply(ctx) {
         };
         void check(() => resolvePlayerPath(cfg), setPlayer);
         void check(() => resolveWineDistPath(cfg), setWine);
+        void check(async () => (await runtime.readInstalled()).playerVersion || "", setVersion);
         return () => {
           active = false;
         };
-      }, [cfg.playerPath, cfg.wineDistPath]);
+      }, [cfg.playerPath, cfg.wineDistPath, revision]);
+      async function updateRuntime() {
+        try {
+          const result = await installOrUpdateRuntime(cfg);
+          ctx.ui.toast(t(result.updated ? "runtimeInstalled" : "runtimeCurrent", { version: result.playerVersion }), "success");
+        } catch (err) {
+          ctx.ui.toast(t("installError", { detail: err instanceof Error ? err.message : String(err) }), "error");
+        }
+      }
       function save(patch) {
         const next = { ...readGame(gameId), ...patch };
         ctx.storage.set(`game:${gameId}`, next);
@@ -327,10 +534,19 @@ function apply(ctx) {
       return /* @__PURE__ */ jsxs(Column, { gap: "md", children: [
         /* @__PURE__ */ jsxs(Row, { gap: "sm", wrap: true, children: [
           badge("player", player),
-          badge("wine", wine)
+          badge("wine", wine),
+          !!version && /* @__PURE__ */ jsx(Badge, { label: t("installedVersion", { version }) })
         ] }),
-        player === "" && /* @__PURE__ */ jsx(Text, { text: t("playerMissing"), size: "sm", wrap: true }),
-        wine === "" && /* @__PURE__ */ jsx(Text, { text: t("wineMissing"), size: "sm", wrap: true }),
+        /* @__PURE__ */ jsx(
+          Button,
+          {
+            label: t(player && wine ? "updateRuntime" : "installRuntime"),
+            loading: installing,
+            disabled: installing || player === null || wine === null,
+            onPress: updateRuntime
+          }
+        ),
+        stage && /* @__PURE__ */ jsx(Text, { text: t(stage), size: "sm", tone: "muted", wrap: true }),
         choice("codepage"),
         choice("upscaler"),
         choice("scaling"),

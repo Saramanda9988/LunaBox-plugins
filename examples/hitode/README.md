@@ -5,6 +5,7 @@
 ## 功能
 
 - 注册与内置 Wine / CrossOver 平级的兼容层运行器 `plugin:hitode/hitode`
+- 游戏的 Dock 图标优先取自游戏的 `.exe` 文件，缺少可用图标时使用 LunaBox 图标。
 - 自动探测本机 `Hitode.app` 解压的 Wine 11.0 运行时（`~/Library/Application Support/org.hitode.launcher/runtime/<hash>`）
 - 在游戏详情页「启动配置」提供 `game.launch.compat` 专属设置面板：
   - 文本编码（自动 / Shift-JIS 932 / GBK 936 / Big5 950）
@@ -17,21 +18,17 @@
 
 ## 使用步骤
 
-1. **在 GitHub Actions 编译 `hitode-player`**
-   - 播放器源码位于 Hitode fork 的 `apps/hitode-player/`，推送到 GitHub 后自动触发 `.github/workflows/build-player.yml`（或手动点击 Run workflow，默认附带 FFmpeg `media` 视频解码支持与 `com.apple.security.cs.allow-jit` 签名）。
-   - 推送 `player-v0.1.0` 等 tag 会自动发布 GitHub Release。
-2. **放置二进制**
-   - 下载 Artifact / Release 中的 `hitode-player`，放到 `plugins/hitode/bin/hitode-player`（`chmod +x`），或在插件设置中指定 `playerPath`。
-3. **准备 Wine 运行时**
-   - 启动一次官方 `Hitode.app` 即可自动解压 Wine 运行时（插件会自动探测），或在插件设置中手动填写 `wineDistPath`。
-4. **加载插件**
-   - 在 LunaBox 插件管理页将本目录 `plugins/hitode` 添加为开发插件并启用，然后在任意 `.exe` 游戏的「启动配置」里选择 **Hitode (ARM64 独立播放器)**。
+1. 在 LunaBox 插件管理页添加并启用本插件，然后在游戏的「启动配置」中选择 Hitode。
+2. 点击「下载并安装运行时」。插件根据发布清单下载独立播放器和配套 Wine，并在解压前校验两个压缩包的 SHA-256。首次启动游戏时也会提示安装，无需预装 Hitode.app。
+3. 点击「检查 / 更新运行时」可获取最新清单，仅下载有更新或本机缺失的组件。
+
+插件全局设置支持自定义清单网址，也可填写 GitHub 下载镜像前缀，例如 `https://gh-proxy.com/`。镜像同时适用于 GitHub 上的清单和压缩包。手动指定的播放器和 Wine 目录优先于插件安装的版本。旧版播放器遇到 `unknown option: --icon` 时，可通过「检查 / 更新运行时」安装支持 Dock 图标的版本，并将播放器设置留空。
 
 ## 开发与打包
 
 ```bash
-cd plugins/hitode
+cd LunaBox-plugins/examples/hitode
 npm run typecheck
 npm run build
-node --test test/plugin.test.mjs
+npm test
 ```

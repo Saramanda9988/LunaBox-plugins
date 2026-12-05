@@ -3,6 +3,7 @@ import {
   useEffect, useRef, useState,
   type Context, type SelectOption, type VNode,
 } from 'lunabox';
+import { createRuntime, defaultManifestUrl, type RuntimeConfig, type InstallStage } from './runtime';
 
 const choices = {
   codepage: ['auto', '932', '936', '950'],
@@ -21,9 +22,7 @@ type GameSettings = Partial<
   Record<FlagKey, boolean> & { volume: string | number }
 >;
 
-interface Config {
-  playerPath: string;
-  wineDistPath: string;
+interface Config extends RuntimeConfig {
   defaultCodepage: Choice<'codepage'>;
   defaultUpscaler: Choice<'upscaler'>;
   defaultScaling: Choice<'scaling'>;
@@ -34,6 +33,7 @@ interface Config {
 }
 
 const defaults: Config = {
+  manifestUrl: defaultManifestUrl, mirrorPrefix: '',
   playerPath: '', wineDistPath: '', defaultCodepage: 'auto', defaultUpscaler: 'anime4k',
   defaultScaling: 'fit', defaultFont: '', fontSmoothing: 'auto', defaultVolume: 100,
   fastForwardToggle: false,
@@ -81,6 +81,8 @@ function splitArgs(input: string, quoteError: string): string[] {
 
 export function apply(ctx: Context) {
   const t = ctx.i18n.t;
+  const runtime = createRuntime(ctx);
+  const { resolvePlayerPath, resolveWineDistPath, installOrUpdateRuntime } = runtime;
   const config = (): Config => ({ ...defaults, ...ctx.config.get<Partial<Config>>() });
   const readGame = (id: string): GameSettings => ctx.storage.get<GameSettings>(`game:${id}`) ?? {};
   const optionsFor = (key: ChoiceKey): SelectOption[] =>
@@ -91,6 +93,8 @@ export function apply(ctx: Context) {
     fields: [
       { key: 'playerPath', type: 'string', label: t('playerPath'), description: t('playerHint'), default: '' },
       { key: 'wineDistPath', type: 'string', label: t('wineDistPath'), description: t('wineHint'), default: '' },
+      { key: 'manifestUrl', type: 'string', label: t('manifestUrl'), default: defaultManifestUrl },
+      { key: 'mirrorPrefix', type: 'string', label: t('mirrorPrefix'), description: t('mirrorHint'), default: '' },
       { key: 'defaultCodepage', type: 'enum', label: t('codepage'), options: optionsFor('codepage'), default: defaults.defaultCodepage },
       { key: 'defaultUpscaler', type: 'enum', label: t('upscaler'), options: optionsFor('upscaler'), default: defaults.defaultUpscaler },
       { key: 'defaultScaling', type: 'enum', label: t('scaling'), options: optionsFor('scaling'), default: defaults.defaultScaling },
@@ -100,57 +104,6 @@ export function apply(ctx: Context) {
       { key: 'fastForwardToggle', type: 'boolean', label: t('fastForwardToggle'), default: false },
     ],
   });
-
-  let homePromise: Promise<string> | undefined;
-  function home(): Promise<string> {
-    // Portable plugin data may live on a different volume from the user's home.
-    homePromise ??= (async () => {
-      const fallback = ctx.paths.data.match(/^\/Users\/[^/]+/)?.[0] ?? '';
-      try {
-        const result = await ctx.process.exec('sh', ['-c', 'printf %s "$HOME"'], { timeout: 2000 });
-        if (result.code === 0 && result.stdout.startsWith('/')) return result.stdout;
-      } catch {
-        // The data directory can still identify a conventional macOS home.
-      }
-      return fallback;
-    })();
-    return homePromise;
-  }
-
-  async function absolutePath(value: string): Promise<string> {
-    const path = value.trim();
-    if (path.startsWith('~/')) {
-      const base = await home();
-      return base ? base + path.slice(1) : '';
-    }
-    return path.startsWith('/') ? path : '';
-  }
-
-  async function resolvePlayerPath(cfg: Config): Promise<string> {
-    const custom = await absolutePath(cfg.playerPath);
-    if (custom && await ctx.fs.exists(custom)) return custom;
-    const bundled = `${ctx.paths.plugin}/bin/hitode-player`;
-    return await ctx.fs.exists(bundled) ? bundled : '';
-  }
-
-  async function resolveWineDistPath(cfg: Config): Promise<string> {
-    const custom = await absolutePath(cfg.wineDistPath);
-    if (custom && await ctx.fs.exists(custom)) return custom;
-    const base = await home();
-    if (!base) return '';
-    const runtime = `${base}/Library/Application Support/org.hitode.launcher/runtime`;
-    if (!await ctx.fs.exists(runtime)) return '';
-    const entries = await ctx.fs.readDir(runtime).catch(err => {
-      ctx.logger.warn(String(err));
-      return [];
-    });
-    for (const entry of entries) {
-      if (!entry.is_dir) continue;
-      const path = `${runtime}/${entry.name}`;
-      if (await ctx.fs.exists(path + '/.ready') || await ctx.fs.exists(path + '/lib/wine')) return path;
-    }
-    return '';
-  }
 
   ctx.launchers.register({
     id: 'hitode',
@@ -180,14 +133,23 @@ export function apply(ctx: Context) {
       'en-US': 'Leave empty to use an isolated per-game prefix in plugin data dir',
       'ja-JP': '空欄の場合、プラグインデータディレクトリ内にゲームごとの独立した Prefix を自動作成します',
     },
-    tracking: 'launcher', timeout: 15000,
+    tracking: 'launcher', timeout: 600000,
     async plan({ game, options }) {
       if (!game.path) throw new Error(t('exeMissing'));
       const cfg = config();
-      const player = await resolvePlayerPath(cfg);
-      if (!player) throw new Error(t('playerMissing'));
-      const wine = await resolveWineDistPath(cfg);
-      if (!wine) throw new Error(t('wineMissing'));
+      const detect = () => Promise.all([resolvePlayerPath(cfg), resolveWineDistPath(cfg)]);
+      let [player, wine] = await detect();
+      if (!player || !wine) {
+        const confirmed = await ctx.ui.confirm({
+          title: t('installPromptTitle'), message: t('installPromptMessage'),
+          confirmText: t('installRuntime'), cancelText: t('cancel'),
+        });
+        if (!confirmed) return { cancel: true, reason: t('runtimeInstallCancelled') };
+        await installOrUpdateRuntime(cfg);
+        [player, wine] = await detect();
+        if (!player) throw new Error(t('playerMissing'));
+        if (!wine) throw new Error(t('wineMissing'));
+      }
 
       const settings = readGame(game.id);
       const prefix = options.wine_prefix || game.wine_prefix || `${ctx.paths.data}/prefixes/${game.id}`;
@@ -199,6 +161,8 @@ export function apply(ctx: Context) {
         '--scaling', settings.scaling || cfg.defaultScaling,
         '--volume', String(volume(settings.volume, volume(cfg.defaultVolume, 100))),
       ];
+      const fallbackIcon = `${ctx.paths.plugin}/assets/lunabox-icon.png`;
+      if (await ctx.fs.exists(fallbackIcon)) args.push('--icon', fallbackIcon);
       const smoothing = settings.fontSmoothing || cfg.fontSmoothing;
       if (smoothing === 'on' || smoothing === 'off') args.push('--font-smoothing', smoothing);
       const font = settings.fontFamily?.trim() || cfg.defaultFont.trim();
@@ -227,6 +191,14 @@ export function apply(ctx: Context) {
       const [cfg, setConfig] = useState(config);
       const [player, setPlayer] = useState<string | null>(null);
       const [wine, setWine] = useState<string | null>(null);
+      const [version, setVersion] = useState('');
+      const [stage, setStage] = useState<InstallStage | null>(null);
+      const [revision, setRevision] = useState(0);
+      const installing = stage !== null;
+      useEffect(() => runtime.subscribeStage(next => {
+        setStage(next);
+        if (next === null) setRevision(n => n + 1);
+      }), []);
       const [listing, setListing] = useState(false);
       const fontRequest = useRef(0);
 
@@ -240,6 +212,7 @@ export function apply(ctx: Context) {
         let active = true;
         setPlayer(null);
         setWine(null);
+        setVersion('');
         const check = async (resolve: () => Promise<string>, set: (path: string) => void) => {
           try {
             const path = await resolve();
@@ -251,8 +224,18 @@ export function apply(ctx: Context) {
         };
         void check(() => resolvePlayerPath(cfg), setPlayer);
         void check(() => resolveWineDistPath(cfg), setWine);
+        void check(async () => (await runtime.readInstalled()).playerVersion || '', setVersion);
         return () => { active = false; };
-      }, [cfg.playerPath, cfg.wineDistPath]);
+      }, [cfg.playerPath, cfg.wineDistPath, revision]);
+
+      async function updateRuntime() {
+        try {
+          const result = await installOrUpdateRuntime(cfg);
+          ctx.ui.toast(t(result.updated ? 'runtimeInstalled' : 'runtimeCurrent', { version: result.playerVersion }), 'success');
+        } catch (err) {
+          ctx.ui.toast(t('installError', { detail: err instanceof Error ? err.message : String(err) }), 'error');
+        }
+      }
 
       function save(patch: GameSettings) {
         const next = { ...readGame(gameId), ...patch };
@@ -314,9 +297,12 @@ export function apply(ctx: Context) {
       const customVolume = settings.volume !== undefined && settings.volume !== '';
       const defaultVolume = volume(cfg.defaultVolume, 100);
       return <Column gap="md">
-        <Row gap="sm" wrap>{badge('player', player)}{badge('wine', wine)}</Row>
-        {player === '' && <Text text={t('playerMissing')} size="sm" wrap />}
-        {wine === '' && <Text text={t('wineMissing')} size="sm" wrap />}
+        <Row gap="sm" wrap>{badge('player', player)}{badge('wine', wine)}
+          {!!version && <Badge label={t('installedVersion', { version })} />}
+        </Row>
+        <Button label={t(player && wine ? 'updateRuntime' : 'installRuntime')} loading={installing}
+          disabled={installing || player === null || wine === null} onPress={updateRuntime} />
+        {stage && <Text text={t(stage)} size="sm" tone="muted" wrap />}
         {choice('codepage')}
         {choice('upscaler')}
         {choice('scaling')}

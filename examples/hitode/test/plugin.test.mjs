@@ -1,5 +1,11 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import {
+  existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync,
+} from 'node:fs';
+import { createHash } from 'node:crypto';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { dirname, join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { registerHooks } from 'node:module';
 import { test } from 'node:test';
 
@@ -22,7 +28,7 @@ const root = '/Users/reader/Library/Application Support/org.hitode.launcher/runt
 const bundled = '/plugins/hitode/bin/hitode-player';
 const tick = () => new Promise(resolve => setImmediate(resolve));
 
-function fixture() {
+function fixture(overrides = {}) {
   const data = new Map();
   const files = new Set([bundled, root, root + '/installed/.ready']);
   const calls = [];
@@ -59,11 +65,13 @@ function fixture() {
     } },
     launchers: { register: runner => { state.runner = runner; } },
     ui: {
+      confirm: async opts => { state.prompt = opts; return state.confirmed ?? false; },
       slot: (name, slot) => { assert.equal(name, 'game.launch.compat'); state.slot = slot; },
       select: opts => { state.dialog = opts; return state.selection; },
-      toast: msg => state.errors.push(msg),
+      toast: (msg, type) => { state.errors.push(msg); state.lastToast = { msg, type }; },
     },
   };
+  Object.assign(ctx, overrides);
   apply(ctx);
   state.plan = (options = {}, props = {}) => state.runner.plan({ game: { ...game, ...props }, options });
   return state;
@@ -71,10 +79,17 @@ function fixture() {
 
 test('defaults, scoped registration, locale parity and isolated game directories', async () => {
   const f = fixture();
-  assert.deepEqual(Object.keys(en).sort(), Object.keys(zh).sort());
-  assert.deepEqual(Object.keys(en).sort(), Object.keys(tw).sort());
-  assert.deepEqual(Object.keys(en).sort(), Object.keys(ja).sort());
-  assert.equal(f.schema.fields.length, 9);
+  for (const locale of [zh, tw, ja]) {
+    assert.deepEqual(Object.keys(locale).sort(), Object.keys(en).sort());
+    for (const [key, value] of Object.entries(en)) {
+      assert.ok(locale[key].trim(), key);
+      assert.deepEqual(locale[key].match(/{\w+}/g)?.sort(), value.match(/{\w+}/g)?.sort(), key);
+    }
+  }
+  const config = Object.fromEntries(f.schema.fields.map(field => [field.key, field.default]));
+  assert.equal(config.manifestUrl, manifestUrl);
+  assert.equal(config.mirrorPrefix, '');
+  assert.equal(f.runner.timeout, 600000);
   assert.equal(f.slot.when({ runner: 'plugin:hitode/hitode' }), true);
   assert.equal(f.slot.when({ runner: 'wine' }), false);
   assert.deepEqual(await f.plan(), {
@@ -118,19 +133,22 @@ test('fallback discovery, both Wine markers, cached home fallback and actionable
   f.files.add(root + '/installed/lib/wine');
   assert.ok((await f.plan()).args.includes(root + '/installed'));
   f.files.delete(root);
-  await assert.rejects(f.plan(), /Hitode\.app.*wineDistPath/);
+  assert.deepEqual(await f.plan(), { cancel: true, reason: en.runtimeInstallCancelled });
   assert.equal(f.calls.length, 1);
   f.files.delete(bundled);
-  await assert.rejects(f.plan(), /bin\/hitode-player.*playerPath/);
+  assert.deepEqual(await f.plan(), { cancel: true, reason: en.runtimeInstallCancelled });
+  assert.deepEqual(f.prompt, { title: en.installPromptTitle, message: en.installPromptMessage,
+    confirmText: en.installRuntime, cancelText: en.cancel });
   await assert.rejects(f.plan({}, { path: '' }), /executable/);
 });
 
-test('slot persists edits, selects fonts, handles failure and discards a choice after reset', async () => {
-  const f = fixture();
+function mountPanel(f) {
   let tree;
+  const history = [];
   globalThis.__lunabox_commitTree = (_, version, json, error) => {
     assert.equal(error, '');
     tree = JSON.parse(json);
+    history.push(tree);
   };
   const dispatch = (node, event, value) => {
     assert.ok(node.on[event]);
@@ -139,9 +157,19 @@ test('slot persists edits, selects fonts, handles failure and discards a choice 
   const row = key => tree.c.find(n => n.k === key);
   const button = label => tree.c.find(n => n.t === 'Button' && n.p.label === en[label]);
   globalThis.__lunabox_ui_mount('panel', f.slot.render, JSON.stringify({ gameId: 'g1' }));
+  return { row, button, dispatch, history, get tree() { return tree; }, close() {
+    globalThis.__lunabox_ui_unmount('panel');
+    delete globalThis.__lunabox_commitTree;
+  } };
+}
+
+test('slot persists edits, selects fonts, handles failure and discards a choice after reset', async () => {
+  const f = fixture();
+  const panel = mountPanel(f);
+  const { row, button, dispatch } = panel;
   try {
     await tick();
-    assert.deepEqual(tree.c[0].c.map(n => n.p.tone), ['success', 'success']);
+    assert.deepEqual(panel.tree.c[0].c.map(n => n.p.tone), ['success', 'success']);
     dispatch(row('fontFamily').c[1], 'change', 'Manual');
     dispatch(row('upscaler').c[1], 'change', 'k7');
     dispatch(row('overrideVolume').c[1], 'change', true);
@@ -174,9 +202,256 @@ test('slot persists edits, selects fonts, handles failure and discards a choice 
     f.files.clear();
     f.configChanged();
     await tick();
-    assert.deepEqual(tree.c[0].c.map(n => n.p.tone), ['warning', 'warning']);
+    assert.deepEqual(panel.tree.c[0].c.map(n => n.p.tone), ['warning', 'warning']);
   } finally {
-    globalThis.__lunabox_ui_unmount('panel');
-    delete globalThis.__lunabox_commitTree;
+    panel.close();
   }
+});
+
+const manifestUrl = 'https://github.com/Saramanda9988/hitode/releases/download/player-latest/manifest.json';
+const playerUrl = manifestUrl.replace('manifest.json', 'hitode-player-macos-arm64.tar.gz');
+const wineUrl = 'https://github.com/hitode-project/hitode/releases/download/wine-dist-11.0-6/hitode-wine-11.0-sse.tar.xz';
+const mirror = 'https://gh-proxy.com/';
+
+test('passes the LunaBox Dock fallback only when the icon is present', async () => {
+  const f = fixture();
+  const icon = '/plugins/hitode/assets/lunabox-icon.png';
+  assert.ok(!(await f.plan()).args.includes('--icon'));
+  f.files.add(icon);
+  const { args } = await f.plan();
+  assert.deepEqual(args.slice(args.indexOf('--icon'), args.indexOf('--icon') + 2), ['--icon', icon]);
+  assert.ok(existsSync(new URL('../assets/lunabox-icon.png', import.meta.url)));
+});
+
+// Feed curl local tarballs instead of contacting GitHub. The checksum, extraction,
+// chmod, moves, and receipt reads/writes use the same tools and filesystem as the host.
+function releaseFixture(t, { binary, directory, flatWine = false } = {}) {
+  const base = mkdtempSync(fileURLToPath(new URL('../.test-runtime-', import.meta.url)));
+  t.after(() => rmSync(base, { recursive: true, force: true }));
+  const data = join(base, 'data with spaces');
+  const paths = { plugin: join(base, 'plugin'), data };
+  const runtime = join(data, 'runtime');
+  const receipt = join(runtime, 'installed.json');
+  const commands = [];
+  const downloads = [];
+  const requests = [];
+  const archives = new Map();
+  const manifest = {
+    schemaVersion: 1,
+    player: { version: 'v1', url: playerUrl, binary },
+    wine: { id: 'wine11-sse', url: wineUrl, directory },
+  };
+  function pack(component, content) {
+    const player = component === 'player';
+    const dir = join(base, component);
+    const filename = player ? binary || 'hitode-player' : join(flatWine ? '' : directory || '', 'lib/wine/test.so');
+    mkdirSync(dirname(join(dir, filename)), { recursive: true });
+    writeFileSync(join(dir, filename), content);
+    const archive = join(base, player ? 'release.tar.gz' : 'release.tar.xz');
+    execFileSync('tar', [player ? '-czf' : '-cJf', archive, '-C', dir, '.']);
+    manifest[component].sha256 = createHash('sha256').update(readFileSync(archive)).digest('hex').toUpperCase();
+    archives.set(manifest[component].url, pathToFileURL(archive).href);
+  }
+  pack('player', 'first player');
+  pack('wine', 'first wine');
+  const f = fixture({
+    paths,
+    fs: {
+      exists: async path => existsSync(path),
+      readFile: async path => readFileSync(path, 'utf8'),
+      writeFile: async (path, content) => writeFileSync(path, content),
+      mkdir: async path => mkdirSync(path, { recursive: true }),
+      remove: async path => rmSync(path, { recursive: true, force: true }),
+      readDir: async path => readdirSync(path, { withFileTypes: true }).map(e => ({ name: e.name, is_dir: e.isDirectory() })),
+    },
+    process: { exec: async (cmd, args, opts) => {
+      commands.push({ cmd, args, opts });
+      if (cmd === 'sh') return { code: 0, stdout: join(base, 'home') };
+      if (cmd === 'curl') {
+        const url = args.at(-1);
+        downloads.push(url);
+        assert.deepEqual(args.slice(0, 4), ['-fSL', '--retry', '3', '-o']);
+        assert.equal(opts.timeout, 300000);
+        const archive = archives.get(url) ?? archives.get(url.replace(mirror, ''));
+        assert.ok(archive, 'unknown archive URL: ' + url);
+        args = [...args.slice(0, -1), archive];
+      }
+      if (f.failCommand?.(cmd, args)) return { code: 29, stderr: 'fixture failure' };
+      const res = spawnSync(cmd, args, { encoding: 'utf8', timeout: opts.timeout });
+      if (res.error) throw res.error;
+      return { code: res.status, stderr: res.stderr, stdout: res.stdout };
+    } },
+  });
+  f.confirmed = true;
+  t.mock.method(globalThis, 'fetch', async url => {
+    requests.push(url);
+    return Response.json(manifest, { status: f.status ?? 200 });
+  });
+  Object.assign(f, { manifest, commands, downloads, requests, pack, receipt, runtime,
+    managed: join(runtime, 'player/hitode-player'), wine: join(runtime, 'wine', manifest.wine.id),
+    metadata: () => JSON.parse(readFileSync(receipt, 'utf8')),
+  });
+  return f;
+}
+
+test('first launch installs a matching pair once for concurrent plans and re-resolves both paths', async t => {
+  const f = releaseFixture(t);
+  f.confirmed = false;
+  assert.deepEqual(await f.plan(), { cancel: true, reason: en.runtimeInstallCancelled });
+  assert.deepEqual(f.requests, []);
+  assert.ok(!existsSync(f.runtime));
+
+  f.confirmed = true;
+  f.cfg = { mirrorPrefix: mirror.slice(0, -1) };
+  const [plan, other] = await Promise.all([f.plan(), f.plan()]);
+  assert.deepEqual(plan, other);
+  assert.equal(plan.file, f.managed);
+  assert.ok(plan.args.includes(f.wine));
+  assert.deepEqual(f.requests, [mirror + manifestUrl]);
+  assert.deepEqual(f.downloads, [mirror + playerUrl, mirror + wineUrl]);
+  const saved = f.metadata();
+  assert.deepEqual(saved, { playerVersion: 'v1', playerSha256: f.manifest.player.sha256,
+    wineId: f.manifest.wine.id, wineSha256: f.manifest.wine.sha256, updatedAt: saved.updatedAt });
+  assert.ok(Number.isFinite(Date.parse(saved.updatedAt)));
+  assert.equal(statSync(f.managed).mode & 0o777, 0o755);
+  assert.equal(readFileSync(join(f.wine, 'lib/wine/test.so'), 'utf8'), 'first wine');
+  assert.ok(existsSync(join(f.wine, '.ready')));
+  assert.deepEqual(readdirSync(join(f.runtime, 'tmp')), []);
+  assert.deepEqual(f.commands.filter(c => c.cmd === 'shasum').map(c => [c.args.slice(0, 2), c.opts.timeout]),
+    [[['-a', '256'], 60000], [['-a', '256'], 60000]]);
+  assert.deepEqual(f.commands.filter(c => c.cmd === 'tar').map(c => [c.args[0], c.opts.timeout]),
+    [['-xzf', 60000], ['-xJf', 180000]]);
+
+  const manual = join(f.runtime, 'manual');
+  mkdirSync(manual);
+  const manualPlayer = join(manual, 'my-player');
+  writeFileSync(manualPlayer, 'custom player', { mode: 0o755 });
+  f.cfg = { playerPath: manualPlayer, wineDistPath: manual };
+  assert.equal((await f.plan()).file, manualPlayer);
+  assert.ok((await f.plan()).args.includes(manual));
+  f.cfg = {};
+  rmSync(f.receipt);
+  assert.ok((await f.plan()).args.includes(f.wine));
+  assert.equal(f.requests.length, 1);
+});
+
+test('managed paths take priority over the bundled player and Hitode.app', async () => {
+  const f = fixture();
+  const runtime = '/Users/reader/data/runtime';
+  const managed = runtime + '/player/hitode-player';
+  const wine = runtime + '/wine';
+  f.files.add(managed).add(wine + '/chosen/.ready').add(runtime + '/installed.json');
+  const ctxFiles = {
+    exists: async path => f.files.has(path),
+    readFile: async () => JSON.stringify({ wineId: 'chosen' }),
+    readDir: async () => [{ name: 'other', is_dir: true }, { name: 'chosen', is_dir: true }],
+  };
+  const installed = fixture({ fs: ctxFiles });
+  f.files.add(wine).add(wine + '/other/lib/wine');
+  assert.equal((await installed.plan()).file, managed);
+  assert.ok((await installed.plan()).args.includes(wine + '/chosen'));
+  f.files.delete(wine + '/chosen/.ready');
+  assert.ok((await installed.plan()).args.includes(wine + '/other'));
+});
+
+test('settings install shows progress and version, then updates just the changed or missing component', async t => {
+  const f = releaseFixture(t, { binary: 'bin/player', directory: 'wine11-sse-strip' });
+  f.cfg = { manifestUrl: mirror + manifestUrl, mirrorPrefix: mirror + '/' };
+  const panel = mountPanel(f);
+  t.after(panel.close);
+  await tick();
+
+  async function press(label) {
+    const button = panel.button(label);
+    assert.ok(button);
+    assert.ok(!button.p.disabled);
+    panel.dispatch(button, 'press');
+    await tick();
+  }
+
+  await press('installRuntime');
+  assert.deepEqual(f.requests, [mirror + manifestUrl]); // Already mirrored manifest.
+  assert.deepEqual(f.downloads, [mirror + playerUrl, mirror + wineUrl]);
+  for (const key of ['fetchingManifest', 'downloadingPlayer', 'downloadingWine', 'extractingWine']) {
+    assert.ok(panel.history.some(tree =>
+      tree.c.some(n => n.t === 'Text' && n.p.text === en[key]) &&
+      tree.c.some(n => n.t === 'Button' && n.p.loading)), key);
+  }
+  assert.deepEqual(panel.tree.c[0].c.map(n => n.p.tone || 'default'), ['success', 'success', 'default']);
+  assert.equal(panel.tree.c[0].c[2].p.label, 'Plugin runtime · v1');
+  assert.deepEqual(f.lastToast, { type: 'success', msg: 'Hitode runtime v1 is ready.' });
+  const saved = f.metadata();
+  await press('updateRuntime');
+  assert.equal(f.downloads.length, 2);
+  assert.deepEqual(f.metadata(), saved);
+  assert.equal(f.lastToast.msg, 'Hitode runtime v1 is up to date.');
+
+  f.manifest.player.version = 'v2';
+  f.pack('player', 'second player');
+  await press('updateRuntime');
+  assert.deepEqual(f.downloads.slice(2), [mirror + playerUrl]);
+  assert.equal(readFileSync(f.managed, 'utf8'), 'second player');
+  assert.equal(f.metadata().playerVersion, 'v2');
+
+  f.pack('wine', 'second wine');
+  await press('updateRuntime');
+  assert.deepEqual(f.downloads.slice(3), [mirror + wineUrl]);
+  assert.equal(readFileSync(join(f.wine, 'lib/wine/test.so'), 'utf8'), 'second wine');
+  assert.ok(!existsSync(join(f.wine, 'wine11-sse-strip')));
+
+  rmSync(f.managed);
+  await press('updateRuntime');
+  assert.deepEqual(f.downloads.slice(4), [mirror + playerUrl]);
+  rmSync(f.wine, { recursive: true });
+  await press('updateRuntime');
+  assert.deepEqual(f.downloads.slice(5), [mirror + wineUrl]);
+});
+
+test('bad manifests and corrupt archives leave a fresh install retryable', async t => {
+  const f = releaseFixture(t, { directory: 'optional-folder', flatWine: true });
+  f.status = 404;
+  await assert.rejects(f.plan(), /HTTP 404/);
+  f.status = 200;
+  const { url } = f.manifest.wine;
+  delete f.manifest.wine.url;
+  await assert.rejects(f.plan(), /manifest.*invalid/);
+  f.manifest.wine.url = url;
+  const { id } = f.manifest.wine;
+  f.manifest.wine.id = '../other';
+  await assert.rejects(f.plan(), /manifest.*invalid/);
+  f.manifest.wine.id = id;
+  assert.equal(f.downloads.length, 0);
+  f.failCommand = cmd => cmd === 'curl';
+  await assert.rejects(f.plan(), /curl.*29.*fixture failure/);
+  f.failCommand = undefined;
+  for (const [key, name] of [['player', 'hitode-player'], ['wine', 'Wine']]) {
+    const { sha256 } = f.manifest[key];
+    f.manifest[key].sha256 = '0'.repeat(64);
+    await assert.rejects(f.plan(), new RegExp('SHA-256.*' + name));
+    assert.ok(!existsSync(f.receipt) && !existsSync(f.managed) && !existsSync(f.wine));
+    assert.deepEqual(readdirSync(join(f.runtime, 'tmp')), []);
+    f.manifest[key].sha256 = sha256;
+  }
+  assert.equal((await f.plan()).file, f.managed);
+  assert.ok(existsSync(join(f.wine, 'lib/wine')));
+});
+
+test('failed replacement restores the working pair and surfaces the command error in the panel', async t => {
+  const f = releaseFixture(t);
+  await f.plan();
+  const saved = f.metadata();
+  const panel = mountPanel(f);
+  t.after(panel.close);
+  await tick();
+  f.pack('wine', 'new wine');
+  f.pack('player', 'new player');
+  f.failCommand = (cmd, args) => cmd === 'mv' && args[2] === f.wine && args[1].endsWith('/wine');
+  panel.dispatch(panel.button('updateRuntime'), 'press');
+  await tick();
+  assert.equal(f.lastToast.type, 'error');
+  assert.match(f.lastToast.msg, /mv.*29.*fixture failure/);
+  assert.deepEqual(saved, f.metadata());
+  assert.equal(readFileSync(f.managed, 'utf8'), 'first player');
+  assert.equal(readFileSync(join(f.wine, 'lib/wine/test.so'), 'utf8'), 'first wine');
+  assert.deepEqual(readdirSync(join(f.runtime, 'tmp')), []);
 });
