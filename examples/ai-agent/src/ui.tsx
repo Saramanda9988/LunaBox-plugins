@@ -1,13 +1,14 @@
-// DeepSeek Harness 风格对话工作台：侧边栏整页（左侧会话栏 + 居中对话/轨迹视图 + 悬浮输入卡片 + 底部指标栏）
+// DeepSeek Harness 风格对话工作台：侧边栏整页（左侧会话栏 + 居中对话视图 + 悬浮输入卡片 + 底部指标栏）
 // 与右侧抽屉（紧凑版对话视图）共用 ChatView。
 import {
   Box,
   Button,
   Column,
-  Divider,
+  DropdownMenu,
   Empty,
   Icon,
   IconButton,
+  Input,
   Markdown,
   Progress,
   Row,
@@ -21,15 +22,8 @@ import {
 import type { Context } from 'lunabox';
 import type { ChatSnapshot, ChatStore, UIMessage } from './chat';
 import { modelLabel } from './model';
-import {
-  ProcessGroupSection,
-  ThinkRow,
-  ToolRow,
-  TurnProcessHeader,
-  segmentBlocks,
-  type DisclosureCtrl,
-} from './process-rows';
-import { DS, formatDuration, formatRelativeTime, formatTokens } from './style';
+import { ProcessGroupSection, TurnProcessHeader, segmentBlocks, type DisclosureCtrl } from './process-rows';
+import { DS, formatRelativeTime, formatTokens } from './style';
 import { clip } from './tools';
 
 /** 一次最多渲染多少条消息 */
@@ -218,90 +212,6 @@ function MessageView({
   return <AssistantMessage store={store} msg={msg} isLast={isLast} running={running} now={now} ctrl={ctrl} />;
 }
 
-/** 轨迹视图（对应 DeepSeek Harness 顶部的 Trajectory 标签，按轮次列出所有思考与工具调用） */
-function TrajectoryView({ messages, ctrl, compact }: { messages: UIMessage[]; ctrl: DisclosureCtrl; compact: boolean }) {
-  const turns: Array<{ turnNo: number; prompt: string; reply: UIMessage }> = [];
-  let lastPrompt = '';
-  for (const m of messages) {
-    if (m.role === 'user') {
-      lastPrompt = m.blocks.map((b) => (b.kind === 'text' ? b.text : '')).join('').trim();
-    } else {
-      turns.push({ turnNo: turns.length + 1, prompt: lastPrompt, reply: m });
-    }
-  }
-
-  const processTurns = turns.filter((t) =>
-    t.reply.blocks.some((b) => b.kind === 'tool' || (b.kind === 'thinking' && b.text.trim()))
-  );
-
-  if (!processTurns.length) {
-    return (
-      <Column width="full" maxWidth={compact ? undefined : CHAT_COL_WIDTH} centerX={!compact} paddingY="xl">
-        <Empty
-          icon="history"
-          title="暂无调用轨迹"
-          description="当助手执行思考、搜索游戏库、抓取网页或运行命令时，所有步骤会按时间线记录在这里。"
-        />
-      </Column>
-    );
-  }
-
-  return (
-    <Column width="full" maxWidth={compact ? undefined : CHAT_COL_WIDTH} centerX={!compact} gap={16} paddingY="sm">
-      {processTurns.map((t) => {
-        const elapsed =
-          t.reply.completedAt && t.reply.at ? formatDuration(Math.max(0, t.reply.completedAt - t.reply.at)) : '';
-        const processBlocks = t.reply.blocks
-          .map((block, index) => ({ block, index }))
-          .filter((x) => x.block.kind === 'tool' || (x.block.kind === 'thinking' && x.block.text.trim()));
-        const toolCount = processBlocks.filter((x) => x.block.kind === 'tool').length;
-
-        return (
-          <Column
-            k={`traj-${t.reply.id}`}
-            width="full"
-            background={DS.detailCardBg}
-            border={true}
-            borderColor={DS.borderSubtle}
-            radius={12}
-            padding={12}
-            gap={8}
-          >
-            <Row width="full" justify="between" align="center" gap={8} paddingBottom={6} borderBottom={true} borderColor={DS.borderHairline}>
-              <Row gap={8} align="center" grow={1} basis={0} minWidth={0}>
-                <Box background={DS.pillBg} radius={6} paddingX={6} paddingY={2} shrink={0}>
-                  <Text text={`#${t.turnNo}`} size={11} weight="medium" color={DS.inkSecondary} />
-                </Box>
-                <Box grow={1} basis={0} minWidth={0}>
-                  <Text text={clip(t.prompt || '对话轮次', 80)} size={13} weight="medium" color={DS.inkPrimary} maxLines={1} />
-                </Box>
-              </Row>
-              <Text
-                text={[toolCount > 0 ? `${toolCount} 次调用` : '', elapsed].filter(Boolean).join(' · ')}
-                size={11}
-                color={DS.inkCaption}
-                wrap={false}
-              />
-            </Row>
-            <Column width="full" gap={4}>
-              {processBlocks.map(({ block, index }) => {
-                const rowKey = `traj-${t.reply.id}-${index}`;
-                if (block.kind === 'thinking') {
-                  return <ThinkRow k={rowKey} text={block.text} streaming={false} ctrl={ctrl} />;
-                }
-                if (block.kind === 'tool') {
-                  return <ToolRow k={rowKey} call={block.call} ctrl={ctrl} />;
-                }
-                return null;
-              })}
-            </Column>
-          </Column>
-        );
-      })}
-    </Column>
-  );
-}
-
 function Welcome({ ctx, store, configured }: { ctx: Context; store: ChatStore; configured: boolean }) {
   if (!configured) {
     return (
@@ -426,7 +336,7 @@ function StatusStrip({ snap, compact }: { snap: ChatSnapshot; compact: boolean }
   );
 }
 
-/** 悬浮圆角输入卡片（复刻 DeepSeek Harness InputBar） */
+/** 悬浮圆角输入卡片（复刻 DeepSeek Harness InputBar：无边框透明输入框融入整体卡片） */
 function Composer({
   ctx,
   store,
@@ -458,8 +368,7 @@ function Composer({
       width="full"
       maxWidth={compact ? undefined : COMPOSER_WIDTH}
       centerX={!compact}
-      paddingX={compact ? 0 : 16}
-      paddingBottom={compact ? 2 : 6}
+      paddingTop={4}
       gap={6}
     >
       <Column
@@ -467,9 +376,8 @@ function Composer({
         background={DS.composerBg}
         border={true}
         borderColor={DS.borderHairline}
-        radius={20}
-        shadow="sm"
-        paddingX={12}
+        radius={18}
+        paddingX={14}
         paddingTop={10}
         paddingBottom={8}
         gap={8}
@@ -480,6 +388,7 @@ function Composer({
             value={snap.draft}
             rows={2}
             autoResize={true}
+            borderless={true}
             placeholder={snap.running ? 'AI 正在回复…' : '给 AI 发消息，Ctrl / ⌘ + Enter 发送'}
             onChange={setText}
             onSubmit={(v) => send(v)}
@@ -586,29 +495,19 @@ function Composer({
   );
 }
 
-/** 顶部栏 + Chat / Trajectory 切换栏（复刻 DeepSeek Harness ConversationRoot header） */
+/** 极简顶部标题栏 */
 function ChatHeader({
   ctx,
   store,
   snap,
   compact,
-  tab,
-  onTabChange,
 }: {
   ctx: Context;
   store: ChatStore;
   snap: ChatSnapshot;
   compact: boolean;
-  tab: 'chat' | 'trajectory';
-  onTabChange: (t: 'chat' | 'trajectory') => void;
 }) {
-  const configured = !!snap.settings.apiKey;
   const activeTitle = snap.sessions.find((s) => s.id === snap.activeId)?.title || '新对话';
-  const modeText = snap.settings.confirmWrites ? '确认模式' : '自动写入';
-  const totalTools = snap.messages.reduce(
-    (sum, m) => sum + m.blocks.filter((b) => b.kind === 'tool').length,
-    0
-  );
 
   if (compact) {
     return (
@@ -652,108 +551,44 @@ function ChatHeader({
   }
 
   return (
-    <Column width="full" borderBottom={true} borderColor={DS.borderHairline} paddingX={20} paddingTop={10} gap={8}>
-      <Row width="full" justify="between" align="center" gap={12}>
-        <Row gap={10} align="center" grow={1} basis={0} minWidth={0}>
-          <Text text={activeTitle} size={15} weight="semibold" color={DS.inkPrimary} maxLines={1} />
-          <Row gap={4} align="center" shrink={0}>
-            <Icon
-              name={snap.settings.confirmWrites ? 'shield-check' : 'cog-outline'}
-              size={13}
-              color={DS.inkTertiary}
-            />
-            <Text text={modeText} size={12} color={DS.inkTertiary} wrap={false} />
-          </Row>
-          {snap.running ? (
-            <Row
-              gap={5}
-              align="center"
-              background={DS.accentSoft}
-              radius="full"
-              paddingX={8}
-              paddingY={2}
-              shrink={0}
-            >
-              <Box width={5} height={5} radius="full" background={DS.accent} />
-              <Text text="运行中" size={11} color={DS.accentText} wrap={false} />
-            </Row>
-          ) : null}
+    <Row
+      width="full"
+      align="center"
+      gap={10}
+      paddingBottom={12}
+      borderBottom={true}
+      borderColor={DS.borderHairline}
+    >
+      <Box grow={1} basis={0} minWidth={0}>
+        <Text text={activeTitle} size={15} weight="semibold" color={DS.inkPrimary} maxLines={1} />
+      </Box>
+      {snap.running ? (
+        <Row
+          gap={5}
+          align="center"
+          background={DS.accentSoft}
+          radius="full"
+          paddingX={8}
+          paddingY={2}
+          shrink={0}
+        >
+          <Box width={5} height={5} radius="full" background={DS.accent} />
+          <Text text="运行中" size={11} color={DS.accentText} wrap={false} />
         </Row>
-
-        <Row gap={6} align="center" shrink={0}>
-          <Row
-            k="hdr-model-pill"
-            gap={6}
-            align="center"
-            background={DS.pillBg}
-            hoverBackground={DS.pillHoverBg}
-            radius={8}
-            paddingX={8}
-            paddingY={4}
-            label="AI 服务配置"
-            onPress={() => ctx.ui.navigate('/plugins/example-ai-agent')}
-          >
-            <Box width={6} height={6} radius="full" background={configured ? DS.success : DS.warning} />
-            <Text text={modelLabel(snap.settings)} size={12} color={DS.inkSecondary} maxLines={1} />
-          </Row>
-          <IconButton
-            k="hdr-settings"
-            icon="cog-outline"
-            label="插件设置"
-            size="sm"
-            onPress={() => ctx.ui.navigate('/plugins/example-ai-agent')}
-          />
-        </Row>
-      </Row>
-
-      <Row gap={20} align="center">
-        {(
-          [
-            { key: 'chat' as const, label: '对话' },
-            { key: 'trajectory' as const, label: totalTools > 0 ? `调用轨迹 (${totalTools})` : '调用轨迹' },
-          ] as const
-        ).map((item) => {
-          const active = tab === item.key;
-          return (
-            <Column
-              k={`tab-${item.key}`}
-              gap={6}
-              align="center"
-              label={item.label}
-              onPress={() => onTabChange(item.key)}
-            >
-              <Text
-                text={item.label}
-                size={13}
-                weight={active ? 'medium' : 'normal'}
-                color={active ? DS.inkPrimary : DS.inkTertiary}
-                wrap={false}
-              />
-              <Box
-                width="full"
-                height={2}
-                radius="full"
-                background={active ? DS.accent : 'transparent'}
-              />
-            </Column>
-          );
-        })}
-      </Row>
-    </Column>
+      ) : null}
+    </Row>
   );
 }
 
 export function ChatView({ ctx, store, compact = false }: { ctx: Context; store: ChatStore; compact?: boolean }) {
   const snap = useChat(store);
   const [visible, setVisible] = useState(PAGE);
-  const [tab, setTab] = useState<'chat' | 'trajectory'>('chat');
   const [openMap, setOpenMap] = useState<Record<string, boolean>>({});
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
     setVisible(PAGE);
     setOpenMap({});
-    setTab('chat');
   }, [snap.activeId]);
 
   useEffect(() => {
@@ -795,72 +630,68 @@ export function ChatView({ ctx, store, compact = false }: { ctx: Context; store:
 
   return (
     <Column gap={0} height="full" width="full" padding={compact ? 'sm' : 'none'}>
-      <ChatHeader ctx={ctx} store={store} snap={snap} compact={compact} tab={tab} onTabChange={setTab} />
+      <ChatHeader ctx={ctx} store={store} snap={snap} compact={compact} />
 
       <ScrollArea
-        k={`chat-${snap.activeId}-${tab}`}
+        k={`chat-${snap.activeId}`}
         grow={1}
-        autoScrollBottom={tab === 'chat'}
+        autoScrollBottom={true}
         gap={0}
         padding={compact ? 'sm' : 'md'}
       >
-        {tab === 'trajectory' && !compact ? (
-          <TrajectoryView messages={msgs} ctrl={ctrl} compact={compact} />
-        ) : (
-          <Column
-            width="full"
-            maxWidth={compact ? undefined : CHAT_COL_WIDTH}
-            centerX={!compact}
-            gap={20}
-            paddingY={compact ? 'xs' : 'sm'}
-          >
-            {hidden > 0 && budgetFull ? (
-              <Row justify="center" width="full">
-                <Box background={DS.loadEarlierBg} radius={8} paddingX={12} paddingY={4}>
-                  <Text
-                    text={`更早的 ${hidden} 条消息已折叠（对话较长，可开新对话继续）`}
-                    size={12}
-                    color={DS.inkTertiary}
-                  />
-                </Box>
-              </Row>
-            ) : hidden > 0 ? (
-              <Row justify="center" width="full">
-                <Box
-                  k="load-earlier"
-                  background={DS.loadEarlierBg}
-                  hoverBackground={DS.pillHoverBg}
-                  radius={8}
-                  paddingX={12}
-                  paddingY={5}
-                  label="加载更早消息"
-                  onPress={() => setVisible(visible + PAGE)}
-                >
-                  <Text
-                    text={`加载更早的 ${Math.min(hidden, PAGE)} 条消息`}
-                    size={12}
-                    color={DS.inkSecondary}
-                    wrap={false}
-                  />
-                </Box>
-              </Row>
-            ) : null}
+        <Column
+          width="full"
+          maxWidth={compact ? undefined : CHAT_COL_WIDTH}
+          centerX={!compact}
+          gap={20}
+          paddingY={compact ? 'xs' : 'sm'}
+        >
+          {hidden > 0 && budgetFull ? (
+            <Row justify="center" width="full">
+              <Box background={DS.loadEarlierBg} radius={8} paddingX={12} paddingY={4}>
+                <Text
+                  text={`更早的 ${hidden} 条消息已折叠（对话较长，可开新对话继续）`}
+                  size={12}
+                  color={DS.inkTertiary}
+                />
+              </Box>
+            </Row>
+          ) : hidden > 0 ? (
+            <Row justify="center" width="full">
+              <Box
+                k="load-earlier"
+                background={DS.loadEarlierBg}
+                hoverBackground={DS.pillHoverBg}
+                radius={8}
+                paddingX={12}
+                paddingY={5}
+                label="加载更早消息"
+                onPress={() => setVisible(visible + PAGE)}
+              >
+                <Text
+                  text={`加载更早的 ${Math.min(hidden, PAGE)} 条消息`}
+                  size={12}
+                  color={DS.inkSecondary}
+                  wrap={false}
+                />
+              </Box>
+            </Row>
+          ) : null}
 
-            {msgs.length === 0 ? <Welcome ctx={ctx} store={store} configured={configured} /> : null}
+          {msgs.length === 0 ? <Welcome ctx={ctx} store={store} configured={configured} /> : null}
 
-            {shown.map((m, i) => (
-              <MessageView
-                store={store}
-                msg={m}
-                isLast={i === shown.length - 1}
-                running={snap.running}
-                compact={compact}
-                now={now}
-                ctrl={ctrl}
-              />
-            ))}
-          </Column>
-        )}
+          {shown.map((m, i) => (
+            <MessageView
+              store={store}
+              msg={m}
+              isLast={i === shown.length - 1}
+              running={snap.running}
+              compact={compact}
+              now={now}
+              ctrl={ctrl}
+            />
+          ))}
+        </Column>
       </ScrollArea>
 
       <Composer ctx={ctx} store={store} snap={snap} compact={compact} />
@@ -868,26 +699,32 @@ export function ChatView({ ctx, store, compact = false }: { ctx: Context; store:
   );
 }
 
-/** 左侧会话栏（参考 DeepSeek Harness Sidebar：顶部品牌标 + 圆角 New Session 按钮 + 紧凑时间会话列表） */
-function SessionList({ ctx, store }: { ctx: Context; store: ChatStore }) {
+/** 左侧窄会话栏（仿 DeepSeek Harness：紧凑 30px 会话行，默认显示标题+时间，hover 出现 ··· 更多下拉菜单） */
+function SessionList({ store }: { store: ChatStore }) {
   const snap = useChat(store);
-  const configured = !!snap.settings.apiKey;
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [renameText, setRenameText] = useState('');
+
+  const startRename = (id: string, title: string) => {
+    setRenamingId(id);
+    setRenameText(title);
+  };
+  const commitRename = (val?: string) => {
+    if (renamingId) {
+      const next = (val ?? renameText).trim();
+      if (next) store.renameSession(renamingId, next);
+    }
+    setRenamingId(null);
+    setRenameText('');
+  };
 
   return (
-    <Column width={236} shrink={0} height="full" padding={12} gap={10}>
-      <Row width="full" align="center" gap={8} paddingX={4} paddingY={2}>
-        <Icon name="robot-happy" size={18} color={DS.accentText} />
-        <Text text="AI 助手" size={14} weight="semibold" color={DS.inkPrimary} wrap={false} />
-        <Box background={DS.pillBg} radius={4} paddingX={5} paddingY={1}>
-          <Text text="AGENT" size={10} weight="medium" color={DS.inkSecondary} wrap={false} />
-        </Box>
-      </Row>
-
+    <Column width={200} shrink={0} height="full" gap={10}>
       <Row
         k="new-session"
         width="full"
-        height={36}
-        radius={10}
+        height={32}
+        radius={8}
         background={DS.sidebarActionBg}
         hoverBackground={DS.sidebarActionHover}
         border={true}
@@ -899,32 +736,57 @@ function SessionList({ ctx, store }: { ctx: Context; store: ChatStore }) {
         label="新对话"
         onPress={() => store.newSession()}
       >
-        <Icon name="plus-circle-outline" size={15} color={DS.inkPrimary} />
+        <Icon name="plus-circle-outline" size={14} color={DS.inkPrimary} />
         <Text text="新对话" size={13} weight="medium" color={DS.inkPrimary} wrap={false} />
       </Row>
 
-      <Row width="full" justify="between" align="center" paddingX={6} paddingTop={4}>
-        <Text text="会话列表" size={11} weight="medium" color={DS.inkCaption} />
+      <Row width="full" justify="between" align="center" paddingX={6} paddingTop={2}>
+        <Text text="会话" size={11} weight="medium" color={DS.inkCaption} />
         <Text text={`${snap.sessions.length}`} size={11} color={DS.inkCaption} />
       </Row>
 
       <ScrollArea k="sessions" grow={1} gap={2}>
         {snap.sessions.map((s) => {
           const active = s.id === snap.activeId;
+          const isRenaming = renamingId === s.id;
+          if (isRenaming) {
+            return (
+              <Row k={`session-rename-${s.id}`} width="full" gap={4} align="center" paddingX={2} paddingY={2}>
+                <Box grow={1} basis={0} minWidth={0}>
+                  <Input
+                    k={`rename-input-${s.id}`}
+                    value={renameText}
+                    placeholder="输入会话标题"
+                    onChange={setRenameText}
+                    onSubmit={(v) => commitRename(v)}
+                  />
+                </Box>
+                <IconButton
+                  k={`rename-ok-${s.id}`}
+                  icon="check"
+                  label="确认重命名"
+                  size="sm"
+                  onPress={() => commitRename()}
+                />
+              </Row>
+            );
+          }
+
           return (
             <Row
               k={`session-${s.id}`}
               gap={6}
               align="center"
               width="full"
+              height={30}
               radius={8}
-              paddingX={10}
-              paddingY={7}
+              paddingX={8}
               background={active ? DS.activeBg : undefined}
               hoverBackground={active ? undefined : DS.hoverBg}
               label={s.title}
               onPress={() => store.switchSession(s.id)}
             >
+              {s.pinned ? <Icon name="star" size={11} color={DS.inkCaption} /> : null}
               <Box grow={1} basis={0} minWidth={0}>
                 <Text
                   text={s.title}
@@ -934,48 +796,54 @@ function SessionList({ ctx, store }: { ctx: Context; store: ChatStore }) {
                   maxLines={1}
                 />
               </Box>
-              <Text text={formatRelativeTime(s.updatedAt)} size={11} color={DS.inkCaption} wrap={false} />
-              {active && snap.running ? null : (
-                <IconButton
-                  k={`del-${s.id}`}
-                  icon="delete-outline"
-                  label="删除对话"
-                  size="sm"
-                  onPress={() => store.deleteSession(s.id)}
-                />
-              )}
+              <Box hideOnHover={true} shrink={0}>
+                <Text text={formatRelativeTime(s.updatedAt)} size={11} color={DS.inkCaption} wrap={false} />
+              </Box>
+              <DropdownMenu
+                k={`session-menu-${s.id}`}
+                showOnHover={true}
+                icon="dots-horizontal"
+                label="会话操作"
+                size="sm"
+                align="start"
+                minWidth={152}
+                items={[
+                  {
+                    key: 'pin',
+                    label: s.pinned ? '取消置顶' : '置顶对话',
+                    icon: s.pinned ? 'star' : 'star-outline',
+                  },
+                  {
+                    key: 'rename',
+                    label: '重命名',
+                    icon: 'pencil-outline',
+                  },
+                  {
+                    key: 'duplicate',
+                    label: '复制会话',
+                    icon: 'content-copy',
+                    disabled: snap.running,
+                  },
+                  {
+                    key: 'delete',
+                    label: '删除对话',
+                    icon: 'delete-outline',
+                    danger: true,
+                    dividerBefore: true,
+                    disabled: active && snap.running,
+                  },
+                ]}
+                onSelect={(action) => {
+                  if (action === 'pin') store.togglePinSession(s.id);
+                  else if (action === 'rename') startRename(s.id, s.title);
+                  else if (action === 'duplicate') store.duplicateSession(s.id);
+                  else if (action === 'delete') store.deleteSession(s.id);
+                }}
+              />
             </Row>
           );
         })}
       </ScrollArea>
-
-      <Divider subtle={true} />
-
-      <Row
-        k="sidebar-settings"
-        width="full"
-        align="center"
-        justify="between"
-        paddingX={8}
-        paddingY={6}
-        radius={8}
-        hoverBackground={DS.hoverBg}
-        label="打开插件与 AI 设置"
-        onPress={() => ctx.ui.navigate('/plugins/example-ai-agent')}
-      >
-        <Row gap={8} align="center" grow={1} basis={0} minWidth={0}>
-          <Box width={7} height={7} radius="full" background={configured ? DS.success : DS.warning} shrink={0} />
-          <Box grow={1} basis={0} minWidth={0}>
-            <Text
-              text={configured ? modelLabel(snap.settings) : '配置 AI 服务'}
-              size={12}
-              color={DS.inkSecondary}
-              maxLines={1}
-            />
-          </Box>
-        </Row>
-        <Icon name="cog-outline" size={14} color={DS.inkTertiary} />
-      </Row>
     </Column>
   );
 }
@@ -983,8 +851,8 @@ function SessionList({ ctx, store }: { ctx: Context; store: ChatStore }) {
 export function createChatPage(ctx: Context, store: ChatStore) {
   return function ChatPage() {
     return (
-      <Row gap={0} height="full" width="full" align="stretch">
-        <SessionList ctx={ctx} store={store} />
+      <Row gap={24} height="full" width="full" align="stretch">
+        <SessionList store={store} />
         <Box width={1} background={DS.borderHairline} />
         <Column grow={1} basis={0} minWidth={0} height="full">
           <ChatView ctx={ctx} store={store} />

@@ -50,6 +50,7 @@ export interface UIMessage {
 interface StoredSession {
   id: string;
   title: string;
+  pinned?: boolean;
   createdAt: number;
   updatedAt: number;
   /** pi 的消息历史（交给模型的上下文） */
@@ -61,6 +62,7 @@ interface StoredSession {
 export interface SessionMeta {
   id: string;
   title: string;
+  pinned?: boolean;
   updatedAt: number;
 }
 
@@ -225,7 +227,12 @@ export class ChatStore {
   snapshot(): ChatSnapshot {
     const active = this.active();
     return {
-      sessions: this.sessions.map((s) => ({ id: s.id, title: s.title, updatedAt: s.updatedAt })),
+      sessions: this.sessions.map((s) => ({
+        id: s.id,
+        title: s.title,
+        pinned: !!s.pinned,
+        updatedAt: s.updatedAt,
+      })),
       activeId: active.id,
       messages: active.ui,
       running: !!this.agent,
@@ -248,7 +255,7 @@ export class ChatStore {
   }
 
   private persist() {
-    this.sessions.sort((a, b) => b.updatedAt - a.updatedAt);
+    this.sessions.sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || b.updatedAt - a.updatedAt);
     this.sessions = this.sessions.slice(0, MAX_SESSIONS);
     this.ctx.storage.set(
       STORAGE_KEY,
@@ -278,6 +285,42 @@ export class ChatStore {
     this.sessions = this.sessions.filter((s) => s.id !== id);
     if (!this.sessions.length) this.sessions.push(this.blankSession());
     if (!this.sessions.some((s) => s.id === this.activeId)) this.activeId = this.sessions[0].id;
+    this.persist();
+    this.notify(true);
+  }
+
+  togglePinSession(id: string) {
+    const s = this.sessions.find((x) => x.id === id);
+    if (!s) return;
+    s.pinned = !s.pinned;
+    this.persist();
+    this.notify(true);
+  }
+
+  renameSession(id: string, rawTitle: string) {
+    const title = rawTitle.trim();
+    const s = this.sessions.find((x) => x.id === id);
+    if (!s || !title) return;
+    s.title = clip(title.replace(/\s+/g, ' '), 48);
+    this.persist();
+    this.notify(true);
+  }
+
+  duplicateSession(id: string) {
+    if (this.agent) return;
+    const src = this.sessions.find((x) => x.id === id);
+    if (!src) return;
+    const now = Date.now();
+    const copy: StoredSession = {
+      id: newId('s'),
+      title: clip(`${src.title}（副本）`, 48),
+      createdAt: now,
+      updatedAt: now,
+      messages: JSON.parse(JSON.stringify(compactHistory(src.messages))),
+      ui: JSON.parse(JSON.stringify(src.ui)),
+    };
+    this.sessions.unshift(copy);
+    this.activeId = copy.id;
     this.persist();
     this.notify(true);
   }
