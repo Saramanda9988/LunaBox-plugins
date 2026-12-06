@@ -335,8 +335,102 @@ function apply(ctx) {
     return t(value);
   };
   const optionsFor = (key) => choices[key].map((value) => ({ value, label: optionLabel(key, value) }));
+  function useRuntimeState() {
+    const [cfg, setConfig] = useState(config);
+    const [player, setPlayer] = useState(null);
+    const [wine, setWine] = useState(null);
+    const [version, setVersion] = useState("");
+    const [stage, setStage] = useState(null);
+    const [revision, setRevision] = useState(0);
+    const installing = stage !== null;
+    useEffect(() => runtime.subscribeStage((next) => {
+      setStage(next);
+      if (next === null) setRevision((n) => n + 1);
+    }), []);
+    useEffect(() => ctx.config.onChange(() => setConfig(config())), []);
+    useEffect(() => {
+      let active = true;
+      setPlayer(null);
+      setWine(null);
+      setVersion("");
+      const check = async (resolve, set) => {
+        try {
+          const path = await resolve();
+          if (active) set(path);
+        } catch (err) {
+          ctx.logger.warn(String(err));
+          if (active) set("");
+        }
+      };
+      void check(() => resolvePlayerPath(cfg), setPlayer);
+      void check(() => resolveWineDistPath(cfg), setWine);
+      void check(async () => (await runtime.readInstalled()).playerVersion || "", setVersion);
+      return () => {
+        active = false;
+      };
+    }, [cfg.playerPath, cfg.wineDistPath, revision]);
+    return {
+      cfg,
+      player,
+      wine,
+      version,
+      stage,
+      installing,
+      runtimeMissing: player === "" || wine === "",
+      runtimeReady: !!player && !!wine
+    };
+  }
+  function runtimeBadge(name, path) {
+    const status = path === null ? "checking" : path ? "found" : "missing";
+    return /* @__PURE__ */ jsx(
+      Badge,
+      {
+        label: t(status, { name: t(name) }),
+        tone: path === null ? "default" : path ? "success" : "warning"
+      }
+    );
+  }
+  ctx.ui.slot("settings.section", {
+    id: "hitode-runtime",
+    title: t("runtimeTitle"),
+    icon: "package-variant",
+    render: () => {
+      const { player, wine, version, stage, installing, runtimeReady } = useRuntimeState();
+      async function updateRuntime() {
+        try {
+          const result = await installOrUpdateRuntime(config());
+          ctx.ui.toast(t(result.updated ? "runtimeInstalled" : "runtimeCurrent", { version: result.playerVersion }), "success");
+        } catch (err) {
+          ctx.ui.toast(t("installError", { detail: err instanceof Error ? err.message : String(err) }), "error");
+        }
+      }
+      return /* @__PURE__ */ jsxs(Column, { k: "runtime-section", width: "full", gap: "sm", children: [
+        /* @__PURE__ */ jsxs(Row, { k: "runtime-status", width: "full", align: "center", justify: "between", gap: "sm", wrap: true, children: [
+          /* @__PURE__ */ jsxs(Row, { k: "runtime-badges", align: "center", gap: "sm", wrap: true, children: [
+            runtimeBadge("player", player),
+            runtimeBadge("wine", wine),
+            !!version && /* @__PURE__ */ jsx(Badge, { label: t("installedVersion", { version }) })
+          ] }),
+          /* @__PURE__ */ jsx(
+            Button,
+            {
+              label: t(runtimeReady ? "updateRuntime" : "installRuntime"),
+              variant: runtimeReady ? "secondary" : "primary",
+              size: "sm",
+              loading: installing,
+              disabled: installing || player === null || wine === null,
+              onPress: updateRuntime
+            }
+          )
+        ] }),
+        stage && /* @__PURE__ */ jsx(Text, { k: "runtime-stage", text: t(stage), size: "sm", tone: "muted", wrap: true }),
+        /* @__PURE__ */ jsx(Text, { text: t("runtimeManageHint"), size: "xs", tone: "muted", wrap: true })
+      ] });
+    }
+  });
   ctx.config.define({
     title: t("globalTitle"),
+    icon: "tune-variant",
     fields: [
       { key: "defaultCodepage", type: "enum", label: t("codepage"), description: t("codepageHint"), options: optionsFor("codepage"), default: defaults.defaultCodepage },
       { key: "defaultScaling", type: "enum", label: t("scaling"), options: optionsFor("scaling"), default: defaults.defaultScaling },
@@ -435,17 +529,7 @@ function apply(ctx) {
     when: ({ runner }) => runner === "plugin:hitode/hitode",
     render: ({ gameId }) => {
       const [settings, setSettings] = useState(() => readGame(gameId));
-      const [cfg, setConfig] = useState(config);
-      const [player, setPlayer] = useState(null);
-      const [wine, setWine] = useState(null);
-      const [version, setVersion] = useState("");
-      const [stage, setStage] = useState(null);
-      const [revision, setRevision] = useState(0);
-      const installing = stage !== null;
-      useEffect(() => runtime.subscribeStage((next) => {
-        setStage(next);
-        if (next === null) setRevision((n) => n + 1);
-      }), []);
+      const { cfg, player, wine, stage, installing, runtimeMissing } = useRuntimeState();
       const [listingSlot, setListingSlot] = useState(null);
       const fontCache = useRef(null);
       const fontRequest = useRef(0);
@@ -456,36 +540,6 @@ function apply(ctx) {
           fontRequest.current++;
         };
       }, [gameId]);
-      useEffect(() => ctx.config.onChange(() => setConfig(config())), []);
-      useEffect(() => {
-        let active = true;
-        setPlayer(null);
-        setWine(null);
-        setVersion("");
-        const check = async (resolve, set) => {
-          try {
-            const path = await resolve();
-            if (active) set(path);
-          } catch (err) {
-            ctx.logger.warn(String(err));
-            if (active) set("");
-          }
-        };
-        void check(() => resolvePlayerPath(cfg), setPlayer);
-        void check(() => resolveWineDistPath(cfg), setWine);
-        void check(async () => (await runtime.readInstalled()).playerVersion || "", setVersion);
-        return () => {
-          active = false;
-        };
-      }, [cfg.playerPath, cfg.wineDistPath, revision]);
-      async function updateRuntime() {
-        try {
-          const result = await installOrUpdateRuntime(cfg);
-          ctx.ui.toast(t(result.updated ? "runtimeInstalled" : "runtimeCurrent", { version: result.playerVersion }), "success");
-        } catch (err) {
-          ctx.ui.toast(t("installError", { detail: err instanceof Error ? err.message : String(err) }), "error");
-        }
-      }
       function save(patch) {
         const next = { ...readGame(gameId), ...patch };
         ctx.storage.set(`game:${gameId}`, next);
@@ -596,36 +650,14 @@ function apply(ctx) {
           ] })
         ] });
       }
-      function badge(name, path) {
-        const status = path === null ? "checking" : path ? "found" : "missing";
-        return /* @__PURE__ */ jsx(
-          Badge,
-          {
-            label: t(status, { name: t(name) }),
-            tone: path === null ? "default" : path ? "success" : "warning"
-          }
-        );
-      }
-      const runtimeMissing = player === "" || wine === "";
-      const runtimeReady = !!player && !!wine;
       const showSecondDisc = !!(settings.cdromD?.trim() || settings.cdromE?.trim());
       return /* @__PURE__ */ jsxs(Column, { gap: "md", children: [
-        (runtimeMissing || installing) && /* @__PURE__ */ jsxs(Column, { k: "runtime-banner", gap: "sm", children: [
-          /* @__PURE__ */ jsxs(Row, { gap: "sm", wrap: true, children: [
-            badge("player", player),
-            badge("wine", wine),
-            !!version && /* @__PURE__ */ jsx(Badge, { label: t("installedVersion", { version }) })
+        (runtimeMissing || installing) && /* @__PURE__ */ jsxs(Column, { k: "runtime-notice", gap: "sm", children: [
+          /* @__PURE__ */ jsxs(Row, { k: "runtime-badges", gap: "sm", wrap: true, children: [
+            runtimeBadge("player", player),
+            runtimeBadge("wine", wine)
           ] }),
-          /* @__PURE__ */ jsx(
-            Button,
-            {
-              label: t(runtimeReady ? "updateRuntime" : "installRuntime"),
-              loading: installing,
-              disabled: installing || player === null || wine === null,
-              onPress: updateRuntime
-            }
-          ),
-          stage && /* @__PURE__ */ jsx(Text, { text: t(stage), size: "sm", tone: "muted", wrap: true }),
+          /* @__PURE__ */ jsx(Text, { text: t(stage ?? "runtimeMissingHint"), size: "xs", tone: "muted", wrap: true }),
           /* @__PURE__ */ jsx(Divider, { subtle: true })
         ] }),
         sectionTitle("sectionRun"),
@@ -648,18 +680,12 @@ function apply(ctx) {
         input("cdromD", "discHint"),
         showSecondDisc && input("cdromE", "discHint"),
         /* @__PURE__ */ jsx(Divider, { subtle: true }),
-        /* @__PURE__ */ jsxs(Row, { k: "footer-actions", align: "center", justify: "between", gap: "sm", wrap: true, children: [
-          /* @__PURE__ */ jsx(Button, { label: t("reset"), variant: "ghost", size: "sm", onPress: () => {
-            fontRequest.current++;
-            setListingSlot(null);
-            ctx.storage.delete(`game:${gameId}`);
-            setSettings({});
-          } }),
-          runtimeReady && !installing && /* @__PURE__ */ jsxs(Row, { align: "center", gap: "sm", wrap: true, children: [
-            !!version && /* @__PURE__ */ jsx(Badge, { label: t("installedVersion", { version }) }),
-            /* @__PURE__ */ jsx(Button, { label: t("updateRuntime"), variant: "secondary", size: "sm", onPress: updateRuntime })
-          ] })
-        ] })
+        /* @__PURE__ */ jsx(Row, { k: "footer-actions", align: "center", justify: "between", gap: "sm", wrap: true, children: /* @__PURE__ */ jsx(Button, { label: t("reset"), variant: "ghost", size: "sm", onPress: () => {
+          fontRequest.current++;
+          setListingSlot(null);
+          ctx.storage.delete(`game:${gameId}`);
+          setSettings({});
+        } }) })
       ] });
     }
   });

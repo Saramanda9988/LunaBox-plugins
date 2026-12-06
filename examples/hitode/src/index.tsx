@@ -142,8 +142,99 @@ export function apply(ctx: Context) {
   const optionsFor = (key: ChoiceKey): SelectOption[] =>
     choices[key].map(value => ({ value, label: optionLabel(key, value) }));
 
+  function useRuntimeState() {
+    const [cfg, setConfig] = useState(config);
+    const [player, setPlayer] = useState<string | null>(null);
+    const [wine, setWine] = useState<string | null>(null);
+    const [version, setVersion] = useState('');
+    const [stage, setStage] = useState<InstallStage | null>(null);
+    const [revision, setRevision] = useState(0);
+    const installing = stage !== null;
+
+    useEffect(() => runtime.subscribeStage(next => {
+      setStage(next);
+      if (next === null) setRevision(n => n + 1);
+    }), []);
+    useEffect(() => ctx.config.onChange(() => setConfig(config())), []);
+    useEffect(() => {
+      let active = true;
+      setPlayer(null);
+      setWine(null);
+      setVersion('');
+      const check = async (resolve: () => Promise<string>, set: (path: string) => void) => {
+        try {
+          const path = await resolve();
+          if (active) set(path);
+        } catch (err) {
+          ctx.logger.warn(String(err));
+          if (active) set('');
+        }
+      };
+      void check(() => resolvePlayerPath(cfg), setPlayer);
+      void check(() => resolveWineDistPath(cfg), setWine);
+      void check(async () => (await runtime.readInstalled()).playerVersion || '', setVersion);
+      return () => { active = false; };
+    }, [cfg.playerPath, cfg.wineDistPath, revision]);
+
+    return {
+      cfg,
+      player,
+      wine,
+      version,
+      stage,
+      installing,
+      runtimeMissing: player === '' || wine === '',
+      runtimeReady: !!player && !!wine,
+    };
+  }
+
+  function runtimeBadge(name: string, path: string | null) {
+    const status = path === null ? 'checking' : path ? 'found' : 'missing';
+    return <Badge label={t(status, { name: t(name) })}
+      tone={path === null ? 'default' : path ? 'success' : 'warning'} />;
+  }
+
+  ctx.ui.slot('settings.section', {
+    id: 'hitode-runtime',
+    title: t('runtimeTitle'),
+    icon: 'package-variant',
+    render: () => {
+      const { player, wine, version, stage, installing, runtimeReady } = useRuntimeState();
+
+      async function updateRuntime() {
+        try {
+          const result = await installOrUpdateRuntime(config());
+          ctx.ui.toast(t(result.updated ? 'runtimeInstalled' : 'runtimeCurrent', { version: result.playerVersion }), 'success');
+        } catch (err) {
+          ctx.ui.toast(t('installError', { detail: err instanceof Error ? err.message : String(err) }), 'error');
+        }
+      }
+
+      return <Column k="runtime-section" width="full" gap="sm">
+        <Row k="runtime-status" width="full" align="center" justify="between" gap="sm" wrap>
+          <Row k="runtime-badges" align="center" gap="sm" wrap>
+            {runtimeBadge('player', player)}
+            {runtimeBadge('wine', wine)}
+            {!!version && <Badge label={t('installedVersion', { version })} />}
+          </Row>
+          <Button
+            label={t(runtimeReady ? 'updateRuntime' : 'installRuntime')}
+            variant={runtimeReady ? 'secondary' : 'primary'}
+            size="sm"
+            loading={installing}
+            disabled={installing || player === null || wine === null}
+            onPress={updateRuntime}
+          />
+        </Row>
+        {stage && <Text k="runtime-stage" text={t(stage)} size="sm" tone="muted" wrap />}
+        <Text text={t('runtimeManageHint')} size="xs" tone="muted" wrap />
+      </Column>;
+    },
+  });
+
   ctx.config.define({
     title: t('globalTitle'),
+    icon: 'tune-variant',
     fields: [
       { key: 'defaultCodepage', type: 'enum', label: t('codepage'), description: t('codepageHint'), options: optionsFor('codepage'), default: defaults.defaultCodepage },
       { key: 'defaultScaling', type: 'enum', label: t('scaling'), options: optionsFor('scaling'), default: defaults.defaultScaling },
@@ -229,17 +320,7 @@ export function apply(ctx: Context) {
     when: ({ runner }) => runner === 'plugin:hitode/hitode',
     render: ({ gameId }) => {
       const [settings, setSettings] = useState(() => readGame(gameId));
-      const [cfg, setConfig] = useState(config);
-      const [player, setPlayer] = useState<string | null>(null);
-      const [wine, setWine] = useState<string | null>(null);
-      const [version, setVersion] = useState('');
-      const [stage, setStage] = useState<InstallStage | null>(null);
-      const [revision, setRevision] = useState(0);
-      const installing = stage !== null;
-      useEffect(() => runtime.subscribeStage(next => {
-        setStage(next);
-        if (next === null) setRevision(n => n + 1);
-      }), []);
+      const { cfg, player, wine, stage, installing, runtimeMissing } = useRuntimeState();
       const [listingSlot, setListingSlot] = useState<FontSlotKey | null>(null);
       const fontCache = useRef<{ player: string; families: string[] } | null>(null);
       const fontRequest = useRef(0);
@@ -249,35 +330,6 @@ export function apply(ctx: Context) {
         setListingSlot(null);
         return () => { fontRequest.current++; };
       }, [gameId]);
-      useEffect(() => ctx.config.onChange(() => setConfig(config())), []);
-      useEffect(() => {
-        let active = true;
-        setPlayer(null);
-        setWine(null);
-        setVersion('');
-        const check = async (resolve: () => Promise<string>, set: (path: string) => void) => {
-          try {
-            const path = await resolve();
-            if (active) set(path);
-          } catch (err) {
-            ctx.logger.warn(String(err));
-            if (active) set('');
-          }
-        };
-        void check(() => resolvePlayerPath(cfg), setPlayer);
-        void check(() => resolveWineDistPath(cfg), setWine);
-        void check(async () => (await runtime.readInstalled()).playerVersion || '', setVersion);
-        return () => { active = false; };
-      }, [cfg.playerPath, cfg.wineDistPath, revision]);
-
-      async function updateRuntime() {
-        try {
-          const result = await installOrUpdateRuntime(cfg);
-          ctx.ui.toast(t(result.updated ? 'runtimeInstalled' : 'runtimeCurrent', { version: result.playerVersion }), 'success');
-        } catch (err) {
-          ctx.ui.toast(t('installError', { detail: err instanceof Error ? err.message : String(err) }), 'error');
-        }
-      }
 
       function save(patch: GameSettings) {
         const next = { ...readGame(gameId), ...patch };
@@ -367,24 +419,15 @@ export function apply(ctx: Context) {
           </Row>
         </Row>;
       }
-      function badge(name: string, path: string | null) {
-        const status = path === null ? 'checking' : path ? 'found' : 'missing';
-        return <Badge label={t(status, { name: t(name) })}
-          tone={path === null ? 'default' : path ? 'success' : 'warning'} />;
-      }
-
-      const runtimeMissing = player === '' || wine === '';
-      const runtimeReady = !!player && !!wine;
       const showSecondDisc = !!(settings.cdromD?.trim() || settings.cdromE?.trim());
 
       return <Column gap="md">
-        {(runtimeMissing || installing) && <Column k="runtime-banner" gap="sm">
-          <Row gap="sm" wrap>{badge('player', player)}{badge('wine', wine)}
-            {!!version && <Badge label={t('installedVersion', { version })} />}
+        {(runtimeMissing || installing) && <Column k="runtime-notice" gap="sm">
+          <Row k="runtime-badges" gap="sm" wrap>
+            {runtimeBadge('player', player)}
+            {runtimeBadge('wine', wine)}
           </Row>
-          <Button label={t(runtimeReady ? 'updateRuntime' : 'installRuntime')} loading={installing}
-            disabled={installing || player === null || wine === null} onPress={updateRuntime} />
-          {stage && <Text text={t(stage)} size="sm" tone="muted" wrap />}
+          <Text text={t(stage ?? 'runtimeMissingHint')} size="xs" tone="muted" wrap />
           <Divider subtle />
         </Column>}
 
@@ -419,10 +462,6 @@ export function apply(ctx: Context) {
             ctx.storage.delete(`game:${gameId}`);
             setSettings({});
           }} />
-          {runtimeReady && !installing && <Row align="center" gap="sm" wrap>
-            {!!version && <Badge label={t('installedVersion', { version })} />}
-            <Button label={t('updateRuntime')} variant="secondary" size="sm" onPress={updateRuntime} />
-          </Row>}
         </Row>
       </Column>;
     },

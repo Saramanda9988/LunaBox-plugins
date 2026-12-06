@@ -32,14 +32,19 @@ function fixture(overrides = {}) {
   const data = new Map();
   const files = new Set([bundled, root, root + '/installed/.ready']);
   const calls = [];
-  const state = { data, files, calls, cfg: {}, errors: [] };
+  const configListeners = new Set();
+  const registrationOrder = [];
+  const state = {
+    data, files, calls, cfg: {}, errors: [], registrationOrder,
+    configChanged: () => { for (const fn of configListeners) fn(); },
+  };
   const ctx = {
     logger: { warn() {} },
     paths: { data: '/Users/reader/data', plugin: '/plugins/hitode' },
     config: {
       get: () => state.cfg,
-      define: schema => { state.schema = schema; },
-      onChange: fn => { state.configChanged = fn; return () => {}; },
+      define: schema => { state.schema = schema; registrationOrder.push('config.define'); },
+      onChange: fn => { configListeners.add(fn); return () => { configListeners.delete(fn); }; },
     },
     storage: { get: k => data.get(k), set: (k, v) => data.set(k, v), delete: k => data.delete(k) },
     fs: {
@@ -66,7 +71,12 @@ function fixture(overrides = {}) {
     launchers: { register: runner => { state.runner = runner; } },
     ui: {
       confirm: async opts => { state.prompt = opts; return state.confirmed ?? false; },
-      slot: (name, slot) => { assert.equal(name, 'game.launch.compat'); state.slot = slot; },
+      slot: (name, slot) => {
+        registrationOrder.push(name);
+        if (name === 'settings.section') state.settingsSlot = slot;
+        else if (name === 'game.launch.compat') state.slot = slot;
+        else assert.fail('unexpected slot: ' + name);
+      },
       select: opts => { state.dialog = opts; return state.selection; },
       toast: (msg, type) => { state.errors.push(msg); state.lastToast = { msg, type }; },
     },
@@ -90,6 +100,8 @@ test('defaults, scoped registration, locale parity and isolated game directories
   assert.equal(config.manifestUrl, manifestUrl);
   assert.equal(config.mirrorPrefix, '');
   assert.equal(f.runner.timeout, 600000);
+  assert.equal(f.settingsSlot.id, 'hitode-runtime');
+  assert.ok(f.registrationOrder.indexOf('settings.section') < f.registrationOrder.indexOf('config.define'));
   assert.equal(f.slot.when({ runner: 'plugin:hitode/hitode' }), true);
   assert.equal(f.slot.when({ runner: 'wine' }), false);
   assert.deepEqual(await f.plan(), {
@@ -168,7 +180,7 @@ function findNode(node, predicate) {
   return undefined;
 }
 
-function mountPanel(f) {
+function mountSlot(slot, props = {}, id = 'panel') {
   let tree;
   const history = [];
   globalThis.__lunabox_commitTree = (_, version, json, error) => {
@@ -178,16 +190,19 @@ function mountPanel(f) {
   };
   const dispatch = (node, event, value) => {
     assert.ok(node?.on?.[event]);
-    globalThis.__lunabox_ui_dispatch('panel', 0, node.on[event], JSON.stringify(value));
+    globalThis.__lunabox_ui_dispatch(id, 0, node.on[event], JSON.stringify(value));
   };
-  const row = key => findNode(tree, n => n.k === key);
+  const row = (key, scope = tree) => findNode(scope, n => n.k === key);
   const button = (label, scope = tree) => findNode(scope, n => n.t === 'Button' && n.p?.label === en[label]);
-  globalThis.__lunabox_ui_mount('panel', f.slot.render, JSON.stringify({ gameId: 'g1' }));
+  globalThis.__lunabox_ui_mount(id, slot.render, JSON.stringify(props));
   return { row, button, dispatch, history, get tree() { return tree; }, close() {
-    globalThis.__lunabox_ui_unmount('panel');
+    globalThis.__lunabox_ui_unmount(id);
     delete globalThis.__lunabox_commitTree;
   } };
 }
+
+const mountPanel = f => mountSlot(f.slot, { gameId: 'g1' }, 'panel');
+const mountSettings = f => mountSlot(f.settingsSlot, {}, 'settings');
 
 test('slot persists edits, selects per-slot fonts, handles failure and discards a choice after reset', async () => {
   const f = fixture();
@@ -195,9 +210,10 @@ test('slot persists edits, selects per-slot fonts, handles failure and discards 
   const { row, button, dispatch } = panel;
   try {
     await tick();
-    // Ready runtime hides top runtime banner and exposes updateRuntime in footer.
-    assert.equal(row('runtime-banner'), undefined);
-    assert.ok(button('updateRuntime'));
+    // Runtime download/update lives in plugin settings, not the game launch panel.
+    assert.equal(row('runtime-notice'), undefined);
+    assert.equal(button('updateRuntime'), undefined);
+    assert.equal(button('installRuntime'), undefined);
     assert.equal(row('cdromE'), undefined);
     dispatch(row('codepage').c[1], 'change', '936');
     dispatch(row('upscaler').c[1], 'change', 'k7');
@@ -239,14 +255,35 @@ test('slot persists edits, selects per-slot fonts, handles failure and discards 
     assert.ok(f.data.has('game:other'));
     assert.equal(f.calls.length, prevExec);
 
-    // Missing runtime brings back the top runtime banner with warning badges.
+    // Missing runtime shows a read-only warning notice without install/update buttons.
     f.cfg = { playerPath: '/missing', wineDistPath: '/missing' };
     f.files.clear();
     f.configChanged();
     await tick();
-    const banner = row('runtime-banner');
-    assert.ok(banner);
-    assert.deepEqual(banner.c[0].c.map(n => n.p.tone), ['warning', 'warning']);
+    const notice = row('runtime-notice');
+    assert.ok(notice);
+    assert.deepEqual(row('runtime-badges', notice).c.map(n => n.p.tone), ['warning', 'warning']);
+    assert.equal(button('installRuntime'), undefined);
+    assert.equal(button('updateRuntime'), undefined);
+  } finally {
+    panel.close();
+  }
+});
+
+test('plugin settings always displays runtime status badges when ready or missing', async () => {
+  const f = fixture();
+  const panel = mountSettings(f);
+  try {
+    await tick();
+    assert.deepEqual(panel.row('runtime-badges').c.map(n => n.p.tone), ['success', 'success']);
+    assert.equal(panel.button('updateRuntime').p.variant, 'secondary');
+
+    f.cfg = { playerPath: '/missing', wineDistPath: '/missing' };
+    f.files.clear();
+    f.configChanged();
+    await tick();
+    assert.deepEqual(panel.row('runtime-badges').c.map(n => n.p.tone), ['warning', 'warning']);
+    assert.equal(panel.button('installRuntime').p.variant, 'primary');
   } finally {
     panel.close();
   }
@@ -401,7 +438,7 @@ test('managed paths take priority over the bundled player and Hitode.app', async
 test('settings install shows progress and version, then updates just the changed or missing component', async t => {
   const f = releaseFixture(t, { binary: 'bin/player', directory: 'wine11-sse-strip' });
   f.cfg = { manifestUrl: mirror + manifestUrl, mirrorPrefix: mirror + '/' };
-  const panel = mountPanel(f);
+  const panel = mountSettings(f);
   t.after(panel.close);
   await tick();
 
@@ -413,6 +450,7 @@ test('settings install shows progress and version, then updates just the changed
     await tick();
   }
 
+  assert.deepEqual(panel.row('runtime-badges').c.map(n => n.p.tone), ['warning', 'warning']);
   await press('installRuntime');
   assert.deepEqual(f.requests, [mirror + manifestUrl]); // Already mirrored manifest.
   assert.deepEqual(f.downloads, [mirror + playerUrl, mirror + wineUrl]);
@@ -421,6 +459,8 @@ test('settings install shows progress and version, then updates just the changed
       findNode(tree, n => n.t === 'Text' && n.p?.text === en[key]) &&
       findNode(tree, n => n.t === 'Button' && n.p?.loading)), key);
   }
+  // Status badges and installed version remain visible after installation completes.
+  assert.deepEqual(panel.row('runtime-badges').c.map(n => n.p.tone), ['success', 'success', undefined]);
   const versionBadge = findNode(panel.tree, n => n.t === 'Badge' && n.p?.label === 'Runtime · v1');
   assert.ok(versionBadge);
   assert.deepEqual(f.lastToast, { type: 'success', msg: 'Hitode runtime v1 is ready.' });
@@ -484,7 +524,7 @@ test('failed replacement restores the working pair and surfaces the command erro
   const f = releaseFixture(t);
   await f.plan();
   const saved = f.metadata();
-  const panel = mountPanel(f);
+  const panel = mountSettings(f);
   t.after(panel.close);
   await tick();
   f.pack('wine', 'new wine');
