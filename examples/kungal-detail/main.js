@@ -1,4 +1,4 @@
-// lunabox-plugins/examples/kungal-detail/src/format.ts
+// LunaBox-plugins/examples/kungal-detail/src/format.ts
 var SITE_BASE = "https://www.kungal.com";
 function normalizeText(s) {
   return String(s || "").toLowerCase().replace(/[\s　\-_~～·•・:：!！?？.,，。'"`「」『』【】()（）\[\]]+/g, "");
@@ -289,7 +289,7 @@ function isSensitive(img, blurSuggestive) {
   return s === "explicit" || blurSuggestive && s === "suggestive";
 }
 
-// lunabox-plugins/examples/kungal-detail/src/api.ts
+// LunaBox-plugins/examples/kungal-detail/src/api.ts
 var API_BASE = "https://api.nextmoe.dev/v2";
 var DETAIL_INCLUDE = "credits,characters,screenshots,popularity,playtimes";
 var NextMoeError = class extends Error {
@@ -455,10 +455,10 @@ function createNextMoeApi(ctx) {
   return { fetchWork, matchGame, searchWorks, listSeriesWorks, listWalkthroughs, fetchWalkthrough };
 }
 
-// lunabox-plugins/examples/kungal-detail/src/components/CharactersTab.tsx
+// LunaBox-plugins/examples/kungal-detail/src/components/CharactersTab.tsx
 import { Column as Column2, Grid, Image, Row as Row2, Text as Text2, useEffect, useState } from "lunabox";
 
-// lunabox-plugins/examples/kungal-detail/src/components/common.tsx
+// LunaBox-plugins/examples/kungal-detail/src/components/common.tsx
 import { Box, Button, Column, Empty, Row, Skeleton, Text } from "lunabox";
 import { jsx, jsxs } from "lunabox/jsx-runtime";
 function SectionTitle({ k, title, extra }) {
@@ -559,7 +559,7 @@ function StatusView({
   ] });
 }
 
-// lunabox-plugins/examples/kungal-detail/src/components/CharactersTab.tsx
+// LunaBox-plugins/examples/kungal-detail/src/components/CharactersTab.tsx
 import { jsx as jsx2, jsxs as jsxs2 } from "lunabox/jsx-runtime";
 var SPOILER_RANK = { none: 0, minor: 1, major: 2 };
 var CHAR_COLS = 5;
@@ -664,7 +664,7 @@ function createCharactersTab(ctx, store) {
   };
 }
 
-// lunabox-plugins/examples/kungal-detail/src/components/DetailAside.tsx
+// LunaBox-plugins/examples/kungal-detail/src/components/DetailAside.tsx
 import { Box as Box2, Column as Column3, Divider, Icon, Image as Image2, Row as Row3, Skeleton as Skeleton2, Text as Text3, useEffect as useEffect2, useState as useState2 } from "lunabox";
 import { Fragment, jsx as jsx3, jsxs as jsxs3 } from "lunabox/jsx-runtime";
 var TAG_PREVIEW = 24;
@@ -779,7 +779,7 @@ function createDetailAside(ctx, store) {
   };
 }
 
-// lunabox-plugins/examples/kungal-detail/src/components/GalleryTab.tsx
+// LunaBox-plugins/examples/kungal-detail/src/components/GalleryTab.tsx
 import { Button as Button2, Column as Column4, Grid as Grid2, Image as Image3, Text as Text4, useEffect as useEffect3, useState as useState3 } from "lunabox";
 import { jsx as jsx4, jsxs as jsxs4 } from "lunabox/jsx-runtime";
 var SHOT_COLS = 3;
@@ -878,7 +878,7 @@ function createGalleryTab(store) {
   };
 }
 
-// lunabox-plugins/examples/kungal-detail/src/components/HeaderCard.tsx
+// LunaBox-plugins/examples/kungal-detail/src/components/HeaderCard.tsx
 import { Badge, Box as Box3, Column as Column5, Icon as Icon2, IconButton, NativeSlot, Row as Row4, Skeleton as Skeleton3, Text as Text5 } from "lunabox";
 import { jsx as jsx5, jsxs as jsxs5 } from "lunabox/jsx-runtime";
 var COVER_W = 200;
@@ -1043,7 +1043,7 @@ function createHeaderCard(ctx, store) {
   };
 }
 
-// lunabox-plugins/examples/kungal-detail/src/components/IntroTab.tsx
+// LunaBox-plugins/examples/kungal-detail/src/components/IntroTab.tsx
 import { Column as Column6, Divider as Divider2, NativeSlot as NativeSlot2, Row as Row5, Box as Box4, Text as Text6, useEffect as useEffect4, useState as useState4 } from "lunabox";
 import { jsx as jsx6, jsxs as jsxs6 } from "lunabox/jsx-runtime";
 var INTRO_PREVIEW = 320;
@@ -1167,7 +1167,7 @@ function createIntroTab(ctx, store) {
   };
 }
 
-// lunabox-plugins/examples/kungal-detail/src/components/RelationsTab.tsx
+// LunaBox-plugins/examples/kungal-detail/src/components/RelationsTab.tsx
 import { Column as Column7, Grid as Grid3, Image as Image4, Spacer, Text as Text7 } from "lunabox";
 import { jsx as jsx7, jsxs as jsxs7 } from "lunabox/jsx-runtime";
 var MEDIUM_LABEL = {
@@ -1262,13 +1262,13 @@ function createRelationsTab(ctx, store) {
   };
 }
 
-// lunabox-plugins/examples/kungal-detail/src/components/WalkthroughTab.tsx
+// LunaBox-plugins/examples/kungal-detail/src/components/WalkthroughTab.tsx
 import { Badge as Badge3, Box as Box6, Button as Button4, Collapsible, Column as Column9, Empty as Empty2, Icon as Icon4, IconButton as IconButton3, Image as Image5, Row as Row7, Skeleton as Skeleton4, Switch, Text as Text9, useEffect as useEffect6, useState as useState6 } from "lunabox";
 
-// lunabox-plugins/examples/kungal-detail/src/components/WalkthroughFlowchart.tsx
+// LunaBox-plugins/examples/kungal-detail/src/components/WalkthroughFlowchart.tsx
 import { Badge as Badge2, Box as Box5, Button as Button3, Column as Column8, Divider as Divider3, Icon as Icon3, IconButton as IconButton2, Row as Row6, ScrollArea, Stack, Text as Text8, useEffect as useEffect5, useState as useState5 } from "lunabox";
 
-// lunabox-plugins/examples/kungal-detail/src/components/walkthroughModel.ts
+// LunaBox-plugins/examples/kungal-detail/src/components/walkthroughModel.ts
 var COMMON_ROUTE_KEY = "__common__";
 var ALL_SECTIONS_KEY = "__all__";
 var ZH_ORDER = ["zh-Hans", "zh-Hant"];
@@ -1676,7 +1676,7 @@ function buildFlowGraph(wt, index, routeKey, langMode) {
   return { nodes, edges, nodeMap, edgeMap, width: totalW, height: totalH };
 }
 
-// lunabox-plugins/examples/kungal-detail/src/components/WalkthroughFlowchart.tsx
+// LunaBox-plugins/examples/kungal-detail/src/components/WalkthroughFlowchart.tsx
 import { jsx as jsx8, jsxs as jsxs8 } from "lunabox/jsx-runtime";
 var CANVAS_H = 480;
 var DEFAULT_VIEW_W = 520;
@@ -2267,7 +2267,7 @@ function WalkthroughFlowchart({
   );
 }
 
-// lunabox-plugins/examples/kungal-detail/src/components/WalkthroughTab.tsx
+// LunaBox-plugins/examples/kungal-detail/src/components/WalkthroughTab.tsx
 import { jsx as jsx9, jsxs as jsxs9 } from "lunabox/jsx-runtime";
 var STEP_PAGE_SIZE = 60;
 var FLOW_CHAR_CARD_W = 108;
@@ -3139,7 +3139,7 @@ function createWalkthroughTab(ctx, store) {
   };
 }
 
-// lunabox-plugins/examples/kungal-detail/src/db.ts
+// LunaBox-plugins/examples/kungal-detail/src/db.ts
 function createCacheDB(ctx) {
   let ready = null;
   function ensure() {
@@ -3225,7 +3225,7 @@ function createCacheDB(ctx) {
   return { readCache, writeCache, readBinding, writeBinding, deleteBinding };
 }
 
-// lunabox-plugins/examples/kungal-detail/src/store.ts
+// LunaBox-plugins/examples/kungal-detail/src/store.ts
 import { useEffect as useEffect7, useState as useState7 } from "lunabox";
 var NEGATIVE_CACHE_MS = 6 * 60 * 60 * 1e3;
 function emptyEntry() {
@@ -3590,11 +3590,10 @@ function createDetailStore(ctx, db, api) {
   };
 }
 
-// lunabox-plugins/examples/kungal-detail/src/index.tsx
+// LunaBox-plugins/examples/kungal-detail/src/index.tsx
 function apply(ctx) {
   ctx.config.define({
     title: "\u9CB2 Galgame \u8BE6\u60C5\u9875",
-    description: "\u7528\u9CB2 Galgame\uFF08NextMoe \u5F00\u653E API\uFF09\u7684\u6570\u636E\u91CD\u505A\u6E38\u620F\u8BE6\u60C5\u9875\uFF0C\u63A5\u53E3\u6570\u636E\u7F13\u5B58\u5728\u63D2\u4EF6\u81EA\u5DF1\u7684 SQLite \u91CC\u3002",
     icon: "information-outline",
     fields: [
       {

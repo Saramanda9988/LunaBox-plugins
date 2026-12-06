@@ -1,6 +1,6 @@
 import type { Context, Game } from 'lunabox';
 import { pickBestSearchHit } from './format';
-import type { HikarinagiGalgameDetail, HikarinagiSearchHit, PluginConfig } from './types';
+import type { HikarinagiGalgameDetail, HikarinagiSearchHit } from './types';
 
 const API_BASE = 'https://api.hikarinagi.org/v3';
 
@@ -13,9 +13,6 @@ interface ApiEnvelope<T> {
 
 export function createHikarinagiApi(ctx: Context) {
   async function resolveToken(): Promise<string> {
-    const cfg = (ctx.config.get<PluginConfig>() || {}) as PluginConfig;
-    const custom = String(cfg.accessToken || '').trim();
-    if (custom) return custom;
     const token = await ctx.metadata.getAuthToken('hikarinagi');
     return String(token || '').trim();
   }
@@ -23,7 +20,7 @@ export function createHikarinagiApi(ctx: Context) {
   async function apiGet<T>(path: string): Promise<T> {
     const token = await resolveToken();
     if (!token) {
-      throw new Error('未获取到 Hikarinagi 访问令牌，请先在设置中登录 Hikarinagi 或填写自定义 Token');
+      throw new Error('未获取到 Hikarinagi 访问令牌，请先在设置中登录 Hikarinagi');
     }
     const resp = await fetch(`${API_BASE}${path}`, {
       method: 'GET',

@@ -137,7 +137,6 @@ export function isMediaSensitive(item: HikarinagiMedia | null | undefined): bool
 
 export function pickBestLogo(
   logos: HikarinagiLogo[] | undefined,
-  preferredLang: string,
   appLang: string
 ): HikarinagiLogo | null {
   if (!Array.isArray(logos) || logos.length === 0) return null;
@@ -145,21 +144,13 @@ export function pickBestLogo(
   if (valid.length === 0) return null;
 
   let order: string[];
-  if (preferredLang === 'zh') {
-    order = ['zh-hans', 'zh-cn', 'zh', 'zh-hant', 'zh-tw', 'ja', 'en'];
-  } else if (preferredLang === 'ja') {
+  const langLower = String(appLang || 'zh-CN').toLowerCase();
+  if (langLower.startsWith('ja')) {
     order = ['ja', 'jp', 'zh-hans', 'zh-cn', 'zh', 'en'];
-  } else if (preferredLang === 'en') {
+  } else if (langLower.startsWith('en')) {
     order = ['en', 'en-us', 'ja', 'zh-hans', 'zh'];
   } else {
-    const langLower = String(appLang || 'zh-CN').toLowerCase();
-    if (langLower.startsWith('ja')) {
-      order = ['ja', 'jp', 'zh-hans', 'zh-cn', 'zh', 'en'];
-    } else if (langLower.startsWith('en')) {
-      order = ['en', 'en-us', 'ja', 'zh-hans', 'zh'];
-    } else {
-      order = ['zh-hans', 'zh-cn', 'zh', 'zh-hant', 'zh-tw', 'ja', 'en'];
-    }
+    order = ['zh-hans', 'zh-cn', 'zh', 'zh-hant', 'zh-tw', 'ja', 'en'];
   }
 
   for (const target of order) {

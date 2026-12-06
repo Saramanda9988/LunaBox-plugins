@@ -10,7 +10,6 @@ import { createDetailStore } from './store';
 export function apply(ctx: Context) {
   ctx.config.define({
     title: 'Hikarinagi 详情页重构',
-    description: '使用 Hikarinagi Galgame 详情接口重构游戏详情页，并借助独立 SQLite 缓存接口数据。',
     icon: 'image-search-outline',
     fields: [
       {
@@ -32,18 +31,6 @@ export function apply(ctx: Context) {
         default: true,
       },
       {
-        key: 'preferredLogoLang',
-        type: 'enum',
-        label: '优先徽标语言',
-        default: 'auto',
-        options: [
-          { value: 'auto', label: '跟随应用语言' },
-          { value: 'zh', label: '优先中文徽标' },
-          { value: 'ja', label: '优先日文徽标' },
-          { value: 'en', label: '优先英文徽标' },
-        ],
-      },
-      {
         key: 'heroHeight',
         type: 'number',
         label: '头图区域高度（px）',
@@ -59,13 +46,6 @@ export function apply(ctx: Context) {
         label: '模糊头图背景',
         description: '默认清晰展示原始高清头图；开启后对所有头图施加高斯模糊。',
         default: false,
-      },
-      {
-        key: 'accessToken',
-        type: 'secret',
-        label: '自定义 Hikarinagi Token（可选）',
-        description: '留空时自动使用 LunaBox 已登录账号或应用内置的 Hikarinagi 访问令牌。',
-        default: '',
       },
     ],
   });

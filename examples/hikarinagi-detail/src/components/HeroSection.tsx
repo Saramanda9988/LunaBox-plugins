@@ -52,7 +52,7 @@ export function createHeroSection(ctx: Context, store: DetailStore) {
     }, [activeBannerUrl]);
 
     const logo = detail
-      ? pickBestLogo(detail.logos, cfg.preferredLogoLang || 'auto', ctx.i18n.getLanguage())
+      ? pickBestLogo(detail.logos, ctx.i18n.getLanguage())
       : null;
     const { title, subtitle } = getPrimaryAndSubTitle(detail, game);
 

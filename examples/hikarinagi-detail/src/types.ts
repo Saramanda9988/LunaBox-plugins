@@ -96,10 +96,8 @@ export interface HikarinagiSearchHit {
 export interface PluginConfig {
   cacheTtlHours?: number;
   autoSearch?: boolean;
-  preferredLogoLang?: 'auto' | 'zh' | 'ja' | 'en';
   heroHeight?: number;
   blurHeroBanner?: boolean;
-  accessToken?: string;
 }
 
 export type DetailLoadStatus = 'idle' | 'loading' | 'ready' | 'unmatched' | 'error';

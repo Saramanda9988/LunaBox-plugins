@@ -13,7 +13,6 @@ import { createDetailStore } from './store';
 export function apply(ctx: Context) {
   ctx.config.define({
     title: '鲲 Galgame 详情页',
-    description: '用鲲 Galgame（NextMoe 开放 API）的数据重做游戏详情页，接口数据缓存在插件自己的 SQLite 里。',
     icon: 'information-outline',
     fields: [
       {

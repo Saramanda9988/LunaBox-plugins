@@ -101,26 +101,18 @@ function isMediaSensitive(item) {
   if (!item) return false;
   return Number(item.sexual || 0) > 0 || Number(item.violence || 0) > 0;
 }
-function pickBestLogo(logos, preferredLang, appLang) {
+function pickBestLogo(logos, appLang) {
   if (!Array.isArray(logos) || logos.length === 0) return null;
   const valid = logos.filter((l) => l && l.url);
   if (valid.length === 0) return null;
   let order;
-  if (preferredLang === "zh") {
-    order = ["zh-hans", "zh-cn", "zh", "zh-hant", "zh-tw", "ja", "en"];
-  } else if (preferredLang === "ja") {
+  const langLower = String(appLang || "zh-CN").toLowerCase();
+  if (langLower.startsWith("ja")) {
     order = ["ja", "jp", "zh-hans", "zh-cn", "zh", "en"];
-  } else if (preferredLang === "en") {
+  } else if (langLower.startsWith("en")) {
     order = ["en", "en-us", "ja", "zh-hans", "zh"];
   } else {
-    const langLower = String(appLang || "zh-CN").toLowerCase();
-    if (langLower.startsWith("ja")) {
-      order = ["ja", "jp", "zh-hans", "zh-cn", "zh", "en"];
-    } else if (langLower.startsWith("en")) {
-      order = ["en", "en-us", "ja", "zh-hans", "zh"];
-    } else {
-      order = ["zh-hans", "zh-cn", "zh", "zh-hant", "zh-tw", "ja", "en"];
-    }
+    order = ["zh-hans", "zh-cn", "zh", "zh-hant", "zh-tw", "ja", "en"];
   }
   for (const target of order) {
     const hit = valid.find((l) => {
@@ -239,16 +231,13 @@ function getPrimaryAndSubTitle(detail, game) {
 var API_BASE = "https://api.hikarinagi.org/v3";
 function createHikarinagiApi(ctx) {
   async function resolveToken() {
-    const cfg = ctx.config.get() || {};
-    const custom = String(cfg.accessToken || "").trim();
-    if (custom) return custom;
     const token = await ctx.metadata.getAuthToken("hikarinagi");
     return String(token || "").trim();
   }
   async function apiGet(path) {
     const token = await resolveToken();
     if (!token) {
-      throw new Error("\u672A\u83B7\u53D6\u5230 Hikarinagi \u8BBF\u95EE\u4EE4\u724C\uFF0C\u8BF7\u5148\u5728\u8BBE\u7F6E\u4E2D\u767B\u5F55 Hikarinagi \u6216\u586B\u5199\u81EA\u5B9A\u4E49 Token");
+      throw new Error("\u672A\u83B7\u53D6\u5230 Hikarinagi \u8BBF\u95EE\u4EE4\u724C\uFF0C\u8BF7\u5148\u5728\u8BBE\u7F6E\u4E2D\u767B\u5F55 Hikarinagi");
     }
     const resp = await fetch(`${API_BASE}${path}`, {
       method: "GET",
@@ -583,7 +572,7 @@ function createHeroSection(ctx, store) {
         prevBannerRef.current = activeBannerUrl;
       }
     }, [activeBannerUrl]);
-    const logo = detail ? pickBestLogo(detail.logos, cfg.preferredLogoLang || "auto", ctx.i18n.getLanguage()) : null;
+    const logo = detail ? pickBestLogo(detail.logos, ctx.i18n.getLanguage()) : null;
     const { title, subtitle } = getPrimaryAndSubTitle(detail, game);
     const meta = [];
     const dev = detail?.developer || game?.company || "";
@@ -1184,7 +1173,6 @@ function createDetailStore(ctx, db, api) {
       void loadGame(game, { force: false });
       return unsub;
     }, [gameId, sig]);
-    void configVersion;
     return getEntry(gameId);
   }
   return {
@@ -1198,7 +1186,6 @@ function createDetailStore(ctx, db, api) {
 function apply(ctx) {
   ctx.config.define({
     title: "Hikarinagi \u8BE6\u60C5\u9875\u91CD\u6784",
-    description: "\u4F7F\u7528 Hikarinagi Galgame \u8BE6\u60C5\u63A5\u53E3\u91CD\u6784\u6E38\u620F\u8BE6\u60C5\u9875\uFF0C\u5E76\u501F\u52A9\u72EC\u7ACB SQLite \u7F13\u5B58\u63A5\u53E3\u6570\u636E\u3002",
     icon: "image-search-outline",
     fields: [
       {
@@ -1219,18 +1206,6 @@ function apply(ctx) {
         default: true
       },
       {
-        key: "preferredLogoLang",
-        type: "enum",
-        label: "\u4F18\u5148\u5FBD\u6807\u8BED\u8A00",
-        default: "auto",
-        options: [
-          { value: "auto", label: "\u8DDF\u968F\u5E94\u7528\u8BED\u8A00" },
-          { value: "zh", label: "\u4F18\u5148\u4E2D\u6587\u5FBD\u6807" },
-          { value: "ja", label: "\u4F18\u5148\u65E5\u6587\u5FBD\u6807" },
-          { value: "en", label: "\u4F18\u5148\u82F1\u6587\u5FBD\u6807" }
-        ]
-      },
-      {
         key: "heroHeight",
         type: "number",
         label: "\u5934\u56FE\u533A\u57DF\u9AD8\u5EA6\uFF08px\uFF09",
@@ -1246,13 +1221,6 @@ function apply(ctx) {
         label: "\u6A21\u7CCA\u5934\u56FE\u80CC\u666F",
         description: "\u9ED8\u8BA4\u6E05\u6670\u5C55\u793A\u539F\u59CB\u9AD8\u6E05\u5934\u56FE\uFF1B\u5F00\u542F\u540E\u5BF9\u6240\u6709\u5934\u56FE\u65BD\u52A0\u9AD8\u65AF\u6A21\u7CCA\u3002",
         default: false
-      },
-      {
-        key: "accessToken",
-        type: "secret",
-        label: "\u81EA\u5B9A\u4E49 Hikarinagi Token\uFF08\u53EF\u9009\uFF09",
-        description: "\u7559\u7A7A\u65F6\u81EA\u52A8\u4F7F\u7528 LunaBox \u5DF2\u767B\u5F55\u8D26\u53F7\u6216\u5E94\u7528\u5185\u7F6E\u7684 Hikarinagi \u8BBF\u95EE\u4EE4\u724C\u3002",
-        default: ""
       }
     ]
   });
