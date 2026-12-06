@@ -16,6 +16,18 @@ export interface UIToolCall {
   status: ToolStatus;
   result?: string;
   durationMs?: number;
+  startedAt?: number;
+  /** 命令类工具的退出码（非 0 时在工具行尾部展示胶囊徽标） */
+  exitCode?: number;
+}
+
+export interface TurnUsage {
+  input: number;
+  output: number;
+  cacheRead: number;
+  cacheWrite: number;
+  /** 最后一步请求占用的上下文 token 估算 */
+  lastInput: number;
 }
 
 export type UIBlock =
@@ -28,8 +40,11 @@ export interface UIMessage {
   role: 'user' | 'assistant';
   blocks: UIBlock[];
   error?: string;
+  stopped?: boolean;
   streaming?: boolean;
   at: number;
+  completedAt?: number;
+  usage?: TurnUsage;
 }
 
 interface StoredSession {
@@ -49,12 +64,23 @@ export interface SessionMeta {
   updatedAt: number;
 }
 
+export interface SessionStats {
+  turns: number;
+  steps: number;
+  totalTokens: number;
+  totalInput: number;
+  cacheRead: number;
+  lastContextTokens: number;
+  contextWindow: number;
+}
+
 export interface ChatSnapshot {
   sessions: SessionMeta[];
   activeId: string;
   messages: UIMessage[];
   running: boolean;
   settings: AgentSettings;
+  stats: SessionStats;
   /** 输入框内容（侧边栏页与抽屉共用） */
   draft: string;
   /** 每次发送后递增，用来重建输入框（清空宿主侧保存的输入状态） */
@@ -97,6 +123,52 @@ function contentText(content: unknown): string {
     .map((c: any) => (c?.type === 'text' ? c.text : c?.type === 'image' ? '[图片]' : ''))
     .filter(Boolean)
     .join('\n');
+}
+
+function extractExitCode(details: unknown, resultText: string): number | undefined {
+  if (details && typeof details === 'object' && typeof (details as any).code === 'number') {
+    return (details as any).code;
+  }
+  try {
+    const parsed = JSON.parse(resultText);
+    if (parsed && typeof parsed === 'object' && typeof parsed.code === 'number') return parsed.code;
+  } catch {
+    /* ignore */
+  }
+  return undefined;
+}
+
+function computeStats(messages: UIMessage[]): SessionStats {
+  let turns = 0;
+  let steps = 0;
+  let totalInput = 0;
+  let totalOutput = 0;
+  let cacheRead = 0;
+  let lastContextTokens = 0;
+  for (const m of messages) {
+    if (m.role !== 'assistant') continue;
+    turns++;
+    let msgSteps = 0;
+    for (const b of m.blocks) {
+      if (b.kind === 'tool' || (b.kind === 'thinking' && b.text.trim())) msgSteps++;
+    }
+    steps += Math.max(1, msgSteps);
+    if (m.usage) {
+      totalInput += (m.usage.input || 0) + (m.usage.cacheRead || 0) + (m.usage.cacheWrite || 0);
+      totalOutput += m.usage.output || 0;
+      cacheRead += m.usage.cacheRead || 0;
+      if (m.usage.lastInput > 0) lastContextTokens = m.usage.lastInput;
+    }
+  }
+  return {
+    turns,
+    steps,
+    totalTokens: totalInput + totalOutput,
+    totalInput,
+    cacheRead,
+    lastContextTokens,
+    contextWindow: 128000,
+  };
 }
 
 export class ChatStore {
@@ -158,6 +230,7 @@ export class ChatStore {
       messages: active.ui,
       running: !!this.agent,
       settings: this.settings,
+      stats: computeStats(active.ui),
       draft: this.draft,
       inputGen: this.inputGen,
     };
@@ -289,6 +362,7 @@ export class ChatStore {
               icon: iconOf(part.name || ''),
               args: '',
               status: 'streaming',
+              startedAt: Date.now(),
             };
             blockOf.set(idx, reply.blocks.push({ kind: 'tool', call }) - 1);
           } else if (e.type === 'toolcall_delta') {
@@ -317,22 +391,49 @@ export class ChatStore {
         }
         case 'message_end': {
           const m = event.message;
-          if (m?.role === 'assistant' && (m.stopReason === 'error' || m.stopReason === 'aborted')) {
-            reply.error = m.stopReason === 'aborted' ? '已停止' : m.errorMessage || '请求失败';
+          if (m?.role === 'assistant') {
+            if (m.usage && typeof m.usage === 'object') {
+              const u = m.usage;
+              const prev = reply.usage || { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, lastInput: 0 };
+              const stepIn = Number(u.input) || 0;
+              const stepOut = Number(u.output) || 0;
+              const stepCacheR = Number(u.cacheRead) || 0;
+              const stepCacheW = Number(u.cacheWrite) || 0;
+              const stepContext = stepIn + stepCacheR + stepCacheW;
+              reply.usage = {
+                input: prev.input + stepIn,
+                output: prev.output + stepOut,
+                cacheRead: prev.cacheRead + stepCacheR,
+                cacheWrite: prev.cacheWrite + stepCacheW,
+                lastInput: stepContext > 0 ? stepContext : prev.lastInput,
+              };
+            }
+            if (m.stopReason === 'error' || m.stopReason === 'aborted') {
+              reply.stopped = m.stopReason === 'aborted';
+              reply.error = m.stopReason === 'aborted' ? '已停止' : m.errorMessage || '请求失败';
+            }
           }
           break;
         }
         case 'tool_execution_start': {
           const b = toolBlock(event.toolCallId);
-          if (b) b.call.status = 'running';
+          if (b) {
+            b.call.status = 'running';
+            if (!b.call.startedAt) b.call.startedAt = Date.now();
+          }
           break;
         }
         case 'tool_execution_end': {
           const b = toolBlock(event.toolCallId);
           if (b) {
             b.call.status = event.isError ? 'error' : 'done';
-            b.call.result = clip(contentText(event.result?.content) || (event.isError ? '工具执行失败' : '（无输出）'), 4000);
-            b.call.durationMs = event.durationMs;
+            const resText = clip(contentText(event.result?.content) || (event.isError ? '工具执行失败' : '（无输出）'), 4000);
+            b.call.result = resText;
+            b.call.durationMs = event.durationMs ?? (b.call.startedAt ? Date.now() - b.call.startedAt : undefined);
+            if (b.call.name === 'run_command') {
+              const code = extractExitCode(event.result?.details, resText);
+              if (code !== undefined) b.call.exitCode = code;
+            }
           }
           break;
         }
@@ -354,6 +455,7 @@ export class ChatStore {
       }
       if (!reply.error && agent.state.errorMessage) reply.error = agent.state.errorMessage;
       reply.streaming = false;
+      reply.completedAt = Date.now();
       session.messages = agent.state.messages as unknown[];
       session.updatedAt = Date.now();
       this.agent = null;
