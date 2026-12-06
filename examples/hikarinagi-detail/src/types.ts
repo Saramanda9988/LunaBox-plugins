@@ -107,7 +107,7 @@ export type DetailLoadStatus = 'idle' | 'loading' | 'ready' | 'unmatched' | 'err
 export interface DetailEntryState {
   status: DetailLoadStatus;
   hikarinagiId: string;
-  manualBound: boolean;
+  sourceSig: string;
   detail: HikarinagiGalgameDetail | null;
   fetchedAt: number;
   fromCache: boolean;

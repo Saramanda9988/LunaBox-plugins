@@ -26,8 +26,9 @@ export function apply(ctx: Context) {
       {
         key: 'autoSearch',
         type: 'boolean',
-        label: '非 Hikarinagi 来源自动按名称匹配',
-        description: '当游戏来自 VNDB / Bangumi / Steam 等其他元数据来源时，自动搜索并关联 Hikarinagi 条目。',
+        label: '没有 Hikarinagi ID 时按名称匹配',
+        description:
+          '先使用游戏元数据来源中已有的 Hikarinagi ID；没有时再按名称搜索，且要求标题完全一致。',
         default: true,
       },
       {

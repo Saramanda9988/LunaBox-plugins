@@ -28,6 +28,27 @@ export function normalizeText(s: unknown): string {
     .replace(/[\s　\-_~～·•・:：!！?？.,，。'"`「」『』【】()（）\[\]]+/g, '');
 }
 
+/** 游戏自己的 Hikarinagi 来源（默认来源或附加元数据来源） */
+export function directHikarinagiId(game: Game | undefined): string {
+  if (!game) return '';
+  if (String(game.source_type || '').toLowerCase() === 'hikarinagi') {
+    const id = normalizeHikarinagiId(game.source_id);
+    if (id) return id;
+  }
+  for (const s of game.metadata_sources || []) {
+    if (String(s?.source_type || '').toLowerCase() === 'hikarinagi') {
+      const id = normalizeHikarinagiId(s.source_id);
+      if (id) return id;
+    }
+  }
+  return '';
+}
+
+/** 用于检测游戏元数据来源变化的稳定签名 */
+export function sourceSignature(game: Game | undefined): string {
+  return directHikarinagiId(game);
+}
+
 export function formatReleaseDate(detail: HikarinagiGalgameDetail | null | undefined): string {
   if (!detail) return '';
   if (detail.release_date_tbd) {
@@ -208,6 +229,10 @@ export function pickBestBanner(
   };
 }
 
+/**
+ * 从搜索结果中挑选精确匹配：要求标题或副标题规范化后与游戏名称或别名完全一致（避免误配到同名/近似名不同作）；
+ * 存在多条精确命中时，优先选择开发商也匹配的条目。
+ */
 export function pickBestSearchHit(
   items: HikarinagiSearchHit[] | undefined,
   game: Game | undefined
@@ -217,33 +242,35 @@ export function pickBestSearchHit(
   );
   if (hits.length === 0) return null;
 
-  const targetNames = [game?.name, ...(Array.isArray(game?.aliases) ? game!.aliases : [])]
-    .map(normalizeText)
-    .filter(Boolean);
+  const targetNames = new Set(
+    [game?.name, ...(Array.isArray(game?.aliases) ? game!.aliases : [])]
+      .map(normalizeText)
+      .filter(Boolean)
+  );
+  if (targetNames.size === 0) return null;
 
-  for (const h of hits) {
+  const exactHits = hits.filter((h) => {
     const titleNorm = normalizeText(h.title);
     const subNorm = normalizeText(h.subtitle);
-    for (const target of targetNames) {
-      if (target && (titleNorm === target || subNorm === target)) {
-        return h;
-      }
+    return (titleNorm && targetNames.has(titleNorm)) || (subNorm && targetNames.has(subNorm));
+  });
+  if (exactHits.length === 0) return null;
+
+  if (exactHits.length > 1) {
+    const companyNorm = normalizeText(game?.company);
+    if (companyNorm) {
+      const byCompany = exactHits.find((h) => {
+        const devNorm = normalizeText(h.developer);
+        return (
+          Boolean(devNorm) &&
+          (devNorm === companyNorm || devNorm.includes(companyNorm) || companyNorm.includes(devNorm))
+        );
+      });
+      if (byCompany) return byCompany;
     }
   }
 
-  const companyNorm = normalizeText(game?.company);
-  if (companyNorm) {
-    const byCompany = hits.find((h) => {
-      const devNorm = normalizeText(h.developer);
-      return (
-        Boolean(devNorm) &&
-        (devNorm === companyNorm || devNorm.includes(companyNorm) || companyNorm.includes(devNorm))
-      );
-    });
-    if (byCompany) return byCompany;
-  }
-
-  return hits[0];
+  return exactHits[0];
 }
 
 export function buildBangumiUrl(raw: string | number | undefined): string {

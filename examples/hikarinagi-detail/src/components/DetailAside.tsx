@@ -239,7 +239,10 @@ export function createDetailAside(ctx: Context, store: DetailStore) {
           ) : (
             <Column gap="sm" width="full">
               <Text
-                text={state.error || '尚未自动匹配到 Hikarinagi 条目。'}
+                text={
+                  state.error ||
+                  '没有匹配到 Hikarinagi 条目，请在「编辑 → 元数据来源」中添加「Hikarinagi」来源 ID 后重新匹配。'
+                }
                 size="xs"
                 tone={state.status === 'error' ? 'danger' : 'muted'}
               />

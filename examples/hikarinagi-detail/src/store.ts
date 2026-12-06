@@ -2,16 +2,17 @@ import { useEffect, useState } from 'lunabox';
 import type { Context, Game } from 'lunabox';
 import type { HikarinagiApi } from './api';
 import type { CacheDB } from './db';
-import { normalizeHikarinagiId } from './format';
+import { directHikarinagiId, sourceSignature } from './format';
 import type { DetailEntryState, PluginConfig } from './types';
 
+/** 自动匹配失败后多久内不再重试（手动刷新或修改元数据来源不受限） */
 const NEGATIVE_CACHE_MS = 6 * 60 * 60 * 1000;
 
 function createEmptyEntry(): DetailEntryState {
   return {
     status: 'idle',
     hikarinagiId: '',
-    manualBound: false,
+    sourceSig: '',
     detail: null,
     fetchedAt: 0,
     fromCache: false,
@@ -86,108 +87,75 @@ export function createDetailStore(ctx: Context, db: CacheDB, api: HikarinagiApi)
 
   async function resolveHikarinagiIdForGame(
     game: Game,
-    forceSearch: boolean
-  ): Promise<{ hikarinagiId: string; manualBound: boolean }> {
+    opts: { skipCache: boolean; allowSearch: boolean }
+  ): Promise<string> {
+    // 1. 游戏元数据来源里直接配置了「Hikarinagi」（默认来源或附加来源）：始终以此为准
+    const direct = directHikarinagiId(game);
+    if (direct) return direct;
+
     const localId = String(game.id);
     const binding = await db.readBinding(localId);
 
-    // 1. 手动绑定优先级最高
-    if (binding && binding.manual && binding.hikarinagiId) {
-      return { hikarinagiId: binding.hikarinagiId, manualBound: true };
+    // 2. 之前自动匹配的结果（含 6 小时负缓存）；来源变化或强制刷新时跳过
+    if (binding && !opts.skipCache) {
+      if (binding.hikarinagiId) return binding.hikarinagiId;
+      if (Date.now() - binding.updatedAt < NEGATIVE_CACHE_MS) return '';
     }
 
-    // 2. 游戏自身元数据来源就是 Hikarinagi
-    if (String(game.source_type || '').toLowerCase() === 'hikarinagi') {
-      const directId = normalizeHikarinagiId(game.source_id);
-      if (directId) {
-        return { hikarinagiId: directId, manualBound: false };
-      }
-    }
-
-    // 3. 已保存的自动匹配结果（含 6 小时负缓存）
-    if (binding && !forceSearch) {
-      if (binding.hikarinagiId) {
-        return { hikarinagiId: binding.hikarinagiId, manualBound: false };
-      }
-      if (Date.now() - binding.updatedAt < NEGATIVE_CACHE_MS) {
-        return { hikarinagiId: '', manualBound: false };
-      }
-    }
-
-    // 4. 自动搜索匹配
-    if (getConfig().autoSearch === false && !forceSearch) {
-      return { hikarinagiId: '', manualBound: false };
-    }
+    // 3. 按名称精确搜索匹配（受 autoSearch 设置控制，手动刷新时总是尝试）
+    if (!opts.allowSearch) return '';
 
     const found = await api.searchGalgameId(game);
-    if (found && found.hikarinagiId) {
-      await db.writeBinding(localId, found.hikarinagiId, false, found.matchedTitle);
-      return { hikarinagiId: found.hikarinagiId, manualBound: false };
-    }
-
-    await db.writeBinding(localId, '', false, '');
-    return { hikarinagiId: '', manualBound: false };
+    await db.writeBinding(localId, found?.hikarinagiId || '', false, found?.matchedTitle || '');
+    return found?.hikarinagiId || '';
   }
 
-  function loadGame(
-    game: Game | undefined,
-    opts?: { force?: boolean; bindId?: string }
-  ): Promise<void> {
+  function loadGame(game: Game | undefined, opts?: { force?: boolean }): Promise<void> {
     if (!game || !game.id) return Promise.resolve();
     const gameId = String(game.id);
     const force = Boolean(opts?.force);
-    const explicitId = opts?.bindId ? normalizeHikarinagiId(opts.bindId) : '';
-
-    if (!force && !explicitId && inflight.has(gameId)) {
-      return inflight.get(gameId)!;
-    }
-
+    const sig = sourceSignature(game);
     const current = getEntry(gameId);
-    if (!force && !explicitId && current.status === 'ready' && current.detail) {
-      const age = Date.now() - Number(current.fetchedAt || 0);
-      if (age < getCacheTtlMs()) {
-        return Promise.resolve();
+    const sourceChanged = current.status !== 'idle' && current.sourceSig !== sig;
+
+    if (!force && !sourceChanged) {
+      const running = inflight.get(gameId);
+      if (running) return running;
+      if (current.status === 'unmatched') return Promise.resolve();
+      if (current.status === 'ready' && current.detail) {
+        const age = Date.now() - Number(current.fetchedAt || 0);
+        if (age < getCacheTtlMs()) {
+          return Promise.resolve();
+        }
       }
     }
 
+    const skipCache = force || sourceChanged;
+    const allowSearch = force || getConfig().autoSearch !== false;
+
     let task!: Promise<void>;
     task = (async () => {
+      const latestBefore = getEntry(gameId);
       try {
-        let hikarinagiId = explicitId;
-        let manualBound = Boolean(explicitId);
+        setEntry(gameId, {
+          status: latestBefore.detail && !sourceChanged ? latestBefore.status : 'loading',
+          sourceSig: sig,
+          refreshing: Boolean(latestBefore.detail && !sourceChanged),
+          error: '',
+        });
 
-        if (explicitId) {
-          setEntry(gameId, {
-            refreshing: true,
-            error: '',
-            status: current.detail ? current.status : 'loading',
-          });
-        } else {
-          setEntry(gameId, {
-            status: current.detail ? current.status : 'loading',
-            refreshing: Boolean(current.detail),
-            error: '',
-          });
-          const resolved = await resolveHikarinagiIdForGame(game, force);
-          hikarinagiId = resolved.hikarinagiId;
-          manualBound = resolved.manualBound;
-        }
+        const hikarinagiId = await resolveHikarinagiIdForGame(game, { skipCache, allowSearch });
 
         if (!hikarinagiId) {
           setEntry(gameId, {
+            ...createEmptyEntry(),
             status: 'unmatched',
-            hikarinagiId: '',
-            manualBound: false,
-            detail: null,
-            fetchedAt: 0,
-            fromCache: false,
-            refreshing: false,
-            error: '',
+            sourceSig: sig,
           });
           return;
         }
 
-        // 先读取 SQLite 缓存：有缓存先立即渲染，过期再静默回源
+        // 先读取 SQLite 缓存：有缓存先立即渲染，过期或强制刷新时再静默回源
         const cached = await db.readCachedDetail(hikarinagiId);
         const ttlMs = getCacheTtlMs();
         const cacheFresh = Boolean(cached?.detail && Date.now() - cached.fetchedAt < ttlMs);
@@ -196,17 +164,13 @@ export function createDetailStore(ctx: Context, db: CacheDB, api: HikarinagiApi)
           setEntry(gameId, {
             status: 'ready',
             hikarinagiId,
-            manualBound,
+            sourceSig: sig,
             detail: cached.detail,
             fetchedAt: cached.fetchedAt,
             fromCache: true,
             refreshing: force || !cacheFresh,
             error: '',
           });
-          if (explicitId) {
-            const title = cached.detail.trans_title || cached.detail.origin_title || '';
-            await db.writeBinding(gameId, hikarinagiId, true, title);
-          }
           if (!force && cacheFresh) {
             return;
           }
@@ -214,33 +178,35 @@ export function createDetailStore(ctx: Context, db: CacheDB, api: HikarinagiApi)
 
         const fresh = await api.fetchGalgameDetail(hikarinagiId);
         const fetchedAt = await db.writeCachedDetail(hikarinagiId, fresh);
-        if (explicitId) {
-          const title = fresh.trans_title || fresh.origin_title || '';
-          await db.writeBinding(gameId, hikarinagiId, true, title);
-        }
         setEntry(gameId, {
           status: 'ready',
           hikarinagiId,
-          manualBound,
+          sourceSig: sig,
           detail: fresh,
           fetchedAt,
           fromCache: false,
           refreshing: false,
           error: '',
         });
-        if (force || explicitId) {
+        if (force) {
           ctx.ui.toast('已从 Hikarinagi 同步最新游戏详情', 'success');
         }
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
         ctx.logger.warn('拉取 Hikarinagi 详情失败:', msg);
         const latest = getEntry(gameId);
-        if (latest.detail) {
+        if (latest.detail && !sourceChanged) {
           setEntry(gameId, { refreshing: false, error: msg });
         } else {
-          setEntry(gameId, { status: 'error', refreshing: false, error: msg });
+          setEntry(gameId, {
+            status: 'error',
+            sourceSig: sig,
+            detail: null,
+            refreshing: false,
+            error: msg,
+          });
         }
-        if (force || explicitId) {
+        if (force) {
           ctx.ui.toast(msg, 'error');
         }
       } finally {
@@ -254,25 +220,17 @@ export function createDetailStore(ctx: Context, db: CacheDB, api: HikarinagiApi)
     return task;
   }
 
-  async function unbindGame(game: Game | undefined): Promise<void> {
-    if (!game || !game.id) return;
-    const gameId = String(game.id);
-    await db.deleteBinding(gameId);
-    entries.delete(gameId);
-    ctx.ui.toast('已重置 Hikarinagi 关联，正在重新匹配…', 'info');
-    await loadGame(game, { force: true });
-  }
-
   function useGameDetail(game: Game | undefined): DetailEntryState {
     const gameId = game?.id ? String(game.id) : '';
+    const sig = sourceSignature(game);
     const [, setTick] = useState(0);
 
     useEffect(() => {
       if (!gameId) return undefined;
       const unsub = subscribeGame(gameId, () => setTick((n) => n + 1));
-      loadGame(game, { force: false });
+      void loadGame(game, { force: false });
       return unsub;
-    }, [gameId]);
+    }, [gameId, sig]);
 
     void configVersion;
     return getEntry(gameId);
@@ -281,7 +239,6 @@ export function createDetailStore(ctx: Context, db: CacheDB, api: HikarinagiApi)
   return {
     getConfig,
     loadGame,
-    unbindGame,
     useGameDetail,
   };
 }

@@ -43,9 +43,10 @@ export function createScreenshotsTab(store: DetailStore) {
         <Column k="ss-unmatched" width="full" align="center" gap="sm">
           <Empty
             icon="image-off"
-            title={state.status === 'error' ? '获取 Hikarinagi 截图失败' : '未匹配到 Hikarinagi 条目'}
+            title={state.status === 'error' ? '获取 Hikarinagi 截图失败' : '没有匹配到 Hikarinagi 条目'}
             description={
-              state.error || '尚未匹配到对应的 Hikarinagi 条目，请点击重试。'
+              state.error ||
+              '未能按游戏现有的 Hikarinagi ID 或名称找到对应条目。请前往「编辑 → 元数据来源」添加「Hikarinagi」的游戏 ID 后重新匹配。'
             }
           />
           <Button

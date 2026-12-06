@@ -1,4 +1,4 @@
-// hikarinagi-detail/src/format.ts
+// LunaBox-plugins/examples/hikarinagi-detail/src/format.ts
 var SITE_GALGAME_BASE = "https://www.hikarinagi.org/galgames/";
 function normalizeHikarinagiId(input) {
   if (input == null) return "";
@@ -13,6 +13,23 @@ function normalizeHikarinagiId(input) {
 }
 function normalizeText(s) {
   return String(s || "").toLowerCase().replace(/[\s　\-_~～·•・:：!！?？.,，。'"`「」『』【】()（）\[\]]+/g, "");
+}
+function directHikarinagiId(game) {
+  if (!game) return "";
+  if (String(game.source_type || "").toLowerCase() === "hikarinagi") {
+    const id = normalizeHikarinagiId(game.source_id);
+    if (id) return id;
+  }
+  for (const s of game.metadata_sources || []) {
+    if (String(s?.source_type || "").toLowerCase() === "hikarinagi") {
+      const id = normalizeHikarinagiId(s.source_id);
+      if (id) return id;
+    }
+  }
+  return "";
+}
+function sourceSignature(game) {
+  return directHikarinagiId(game);
 }
 function formatReleaseDate(detail) {
   if (!detail) return "";
@@ -165,25 +182,27 @@ function pickBestSearchHit(items, game) {
     (item) => item && item.type === "galgame" && Number(item.id) > 0
   );
   if (hits.length === 0) return null;
-  const targetNames = [game?.name, ...Array.isArray(game?.aliases) ? game.aliases : []].map(normalizeText).filter(Boolean);
-  for (const h of hits) {
+  const targetNames = new Set(
+    [game?.name, ...Array.isArray(game?.aliases) ? game.aliases : []].map(normalizeText).filter(Boolean)
+  );
+  if (targetNames.size === 0) return null;
+  const exactHits = hits.filter((h) => {
     const titleNorm = normalizeText(h.title);
     const subNorm = normalizeText(h.subtitle);
-    for (const target of targetNames) {
-      if (target && (titleNorm === target || subNorm === target)) {
-        return h;
-      }
+    return titleNorm && targetNames.has(titleNorm) || subNorm && targetNames.has(subNorm);
+  });
+  if (exactHits.length === 0) return null;
+  if (exactHits.length > 1) {
+    const companyNorm = normalizeText(game?.company);
+    if (companyNorm) {
+      const byCompany = exactHits.find((h) => {
+        const devNorm = normalizeText(h.developer);
+        return Boolean(devNorm) && (devNorm === companyNorm || devNorm.includes(companyNorm) || companyNorm.includes(devNorm));
+      });
+      if (byCompany) return byCompany;
     }
   }
-  const companyNorm = normalizeText(game?.company);
-  if (companyNorm) {
-    const byCompany = hits.find((h) => {
-      const devNorm = normalizeText(h.developer);
-      return Boolean(devNorm) && (devNorm === companyNorm || devNorm.includes(companyNorm) || companyNorm.includes(devNorm));
-    });
-    if (byCompany) return byCompany;
-  }
-  return hits[0];
+  return exactHits[0];
 }
 function buildBangumiUrl(raw) {
   const v = String(raw ?? "").trim();
@@ -216,7 +235,7 @@ function getPrimaryAndSubTitle(detail, game) {
   return { title, subtitle };
 }
 
-// hikarinagi-detail/src/api.ts
+// LunaBox-plugins/examples/hikarinagi-detail/src/api.ts
 var API_BASE = "https://api.hikarinagi.org/v3";
 function createHikarinagiApi(ctx) {
   async function resolveToken() {
@@ -298,7 +317,7 @@ function createHikarinagiApi(ctx) {
   };
 }
 
-// hikarinagi-detail/src/components/DetailAside.tsx
+// LunaBox-plugins/examples/hikarinagi-detail/src/components/DetailAside.tsx
 import {
   Badge,
   Box,
@@ -495,7 +514,7 @@ function createDetailAside(ctx, store) {
           /* @__PURE__ */ jsx(
             Text,
             {
-              text: state.error || "\u5C1A\u672A\u81EA\u52A8\u5339\u914D\u5230 Hikarinagi \u6761\u76EE\u3002",
+              text: state.error || "\u6CA1\u6709\u5339\u914D\u5230 Hikarinagi \u6761\u76EE\uFF0C\u8BF7\u5728\u300C\u7F16\u8F91 \u2192 \u5143\u6570\u636E\u6765\u6E90\u300D\u4E2D\u6DFB\u52A0\u300CHikarinagi\u300D\u6765\u6E90 ID \u540E\u91CD\u65B0\u5339\u914D\u3002",
               size: "xs",
               tone: state.status === "error" ? "danger" : "muted"
             }
@@ -535,7 +554,7 @@ function createDetailAside(ctx, store) {
   };
 }
 
-// hikarinagi-detail/src/components/HeroSection.tsx
+// LunaBox-plugins/examples/hikarinagi-detail/src/components/HeroSection.tsx
 import { HeroBanner, useEffect as useEffect2, useRef, useState as useState2 } from "lunabox";
 import { jsx as jsx2 } from "lunabox/jsx-runtime";
 function createHeroSection(ctx, store) {
@@ -635,7 +654,7 @@ function createHeroSection(ctx, store) {
   };
 }
 
-// hikarinagi-detail/src/components/OverviewTab.tsx
+// LunaBox-plugins/examples/hikarinagi-detail/src/components/OverviewTab.tsx
 import { Box as Box2, Column as Column2, Divider as Divider2, NativeSlot, Row as Row2, Skeleton as Skeleton2, Text as Text2, useEffect as useEffect3, useState as useState3 } from "lunabox";
 import { jsx as jsx3, jsxs as jsxs2 } from "lunabox/jsx-runtime";
 var INTRO_PREVIEW = 220;
@@ -734,7 +753,7 @@ function createOverviewTab(store) {
   };
 }
 
-// hikarinagi-detail/src/components/ScreenshotsTab.tsx
+// LunaBox-plugins/examples/hikarinagi-detail/src/components/ScreenshotsTab.tsx
 import {
   Button,
   Column as Column3,
@@ -772,8 +791,8 @@ function createScreenshotsTab(store) {
           Empty,
           {
             icon: "image-off",
-            title: state.status === "error" ? "\u83B7\u53D6 Hikarinagi \u622A\u56FE\u5931\u8D25" : "\u672A\u5339\u914D\u5230 Hikarinagi \u6761\u76EE",
-            description: state.error || "\u5C1A\u672A\u5339\u914D\u5230\u5BF9\u5E94\u7684 Hikarinagi \u6761\u76EE\uFF0C\u8BF7\u70B9\u51FB\u91CD\u8BD5\u3002"
+            title: state.status === "error" ? "\u83B7\u53D6 Hikarinagi \u622A\u56FE\u5931\u8D25" : "\u6CA1\u6709\u5339\u914D\u5230 Hikarinagi \u6761\u76EE",
+            description: state.error || "\u672A\u80FD\u6309\u6E38\u620F\u73B0\u6709\u7684 Hikarinagi ID \u6216\u540D\u79F0\u627E\u5230\u5BF9\u5E94\u6761\u76EE\u3002\u8BF7\u524D\u5F80\u300C\u7F16\u8F91 \u2192 \u5143\u6570\u636E\u6765\u6E90\u300D\u6DFB\u52A0\u300CHikarinagi\u300D\u7684\u6E38\u620F ID \u540E\u91CD\u65B0\u5339\u914D\u3002"
           }
         ),
         /* @__PURE__ */ jsx4(
@@ -865,7 +884,7 @@ function createScreenshotsTab(store) {
   };
 }
 
-// hikarinagi-detail/src/db.ts
+// LunaBox-plugins/examples/hikarinagi-detail/src/db.ts
 function createCacheDB(ctx) {
   let dbInitPromise = null;
   function ensureDB() {
@@ -970,14 +989,14 @@ function createCacheDB(ctx) {
   };
 }
 
-// hikarinagi-detail/src/store.ts
+// LunaBox-plugins/examples/hikarinagi-detail/src/store.ts
 import { useEffect as useEffect5, useState as useState5 } from "lunabox";
 var NEGATIVE_CACHE_MS = 6 * 60 * 60 * 1e3;
 function createEmptyEntry() {
   return {
     status: "idle",
     hikarinagiId: "",
-    manualBound: false,
+    sourceSig: "",
     detail: null,
     fetchedAt: 0,
     fromCache: false,
@@ -1042,83 +1061,56 @@ function createDetailStore(ctx, db, api) {
       }
     });
   });
-  async function resolveHikarinagiIdForGame(game, forceSearch) {
+  async function resolveHikarinagiIdForGame(game, opts) {
+    const direct = directHikarinagiId(game);
+    if (direct) return direct;
     const localId = String(game.id);
     const binding = await db.readBinding(localId);
-    if (binding && binding.manual && binding.hikarinagiId) {
-      return { hikarinagiId: binding.hikarinagiId, manualBound: true };
+    if (binding && !opts.skipCache) {
+      if (binding.hikarinagiId) return binding.hikarinagiId;
+      if (Date.now() - binding.updatedAt < NEGATIVE_CACHE_MS) return "";
     }
-    if (String(game.source_type || "").toLowerCase() === "hikarinagi") {
-      const directId = normalizeHikarinagiId(game.source_id);
-      if (directId) {
-        return { hikarinagiId: directId, manualBound: false };
-      }
-    }
-    if (binding && !forceSearch) {
-      if (binding.hikarinagiId) {
-        return { hikarinagiId: binding.hikarinagiId, manualBound: false };
-      }
-      if (Date.now() - binding.updatedAt < NEGATIVE_CACHE_MS) {
-        return { hikarinagiId: "", manualBound: false };
-      }
-    }
-    if (getConfig().autoSearch === false && !forceSearch) {
-      return { hikarinagiId: "", manualBound: false };
-    }
+    if (!opts.allowSearch) return "";
     const found = await api.searchGalgameId(game);
-    if (found && found.hikarinagiId) {
-      await db.writeBinding(localId, found.hikarinagiId, false, found.matchedTitle);
-      return { hikarinagiId: found.hikarinagiId, manualBound: false };
-    }
-    await db.writeBinding(localId, "", false, "");
-    return { hikarinagiId: "", manualBound: false };
+    await db.writeBinding(localId, found?.hikarinagiId || "", false, found?.matchedTitle || "");
+    return found?.hikarinagiId || "";
   }
   function loadGame(game, opts) {
     if (!game || !game.id) return Promise.resolve();
     const gameId = String(game.id);
     const force = Boolean(opts?.force);
-    const explicitId = opts?.bindId ? normalizeHikarinagiId(opts.bindId) : "";
-    if (!force && !explicitId && inflight.has(gameId)) {
-      return inflight.get(gameId);
-    }
+    const sig = sourceSignature(game);
     const current = getEntry(gameId);
-    if (!force && !explicitId && current.status === "ready" && current.detail) {
-      const age = Date.now() - Number(current.fetchedAt || 0);
-      if (age < getCacheTtlMs()) {
-        return Promise.resolve();
+    const sourceChanged = current.status !== "idle" && current.sourceSig !== sig;
+    if (!force && !sourceChanged) {
+      const running = inflight.get(gameId);
+      if (running) return running;
+      if (current.status === "unmatched") return Promise.resolve();
+      if (current.status === "ready" && current.detail) {
+        const age = Date.now() - Number(current.fetchedAt || 0);
+        if (age < getCacheTtlMs()) {
+          return Promise.resolve();
+        }
       }
     }
+    const skipCache = force || sourceChanged;
+    const allowSearch = force || getConfig().autoSearch !== false;
     let task;
     task = (async () => {
+      const latestBefore = getEntry(gameId);
       try {
-        let hikarinagiId = explicitId;
-        let manualBound = Boolean(explicitId);
-        if (explicitId) {
-          setEntry(gameId, {
-            refreshing: true,
-            error: "",
-            status: current.detail ? current.status : "loading"
-          });
-        } else {
-          setEntry(gameId, {
-            status: current.detail ? current.status : "loading",
-            refreshing: Boolean(current.detail),
-            error: ""
-          });
-          const resolved = await resolveHikarinagiIdForGame(game, force);
-          hikarinagiId = resolved.hikarinagiId;
-          manualBound = resolved.manualBound;
-        }
+        setEntry(gameId, {
+          status: latestBefore.detail && !sourceChanged ? latestBefore.status : "loading",
+          sourceSig: sig,
+          refreshing: Boolean(latestBefore.detail && !sourceChanged),
+          error: ""
+        });
+        const hikarinagiId = await resolveHikarinagiIdForGame(game, { skipCache, allowSearch });
         if (!hikarinagiId) {
           setEntry(gameId, {
+            ...createEmptyEntry(),
             status: "unmatched",
-            hikarinagiId: "",
-            manualBound: false,
-            detail: null,
-            fetchedAt: 0,
-            fromCache: false,
-            refreshing: false,
-            error: ""
+            sourceSig: sig
           });
           return;
         }
@@ -1129,50 +1121,48 @@ function createDetailStore(ctx, db, api) {
           setEntry(gameId, {
             status: "ready",
             hikarinagiId,
-            manualBound,
+            sourceSig: sig,
             detail: cached.detail,
             fetchedAt: cached.fetchedAt,
             fromCache: true,
             refreshing: force || !cacheFresh,
             error: ""
           });
-          if (explicitId) {
-            const title = cached.detail.trans_title || cached.detail.origin_title || "";
-            await db.writeBinding(gameId, hikarinagiId, true, title);
-          }
           if (!force && cacheFresh) {
             return;
           }
         }
         const fresh = await api.fetchGalgameDetail(hikarinagiId);
         const fetchedAt = await db.writeCachedDetail(hikarinagiId, fresh);
-        if (explicitId) {
-          const title = fresh.trans_title || fresh.origin_title || "";
-          await db.writeBinding(gameId, hikarinagiId, true, title);
-        }
         setEntry(gameId, {
           status: "ready",
           hikarinagiId,
-          manualBound,
+          sourceSig: sig,
           detail: fresh,
           fetchedAt,
           fromCache: false,
           refreshing: false,
           error: ""
         });
-        if (force || explicitId) {
+        if (force) {
           ctx.ui.toast("\u5DF2\u4ECE Hikarinagi \u540C\u6B65\u6700\u65B0\u6E38\u620F\u8BE6\u60C5", "success");
         }
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
         ctx.logger.warn("\u62C9\u53D6 Hikarinagi \u8BE6\u60C5\u5931\u8D25:", msg);
         const latest = getEntry(gameId);
-        if (latest.detail) {
+        if (latest.detail && !sourceChanged) {
           setEntry(gameId, { refreshing: false, error: msg });
         } else {
-          setEntry(gameId, { status: "error", refreshing: false, error: msg });
+          setEntry(gameId, {
+            status: "error",
+            sourceSig: sig,
+            detail: null,
+            refreshing: false,
+            error: msg
+          });
         }
-        if (force || explicitId) {
+        if (force) {
           ctx.ui.toast(msg, "error");
         }
       } finally {
@@ -1184,34 +1174,27 @@ function createDetailStore(ctx, db, api) {
     inflight.set(gameId, task);
     return task;
   }
-  async function unbindGame(game) {
-    if (!game || !game.id) return;
-    const gameId = String(game.id);
-    await db.deleteBinding(gameId);
-    entries.delete(gameId);
-    ctx.ui.toast("\u5DF2\u91CD\u7F6E Hikarinagi \u5173\u8054\uFF0C\u6B63\u5728\u91CD\u65B0\u5339\u914D\u2026", "info");
-    await loadGame(game, { force: true });
-  }
   function useGameDetail(game) {
     const gameId = game?.id ? String(game.id) : "";
+    const sig = sourceSignature(game);
     const [, setTick] = useState5(0);
     useEffect5(() => {
       if (!gameId) return void 0;
       const unsub = subscribeGame(gameId, () => setTick((n) => n + 1));
-      loadGame(game, { force: false });
+      void loadGame(game, { force: false });
       return unsub;
-    }, [gameId]);
+    }, [gameId, sig]);
+    void configVersion;
     return getEntry(gameId);
   }
   return {
     getConfig,
     loadGame,
-    unbindGame,
     useGameDetail
   };
 }
 
-// hikarinagi-detail/src/index.tsx
+// LunaBox-plugins/examples/hikarinagi-detail/src/index.tsx
 function apply(ctx) {
   ctx.config.define({
     title: "Hikarinagi \u8BE6\u60C5\u9875\u91CD\u6784",
@@ -1231,8 +1214,8 @@ function apply(ctx) {
       {
         key: "autoSearch",
         type: "boolean",
-        label: "\u975E Hikarinagi \u6765\u6E90\u81EA\u52A8\u6309\u540D\u79F0\u5339\u914D",
-        description: "\u5F53\u6E38\u620F\u6765\u81EA VNDB / Bangumi / Steam \u7B49\u5176\u4ED6\u5143\u6570\u636E\u6765\u6E90\u65F6\uFF0C\u81EA\u52A8\u641C\u7D22\u5E76\u5173\u8054 Hikarinagi \u6761\u76EE\u3002",
+        label: "\u6CA1\u6709 Hikarinagi ID \u65F6\u6309\u540D\u79F0\u5339\u914D",
+        description: "\u5148\u4F7F\u7528\u6E38\u620F\u5143\u6570\u636E\u6765\u6E90\u4E2D\u5DF2\u6709\u7684 Hikarinagi ID\uFF1B\u6CA1\u6709\u65F6\u518D\u6309\u540D\u79F0\u641C\u7D22\uFF0C\u4E14\u8981\u6C42\u6807\u9898\u5B8C\u5168\u4E00\u81F4\u3002",
         default: true
       },
       {
