@@ -8,14 +8,7 @@
 
 </div>
 
-LunaBox 插件是运行在 LunaBox 里的 JavaScript / TypeScript 小程序，可以新增页面和侧边抽屉、扩展游戏详情页、更换主题、接入新的元数据源、响应游戏启动、打开悬浮窗，或者基于游戏库做 AI 工具。界面由 LunaBox 用 `lunabox` SDK 的组件原生绘制，和应用其他部分风格一致。
-
-> [!NOTE]
-> `lunabox` SDK 还没有发布到 npm。在那之前，请使用本地克隆的 [LunaBox 仓库](https://github.com/Saramanda9988/LunaBox)：
->
-> 1. 在 `<LunaBox 目录>/packages/plugin-sdk` 里运行 `pnpm install`。
-> 2. 把下文的 `npx -p lunabox lunabox-plugin` 换成 `node <LunaBox 目录>/packages/plugin-sdk/bin/lunabox-plugin.mjs`。
-> 3. 在新建的插件项目里，先运行 `npm install -D <LunaBox 目录>/packages/plugin-sdk`，再运行 `npm install`。
+LunaBox 插件是运行在 LunaBox 里的 JavaScript / TypeScript 小程序，可以新增页面和侧边抽屉、扩展游戏详情页、更换主题、接入新的元数据源或云同步源、响应游戏启动、打开悬浮窗，或者基于游戏库做 AI 工具。界面由 LunaBox 用 `lunabox` SDK 的组件原生绘制，和应用其他部分风格一致。
 
 ## 仓库内容
 

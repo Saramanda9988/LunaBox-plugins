@@ -8,14 +8,7 @@ Official plugins, project templates and the AI coding skill for [LunaBox](https:
 
 </div>
 
-LunaBox plugins are small JavaScript / TypeScript packages that run inside LunaBox. They can add pages and side drawers, extend the game detail page, change the theme, add metadata sources, react to game launches, open floating windows and build AI tools on top of your game library. The UI is drawn natively by LunaBox from components in the `lunabox` SDK, so plugins look and feel like the rest of the app.
-
-> [!NOTE]
-> The `lunabox` SDK package is not on npm yet. Until it is, use a local clone of the [LunaBox repository](https://github.com/Saramanda9988/LunaBox):
->
-> 1. Run `pnpm install` in `<LunaBox>/packages/plugin-sdk`.
-> 2. Replace `npx -p lunabox lunabox-plugin` below with `node <LunaBox>/packages/plugin-sdk/bin/lunabox-plugin.mjs`.
-> 3. In the new plugin project, run `npm install -D <LunaBox>/packages/plugin-sdk` before `npm install`.
+LunaBox plugins are small JavaScript / TypeScript packages that run inside LunaBox. They can add pages and side drawers, extend the game detail page, change the theme, add metadata or cloud sync sources, react to game launches, open floating windows and build AI tools on top of your game library. The UI is drawn natively by LunaBox from components in the `lunabox` SDK, so plugins look and feel like the rest of the app.
 
 ## What's in this repository
 
