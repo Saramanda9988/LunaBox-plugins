@@ -34,13 +34,6 @@ export function apply(ctx: Context) {
     render: createChatDrawer(ctx, store),
   });
 
-  ctx.ui.slot('topbar.item', {
-    id: 'ai-agent-toggle',
-    title: 'AI 助手',
-    icon: 'robot-happy',
-    onPress: () => ctx.ui.openDrawer(DRAWER_ID),
-  });
-
   ctx.ui.slot('library.toolbar', {
     id: 'ai-agent-organize',
     title: '让 AI 整理选中的游戏',
