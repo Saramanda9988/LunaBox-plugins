@@ -364,13 +364,14 @@ function Composer({
   const modeLabel = snap.settings.confirmWrites ? '确认模式' : '自动写入';
 
   return (
-    <Column
-      width="full"
-      maxWidth={compact ? undefined : COMPOSER_WIDTH}
-      centerX={!compact}
-      paddingTop={4}
-      gap={6}
-    >
+    <Box width="full" paddingX={compact ? 0 : 24} paddingBottom={compact ? 0 : 16}>
+      <Column
+        width="full"
+        maxWidth={compact ? undefined : COMPOSER_WIDTH}
+        centerX={!compact}
+        paddingTop={4}
+        gap={6}
+      >
       <Column
         width="full"
         background={DS.composerBg}
@@ -491,7 +492,8 @@ function Composer({
         </Row>
       </Column>
       <StatusStrip snap={snap} compact={compact} />
-    </Column>
+      </Column>
+    </Box>
   );
 }
 
@@ -501,11 +503,13 @@ function ChatHeader({
   store,
   snap,
   compact,
+  safeTop = 0,
 }: {
   ctx: Context;
   store: ChatStore;
   snap: ChatSnapshot;
   compact: boolean;
+  safeTop?: number;
 }) {
   const activeTitle = snap.sessions.find((s) => s.id === snap.activeId)?.title || '新对话';
 
@@ -555,6 +559,8 @@ function ChatHeader({
       width="full"
       align="center"
       gap={10}
+      paddingX={24}
+      paddingTop={safeTop + 14}
       paddingBottom={12}
       borderBottom={true}
       borderColor={DS.borderHairline}
@@ -580,7 +586,17 @@ function ChatHeader({
   );
 }
 
-export function ChatView({ ctx, store, compact = false }: { ctx: Context; store: ChatStore; compact?: boolean }) {
+export function ChatView({
+  ctx,
+  store,
+  compact = false,
+  safeTop = 0,
+}: {
+  ctx: Context;
+  store: ChatStore;
+  compact?: boolean;
+  safeTop?: number;
+}) {
   const snap = useChat(store);
   const [visible, setVisible] = useState(PAGE);
   const [openMap, setOpenMap] = useState<Record<string, boolean>>({});
@@ -630,22 +646,23 @@ export function ChatView({ ctx, store, compact = false }: { ctx: Context; store:
 
   return (
     <Column gap={0} height="full" width="full" padding={compact ? 'sm' : 'none'}>
-      <ChatHeader ctx={ctx} store={store} snap={snap} compact={compact} />
+      <ChatHeader ctx={ctx} store={store} snap={snap} compact={compact} safeTop={safeTop} />
 
       <ScrollArea
         k={`chat-${snap.activeId}`}
         grow={1}
         autoScrollBottom={true}
         gap={0}
-        padding={compact ? 'sm' : 'md'}
+        padding={compact ? 'sm' : 'none'}
       >
-        <Column
-          width="full"
-          maxWidth={compact ? undefined : CHAT_COL_WIDTH}
-          centerX={!compact}
-          gap={20}
-          paddingY={compact ? 'xs' : 'sm'}
-        >
+        <Box width="full" paddingX={compact ? 0 : 24} paddingY={compact ? 0 : 12}>
+          <Column
+            width="full"
+            maxWidth={compact ? undefined : CHAT_COL_WIDTH}
+            centerX={!compact}
+            gap={20}
+            paddingY={compact ? 'xs' : 'sm'}
+          >
           {hidden > 0 && budgetFull ? (
             <Row justify="center" width="full">
               <Box background={DS.loadEarlierBg} radius={8} paddingX={12} paddingY={4}>
@@ -691,7 +708,8 @@ export function ChatView({ ctx, store, compact = false }: { ctx: Context; store:
               ctrl={ctrl}
             />
           ))}
-        </Column>
+          </Column>
+        </Box>
       </ScrollArea>
 
       <Composer ctx={ctx} store={store} snap={snap} compact={compact} />
@@ -700,7 +718,7 @@ export function ChatView({ ctx, store, compact = false }: { ctx: Context; store:
 }
 
 /** 左侧窄会话栏（仿 DeepSeek Harness：紧凑 30px 会话行，默认显示标题+时间，hover 出现 ··· 更多下拉菜单） */
-function SessionList({ store }: { store: ChatStore }) {
+function SessionList({ store, safeTop = 0 }: { store: ChatStore; safeTop?: number }) {
   const snap = useChat(store);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameText, setRenameText] = useState('');
@@ -719,7 +737,15 @@ function SessionList({ store }: { store: ChatStore }) {
   };
 
   return (
-    <Column width={200} shrink={0} height="full" gap={10}>
+    <Column
+      width={228}
+      shrink={0}
+      height="full"
+      paddingTop={safeTop + 14}
+      paddingBottom={14}
+      paddingX={14}
+      gap={10}
+    >
       <Row
         k="new-session"
         width="full"
@@ -849,13 +875,14 @@ function SessionList({ store }: { store: ChatStore }) {
 }
 
 export function createChatPage(ctx: Context, store: ChatStore) {
-  return function ChatPage() {
+  return function ChatPage(props?: { safeTop?: number }) {
+    const safeTop = typeof props?.safeTop === 'number' && props.safeTop > 0 ? props.safeTop : 0;
     return (
-      <Row gap={24} height="full" width="full" align="stretch">
-        <SessionList store={store} />
+      <Row gap={0} height="full" width="full" align="stretch">
+        <SessionList store={store} safeTop={safeTop} />
         <Box width={1} background={DS.borderHairline} />
         <Column grow={1} basis={0} minWidth={0} height="full">
-          <ChatView ctx={ctx} store={store} />
+          <ChatView ctx={ctx} store={store} safeTop={safeTop} />
         </Column>
       </Row>
     );
