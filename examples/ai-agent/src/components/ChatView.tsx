@@ -1,0 +1,142 @@
+// 对话主视图：组合顶部标题栏、可滚动消息流（含折叠加载与欢迎页）和底部悬浮输入卡片。
+import { Box, Column, Row, ScrollArea, Text, useEffect, useState } from 'lunabox';
+import type { Context } from 'lunabox';
+import type { ChatStore } from '../chat';
+import { DS } from '../style';
+import { ChatHeader } from './ChatHeader';
+import { Composer } from './Composer';
+import { CHAT_COL_WIDTH, NODE_BUDGET, PAGE, useChat } from './hooks';
+import { MessageView, estimateMessageCost } from './MessageView';
+import type { DisclosureCtrl } from './ProcessTimeline';
+import { Welcome } from './Welcome';
+
+export function ChatView({
+  ctx,
+  store,
+  compact = false,
+  safeTop = 0,
+}: {
+  ctx: Context;
+  store: ChatStore;
+  compact?: boolean;
+  safeTop?: number;
+}) {
+  const snap = useChat(store);
+  const [visible, setVisible] = useState(PAGE);
+  const [openMap, setOpenMap] = useState<Record<string, boolean>>({});
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    setVisible(PAGE);
+    setOpenMap({});
+  }, [snap.activeId]);
+
+  useEffect(() => {
+    if (!snap.running) return;
+    setNow(Date.now());
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [snap.running]);
+
+  const ctrl: DisclosureCtrl = {
+    isOpen(key, defaultOpen) {
+      return key in openMap ? openMap[key] : defaultOpen;
+    },
+    toggle(key, defaultOpen) {
+      setOpenMap((prev) => ({
+        ...prev,
+        [key]: !(key in prev ? prev[key] : defaultOpen),
+      }));
+    },
+  };
+
+  const configured = !!snap.settings.apiKey;
+  const msgs = snap.messages;
+
+  // 从最新的消息往前取，直到条数或节点预算用完
+  let start = msgs.length;
+  let cost = 0;
+  while (start > 0 && msgs.length - start < visible) {
+    const idx = start - 1;
+    const isLatest = idx === msgs.length - 1;
+    const next = cost + estimateMessageCost(msgs[idx], isLatest, ctrl);
+    if (next > NODE_BUDGET && start < msgs.length) break;
+    cost = next;
+    start--;
+  }
+  const shown = msgs.slice(start);
+  const hidden = start;
+  const budgetFull = hidden > 0 && msgs.length - start < visible;
+
+  return (
+    <Column gap={0} height="full" width="full" padding={compact ? 'sm' : 'none'}>
+      <ChatHeader ctx={ctx} store={store} snap={snap} compact={compact} safeTop={safeTop} />
+
+      <ScrollArea
+        k={`chat-${snap.activeId}`}
+        grow={1}
+        autoScrollBottom={true}
+        gap={0}
+        padding={compact ? 'sm' : 'none'}
+      >
+        <Box width="full" paddingX={compact ? 0 : 24} paddingY={compact ? 0 : 12}>
+          <Column
+            width="full"
+            maxWidth={compact ? undefined : CHAT_COL_WIDTH}
+            centerX={!compact}
+            gap={20}
+            paddingY={compact ? 'xs' : 'sm'}
+          >
+            {hidden > 0 && budgetFull ? (
+              <Row justify="center" width="full">
+                <Box background={DS.loadEarlierBg} radius={8} paddingX={12} paddingY={4}>
+                  <Text
+                    text={`更早的 ${hidden} 条消息已折叠（对话较长，可开新对话继续）`}
+                    size={12}
+                    color={DS.inkTertiary}
+                  />
+                </Box>
+              </Row>
+            ) : hidden > 0 ? (
+              <Row justify="center" width="full">
+                <Box
+                  k="load-earlier"
+                  background={DS.loadEarlierBg}
+                  hoverBackground={DS.pillHoverBg}
+                  radius={8}
+                  paddingX={12}
+                  paddingY={5}
+                  label="加载更早消息"
+                  onPress={() => setVisible(visible + PAGE)}
+                >
+                  <Text
+                    text={`加载更早的 ${Math.min(hidden, PAGE)} 条消息`}
+                    size={12}
+                    color={DS.inkSecondary}
+                    wrap={false}
+                  />
+                </Box>
+              </Row>
+            ) : null}
+
+            {msgs.length === 0 ? <Welcome ctx={ctx} store={store} configured={configured} /> : null}
+
+            {shown.map((m, i) => (
+              <MessageView
+                store={store}
+                msg={m}
+                isLast={i === shown.length - 1}
+                running={snap.running}
+                compact={compact}
+                now={now}
+                ctrl={ctrl}
+              />
+            ))}
+          </Column>
+        </Box>
+      </ScrollArea>
+
+      <Composer ctx={ctx} store={store} snap={snap} compact={compact} />
+    </Column>
+  );
+}
