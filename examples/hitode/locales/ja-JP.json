@@ -19,6 +19,8 @@
   "codepageHint": "文字化けする場合はゲームの言語に合わせて切り替えてください。",
   "upscaler": "超解像",
   "scaling": "画面スケーリング",
+  "showFps": "FPS 表示",
+  "showFpsHint": "ゲーム起動時に左上へ FPS を表示します。クリックするとフレーム時間と p99 の詳細を切り替えられます。",
   "fontGothic": "ゴシック体（ＭＳ ゴシック）",
   "fontMincho": "明朝体（ＭＳ 明朝）",
   "fontChinese": "中国語フォント（SimSun / SimHei / YaHei）",

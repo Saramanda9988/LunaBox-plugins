@@ -9,6 +9,7 @@ const choices = {
   codepage: ['auto', '932', '936', '950'],
   scaling: ['fit', 'integer', 'stretch'],
   upscaler: ['off', 'anime4k', 'cunny', 'artcnn', 'k7'],
+  showFps: ['off', 'on'],
   fontSmoothing: ['auto', 'on', 'off'],
   fastForwardToggle: ['off', 'on'],
 } as const;
@@ -47,6 +48,7 @@ interface Config extends RuntimeConfig {
   defaultCodepage: Choice<'codepage'>;
   defaultScaling: Choice<'scaling'>;
   defaultUpscaler: Choice<'upscaler'>;
+  showFps: boolean;
   fontGothic: string;
   fontMincho: string;
   fontChinese: string;
@@ -64,6 +66,7 @@ const defaults: Config = {
   defaultCodepage: 'auto',
   defaultScaling: 'fit',
   defaultUpscaler: 'anime4k',
+  showFps: false,
   fontGothic: '',
   fontMincho: '',
   fontChinese: '',
@@ -239,6 +242,7 @@ export function apply(ctx: Context) {
       { key: 'defaultCodepage', type: 'enum', label: t('codepage'), description: t('codepageHint'), options: optionsFor('codepage'), default: defaults.defaultCodepage },
       { key: 'defaultScaling', type: 'enum', label: t('scaling'), options: optionsFor('scaling'), default: defaults.defaultScaling },
       { key: 'defaultUpscaler', type: 'enum', label: t('upscaler'), options: optionsFor('upscaler'), default: defaults.defaultUpscaler },
+      { key: 'showFps', type: 'boolean', label: t('showFps'), description: t('showFpsHint'), default: false },
       { key: 'fontGothic', type: 'string', label: t('fontGothic'), description: t('fontSlotHint'), default: '' },
       { key: 'fontMincho', type: 'string', label: t('fontMincho'), description: t('fontSlotHint'), default: '' },
       { key: 'fontChinese', type: 'string', label: t('fontChinese'), description: t('fontSlotHint'), default: '' },
@@ -306,6 +310,8 @@ export function apply(ctx: Context) {
       if (settings.cdromE?.trim()) args.push('--cdrom', 'E=' + settings.cdromE.trim());
       if (settings.fastForwardToggle ? settings.fastForwardToggle === 'on' : cfg.fastForwardToggle)
         args.push('--fast-forward-toggle');
+      if (settings.showFps ? settings.showFps === 'on' : cfg.showFps)
+        args.push('--show-fps');
       args.push(...splitArgs(options.wine_args || game.wine_args || '', t('badQuote')));
 
       const slash = game.path.lastIndexOf('/');
@@ -438,6 +444,7 @@ export function apply(ctx: Context) {
         {sectionTitle('sectionDisplay')}
         {choice('scaling')}
         {choice('upscaler')}
+        {choice('showFps')}
 
         <Divider subtle />
         {sectionTitle('sectionFont')}

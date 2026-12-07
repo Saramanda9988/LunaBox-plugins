@@ -19,6 +19,8 @@
   "codepageHint": "Switch to the game's language if text appears garbled (e.g. Simplified Chinese for Chinese patches).",
   "upscaler": "Upscaler",
   "scaling": "Display scaling",
+  "showFps": "Show FPS",
+  "showFpsHint": "Show a real-time FPS counter in the top-left corner; click it to expand frame time and p99 stats.",
   "fontGothic": "Japanese Gothic (MS Gothic)",
   "fontMincho": "Japanese Mincho (MS Mincho)",
   "fontChinese": "Chinese font (SimSun / SimHei / YaHei)",

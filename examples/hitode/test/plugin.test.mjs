@@ -116,10 +116,10 @@ test('defaults, scoped registration, locale parity and isolated game directories
 
 test('overrides, per-slot font mapping, zero volume and literal quoted arguments', async () => {
   const f = fixture();
-  f.cfg = { playerPath: '/custom/player', wineDistPath: '/custom/wine', defaultFont: 'Fallback', fontChinese: 'PingFang SC', fastForwardToggle: true };
+  f.cfg = { playerPath: '/custom/player', wineDistPath: '/custom/wine', defaultFont: 'Fallback', fontChinese: 'PingFang SC', fastForwardToggle: true, showFps: true };
   f.files.add('/custom/player').add('/custom/wine');
   f.data.set('game:g1', {
-    codepage: '936', upscaler: 'off', scaling: 'stretch', volume: '0',
+    codepage: '936', upscaler: 'off', scaling: 'stretch', showFps: 'off', volume: '0',
     fontSmoothing: 'off', fontGothic: 'Hiragino Sans', fontMincho: 'Hiragino Mincho ProN', fontChinese: 'Heiti SC',
     fontFile: '/A B.otf', cdromD: '/d.cue', cdromE: '/e.iso', fastForwardToggle: 'off',
   });
@@ -137,7 +137,7 @@ test('overrides, per-slot font mapping, zero volume and literal quoted arguments
   assert.ok(plan.args.includes('MS Mincho=Hiragino Mincho ProN'));
   assert.ok(plan.args.includes('SimSun=Heiti SC'));
   assert.ok(plan.args.includes('微软雅黑=Heiti SC'));
-  assert.ok(!plan.args.includes('--d3d9-sm3') && !plan.args.includes('--no-code-cache'));
+  assert.ok(!plan.args.includes('--d3d9-sm3') && !plan.args.includes('--no-code-cache') && !plan.args.includes('--show-fps'));
   assert.deepEqual(plan.args.slice(-14), [
     '--font-file', '/A B.otf', '--cdrom', 'D=/d.cue', '--cdrom', 'E=/e.iso',
     'a b', 'c d', '', 'pre x', 'C:\\Games', 'escaped space', 'say "hi"', '$HOME',
@@ -146,7 +146,7 @@ test('overrides, per-slot font mapping, zero volume and literal quoted arguments
   assert.equal(f.calls.length, 0);
   f.data.clear();
   const inherited = await f.plan({}, { wine_prefix: '/saved', wine_args: 'one two' });
-  assert.ok(inherited.args.includes('/saved') && inherited.args.includes('*=Fallback') && inherited.args.includes('SimHei=PingFang SC') && inherited.args.includes('--fast-forward-toggle'));
+  assert.ok(inherited.args.includes('/saved') && inherited.args.includes('*=Fallback') && inherited.args.includes('SimHei=PingFang SC') && inherited.args.includes('--fast-forward-toggle') && inherited.args.includes('--show-fps'));
   assert.deepEqual(inherited.args.slice(-2), ['one', 'two']);
   await assert.rejects(f.plan({ wine_args: '"open' }), /quotation mark/);
 });
