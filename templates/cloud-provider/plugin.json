@@ -1,0 +1,20 @@
+{
+  "id": "cloud-provider",
+  "version": "0.1.0",
+  "apiVersion": 1,
+  "engines": {
+    "lunabox": ">=2.1.0 <3"
+  },
+  "main": "main.js",
+  "name": {
+    "zh-CN": "自定义云同步源示例",
+    "en-US": "Custom Cloud Sync Example"
+  },
+  "description": {
+    "zh-CN": "注册一个自定义云同步存储提供商：流式上传下载、列表与删除、连接测试与配置表单",
+    "en-US": "Registers a custom cloud sync provider with streaming upload/download, listing, deletion, connection testing and a config form"
+  },
+  "author": "LunaBox",
+  "icon": "cloud-upload-outline",
+  "license": "MIT"
+}

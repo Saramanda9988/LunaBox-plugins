@@ -7,10 +7,7 @@
     "jsxImportSource": "lunabox",
     "strict": true,
     "noEmit": true,
-    "paths": {
-      "lunabox": ["../../../packages/plugin-sdk/src/index.ts"],
-      "lunabox/jsx-runtime": ["../../../packages/plugin-sdk/src/jsx-runtime.ts"]
-    }
+    "skipLibCheck": true
   },
-  "include": ["src/**/*.tsx"]
+  "include": ["src"]
 }

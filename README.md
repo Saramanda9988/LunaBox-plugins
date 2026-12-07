@@ -46,6 +46,7 @@ Useful options: `--template=<name>`, `--id=<id>`, `--name=<display name>`, `--ye
 | [`metadata-source`](templates/metadata-source) | Register a new metadata source with search, fetch by id, id normalization and rate limiting (uses the public VNDB API) |
 | [`overlay`](templates/overlay) | Open an always-on-top transparent window when a game starts and close it when the session ends, with a top bar toggle |
 | [`ai-chat`](templates/ai-chat) | Build a streaming AI chat in the side drawer with tools that query the game library, using the model configured in LunaBox |
+| [`cloud-provider`](templates/cloud-provider) | Register a custom cloud sync provider with streaming file upload/download, listing, deletion, connection testing and a config form |
 
 ## AI coding skill
 
@@ -62,6 +63,7 @@ npx skills add Saramanda9988/LunaBox-plugins
 | [`ai-agent`](examples/ai-agent) | An AI library assistant in the style of Claude / Codex desktop: streaming replies, expandable tool calls, library queries and edits, scraping web pages into the library, and commands that need confirmation. Bundles [pi](https://github.com/earendil-works/pi) and supports OpenAI-compatible and Anthropic endpoints |
 | [`hikarinagi-detail`](examples/hikarinagi-detail) | Redesigns the game detail page with Hikarinagi data: full-width hero image and transparent logo, native launch bar, a screenshot gallery and a detailed info panel, cached in SQLite |
 | [`hikarinagi-theme`](examples/hikarinagi-theme) | Recolors LunaBox in Hikarinagi's Hina UI style: neutral grays, hairline dividers and a teal accent for light and dark themes, with a translucent sidebar on Windows 11 and macOS |
+| [`hitode`](examples/hitode) | Runs 32-bit Windows visual novels natively on Apple Silicon macOS via a standalone Hitode subprocess player, with upscaling, font overrides, virtual discs and a runtime manager |
 | [`kungal-detail`](examples/kungal-detail) | Rebuilds the game detail page with KunGal data (NextMoe Open API): a KunGal-style info card header with ratings and play times from several sources, Intro / Characters / Gallery / Relations tabs and a tags-and-makers side panel. Matches entries exactly through the game's existing VNDB / Bangumi / Steam ids, cached in SQLite |
 | [`kungal-theme`](examples/kungal-theme) | Recolors LunaBox in KunGal's KunUI style: lavender-tinted grays, nearly borderless layered cards, 12px corners and the KunGal blue for light and dark themes, keeping custom backgrounds by default |
 | [`pomodoro-overlay`](examples/pomodoro-overlay) | A floating window that shows the current play time and a pomodoro focus / break timer when a game starts |

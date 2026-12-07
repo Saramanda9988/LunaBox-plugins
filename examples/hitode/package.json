@@ -4,8 +4,14 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "node ../../../packages/plugin-sdk/bin/lunabox-plugin.mjs build .",
-    "typecheck": "node tools/workspace-tools.cjs --noEmit",
+    "build": "lunabox-plugin build",
+    "release": "lunabox-plugin build --minify && lunabox-plugin pack",
+    "typecheck": "tsc --noEmit",
     "test": "node --test test/plugin.test.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.24.0",
+    "lunabox": "^1.0.1",
+    "typescript": "^5.7.0"
   }
 }

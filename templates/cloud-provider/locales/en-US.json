@@ -1,0 +1,28 @@
+{
+  "config": {
+    "title": "Custom Cloud Sync",
+    "description": "Replace the endpoints and auth headers in this starter with your own cloud drive or object storage API.",
+    "endpoint": {
+      "label": "Endpoint URL",
+      "description": "Base URL of your storage API (without a trailing slash), e.g. https://storage.example.com/api/v1",
+      "placeholder": "https://storage.example.com/api/v1"
+    },
+    "token": {
+      "label": "Access Token",
+      "description": "Bearer token or secret sent in the Authorization header"
+    },
+    "prefix": {
+      "label": "Remote Path Prefix",
+      "description": "Optional subfolder under which all synced files are stored",
+      "placeholder": "lunabox"
+    }
+  },
+  "provider": {
+    "name": "Custom Cloud Storage",
+    "description": "Plugin-registered cloud sync backend for saves, database, and media backups."
+  },
+  "error": {
+    "notConfigured": "Please enter the endpoint URL and access token first",
+    "requestFailed": "Cloud request failed (HTTP {status})"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "name": "lunabox-example-hikarinagi-theme",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Recolors the interface with Hikarinagi's Hina UI design language",
+  "scripts": {
+    "build": "lunabox-plugin build",
+    "release": "lunabox-plugin build --minify && lunabox-plugin pack",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "esbuild": "^0.24.0",
+    "lunabox": "^1.0.1",
+    "typescript": "^5.7.0"
+  }
+}

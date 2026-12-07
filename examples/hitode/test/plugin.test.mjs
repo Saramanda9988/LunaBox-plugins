@@ -9,11 +9,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { registerHooks } from 'node:module';
 import { test } from 'node:test';
 
-// Exercise the bundle with the same hooks, event dispatch and VNode serializer as LunaBox.
+// Exercise the bundle with a standalone stub matching LunaBox's hooks, event dispatch and VNode serializer.
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
-const runtime = read('../../../../packages/backend/plugin/sdk_runtime.go')
-  .match(/const lunaboxRuntimeJS = `([\s\S]*?)\n`/)[1];
-const sdk = 'data:text/javascript;base64,' + Buffer.from(runtime).toString('base64');
+const sdk = new URL('./lunabox-runtime-stub.mjs', import.meta.url).href;
 registerHooks({ resolve(id, context, next) {
   return id === 'lunabox' || id === 'lunabox/jsx-runtime'
     ? { url: sdk, shortCircuit: true } : next(id, context);

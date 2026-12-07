@@ -46,6 +46,7 @@ npm run build        # src/index.tsx -> main.js
 | [`metadata-source`](templates/metadata-source) | 注册新的元数据源：搜索、按 ID 抓取、ID 规范化与限流（示例对接 VNDB 公开 API） |
 | [`overlay`](templates/overlay) | 游戏启动时打开置顶透明小窗，游玩结束时关闭，并提供顶栏开关 |
 | [`ai-chat`](templates/ai-chat) | 右侧抽屉里的流式 AI 对话，带查询游戏库的工具，使用 LunaBox 设置里配置的模型 |
+| [`cloud-provider`](templates/cloud-provider) | 注册新的云同步源：流式文件上传与下载、对象列表与删除、连接测试与配置表单 |
 
 ## AI 编程 skill
 
@@ -62,6 +63,7 @@ npx skills add Saramanda9988/LunaBox-plugins
 | [`ai-agent`](examples/ai-agent) | 类 Claude / Codex 桌面端的 AI 游戏库助手：流式回复、可展开的工具调用，能查询与整理游戏库、刮削网页信息入库、执行命令（需确认）。内置 [pi](https://github.com/earendil-works/pi)，支持 OpenAI 兼容与 Anthropic 接口 |
 | [`hikarinagi-detail`](examples/hikarinagi-detail) | 用 Hikarinagi 数据重构游戏详情页：全宽头图与透明徽标、保留原生启动栏、截图画廊与完整信息栏，SQLite 本地缓存 |
 | [`hikarinagi-theme`](examples/hikarinagi-theme) | 按 Hikarinagi 的 Hina UI 风格重新配色：中性灰、发丝线分隔与青色强调色，适配浅色与深色主题；Windows 11 与 macOS 上侧边栏为半透明磨砂材质 |
+| [`hitode`](examples/hitode) | 在 Apple Silicon macOS 上通过独立 Hitode 播放器原生运行 32 位 Windows 视觉小说，支持超分、字体替换、虚拟光驱与运行时安装管理 |
 | [`kungal-detail`](examples/kungal-detail) | 用鲲 Galgame（NextMoe 开放 API）数据重做游戏详情页：仿鲲 Galgame 的信息卡片页头、多源评分与游玩时长，介绍 / 角色 / 画廊 / 关联四个标签页和标签、制作方信息栏；按游戏已有的 VNDB / Bangumi / Steam 等 id 精确匹配条目，SQLite 缓存 |
 | [`kungal-theme`](examples/kungal-theme) | 按鲲 Galgame 的 KunUI 风格重新配色：淡紫调中性灰、几乎无描边的层级卡片、12px 圆角与鲲 Galgame 蓝，适配浅色与深色主题，默认保留自定义背景 |
 | [`pomodoro-overlay`](examples/pomodoro-overlay) | 游戏启动时弹出置顶悬浮窗，显示本次游玩时长与番茄钟专注 / 休息倒计时 |

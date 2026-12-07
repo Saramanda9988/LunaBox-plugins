@@ -26,7 +26,7 @@ my-plugin/
 ```
 
 ```bash
-npx -p lunabox lunabox-plugin init my-plugin   # 从模板新建（basic、game-detail、theme、metadata-source、overlay、ai-chat）
+npx -p lunabox lunabox-plugin init my-plugin   # 从模板新建（basic、game-detail、theme、metadata-source、overlay、ai-chat、cloud-provider）
 npm run build        # = lunabox-plugin build，src/index.tsx → main.js
 npm run typecheck    # tsc --noEmit
 npm run release      # 压缩构建并打包 <id>-<version>.zip

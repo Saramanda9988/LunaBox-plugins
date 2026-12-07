@@ -1,0 +1,17 @@
+{
+  "name": "lunabox-example-kungal-detail",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Rebuilds the game detail page with KunGal data (NextMoe Open API)",
+  "scripts": {
+    "build": "lunabox-plugin build",
+    "release": "lunabox-plugin build --minify && lunabox-plugin pack",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "esbuild": "^0.24.0",
+    "lunabox": "^1.0.1",
+    "typescript": "^5.7.0"
+  }
+}

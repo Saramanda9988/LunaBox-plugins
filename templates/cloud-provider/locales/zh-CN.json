@@ -1,0 +1,28 @@
+{
+  "config": {
+    "title": "自定义云同步源",
+    "description": "将此示例里的接口地址与鉴权方式替换为你自己的网盘或对象存储服务。",
+    "endpoint": {
+      "label": "服务地址",
+      "description": "云存储 API 根地址（末尾不带斜杠），例如 https://storage.example.com/api/v1",
+      "placeholder": "https://storage.example.com/api/v1"
+    },
+    "token": {
+      "label": "访问令牌",
+      "description": "用于 Authorization: Bearer <token> 的密钥或令牌"
+    },
+    "prefix": {
+      "label": "远端路径前缀",
+      "description": "可选，同步文件统一放到该子目录下",
+      "placeholder": "lunabox"
+    }
+  },
+  "provider": {
+    "name": "自定义云存储",
+    "description": "通过插件注册的云同步后端，支持存档同步、数据库与媒体备份。"
+  },
+  "error": {
+    "notConfigured": "请先填写服务地址与访问令牌",
+    "requestFailed": "云端请求失败（HTTP {status}）"
+  }
+}

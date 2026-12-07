@@ -15,7 +15,7 @@
   },
   "devDependencies": {
     "esbuild": "^0.24.0",
-    "lunabox": "^1.0.0",
+    "lunabox": "^1.0.1",
     "typescript": "^5.7.0"
   }
 }
