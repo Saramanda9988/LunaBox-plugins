@@ -10,7 +10,7 @@ LunaBox 是 Galgame / 视觉小说游戏库桌面应用。插件是一个目录�
 ## 先记住运行环境
 
 - **不是 Node，也不是浏览器 DOM。** 可用：ES2022、全局 `fetch`（走宿主代理、自动带 LunaBox 的 User-Agent）与 `Headers` / `Request` / `Response` / `ReadableStream`、`setTimeout` / `setInterval` / `queueMicrotask`、`AbortController`、`URL` / `URLSearchParams`、`TextEncoder` / `TextDecoder`、`atob` / `btoa`、`structuredClone`、`crypto.randomUUID` / `getRandomValues`、`Blob` / `FormData`（`fetch` 不支持 multipart 上传）、`Buffer`。没有 `require`、`process` 和 `fs` / `path` / `child_process` 等 Node 模块，没有 `document` / `window` / `localStorage`，也没有 `EventSource` / `WebSocket`（SSE 用 `ctx.http.sse`）。文件和进程分别用 `ctx.fs`、`ctx.process`。
-- **界面不是 HTML / React。** 组件函数返回描述树，只能用 SDK 导出的原语（`Column`、`Row`、`Text`、`Button`……共 32 个）加 `HeroBanner`、`NativeSlot`。没有 `className`、`style`、CSS，也不能用 React 组件库。布局和配色全靠组件属性与设计令牌，见 [references/components.md](references/components.md)。
+- **界面不是 HTML / React。** 组件函数返回描述树，只能用 SDK 导出的原语（`Column`、`Row`、`Text`、`Button`、`DropdownMenu`……共 33 个）加 `HeroBanner`、`NativeSlot`。没有 `className`、`style`、CSS，也不能用 React 组件库。布局和配色全靠组件属性与设计令牌，见 [references/components.md](references/components.md)。
 - **npm 依赖可以用**，`lunabox-plugin build` 会把它们打进 `main.js`（`platform: browser`，`lunabox` 由宿主提供、保持 external）。依赖 Node API 的包在运行时会失败。
 
 ## 项目结构与命令
@@ -39,7 +39,7 @@ npm run release      # 压缩构建并打包 <id>-<version>.zip
 ## 必须遵守
 
 1. **入口是具名导出 `apply`**：`export function apply(ctx: Context) { ... }`（可以是 async，10 秒内必须返回）。`export default function setup()` 不会被调用，宿主会报「插件未导出 apply(ctx) 函数」。
-2. **注册即回收**：`ctx.ui.slot`、`ctx.on`、`ctx.theme.extend`、`ctx.config.define`、`ctx.metadata.registerSource`、`ctx.window.open` 等都返回 `Disposer`，插件停用或重载时宿主自动回收，插件打开的窗口也会关闭。只有要提前撤销时才手动调用（例如设置变了，先撤销旧主题再注册新主题）。
+2. **注册即回收**：`ctx.ui.slot`、`ctx.on`、`ctx.theme.extend`、`ctx.config.define`、`ctx.metadata.registerSource`、`ctx.launchers.register`、`ctx.cloud.registerProvider`、`ctx.window.open` 等都返回 `Disposer`，插件停用或重载时宿主自动回收，插件打开的窗口也会关闭。只有要提前撤销时才手动调用（例如设置变了，先撤销旧主题再注册新主题）。
 3. **组件与 hooks**：组件是普通函数，`useState` / `useEffect` / `useRef` / `useMemo` 只能在渲染期间调用。列表里的元素要给稳定的 `key`（TSX）或 `k`（函数写法 `Text({ k: 'x', ... })`）。同一微任务里的多次 `setState` 合并成一次提交。`useEffect` 返回的清理函数在卸载时执行，`ctx.config.onChange` 之类返回的 `Disposer` 可以直接作为清理函数返回。
 4. **跨组件、跨事件的状态**放在插件级 store（闭包变量 + 订阅集合），组件在 `useEffect` 里订阅后 `setState` 触发重渲染。写法见 [references/recipes.md](references/recipes.md)。
 5. **文案走 i18n**：`locales/<语言>.json`（可嵌套，键用点号访问），`ctx.i18n.t('notes.saved', { name })`，占位符写成 `{name}`。找不到时依次回退到同前缀语言、`en-US`、`en`，最后返回键本身。`plugin.json` 的 `name` / `description` 用 `{ "zh-CN": "…", "en-US": "…" }`。
@@ -64,6 +64,8 @@ npm run release      # 压缩构建并打包 <id>-<version>.zip
 | 改配色、圆角、字标、侧边栏材质 | `ctx.theme.extend(defineThemePreset({...}))`，见 [references/theme.md](references/theme.md)；完整主题在 `plugin.json` 声明 `"exclusive": ["theme"]` |
 | 角色立绘、水印等装饰层 | `ctx.theme.registerDecoration` 或 `app.decoration` 插槽 |
 | 新的刮削来源 | `ctx.metadata.registerSource({ id, name, fetch, search, ... })` |
+| 新的云同步 / 云备份源 | `ctx.cloud.registerProvider({ id, name, uploadFile, downloadFile, ... })` + 可选 `settings.cloud.provider` 插槽 |
+| 自定义兼容层运行器（macOS / Linux） | `ctx.launchers.register({ id, name, plan, ... })` + 可选 `game.launch.compat` 插槽 |
 | 改写刮削结果、搜索词 | `ctx.on('metadata/after-fetch' / 'metadata/before-search')` |
 | 启动前修改参数或拦截 | `ctx.on('launch/prepare' / 'launch/plan')`，返回 `{ cancel: true }` 取消 |
 | 游戏启动 / 结束时做事 | `ctx.on('game/launched')`、`ctx.on('session/ended')` |
@@ -90,8 +92,8 @@ npm run release      # 压缩构建并打包 <id>-<version>.zip
 
 ## 参考
 
-- [references/components.md](references/components.md)：32 个原语与 `HeroBanner` 的属性、设计令牌、颜色写法
-- [references/slots-and-events.md](references/slots-and-events.md)：13 个插槽、`SlotDef`、`NativeSlot`、事件与拦截器
+- [references/components.md](references/components.md)：33 个原语与 `HeroBanner` 的属性、设计令牌、颜色写法
+- [references/slots-and-events.md](references/slots-and-events.md)：15 个插槽、`SlotDef`、`NativeSlot`、事件与拦截器
 - [references/context-api.md](references/context-api.md)：`ctx` 的全部服务
 - [references/theme.md](references/theme.md)：主题令牌、圆角、品牌标志、材质、字体与装饰
 - [references/recipes.md](references/recipes.md)：共享状态、设置驱动的重新注册、SQLite 缓存、分页、AI 工具调用等常用写法

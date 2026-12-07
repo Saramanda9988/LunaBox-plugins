@@ -44,11 +44,11 @@ type ColorValue =
 | 对齐 | `align`、`alignSelf`、`justify` |
 | 定位 | `position: 'absolute'`、`inset`、`top`、`right`、`bottom`、`left`、`zIndex`（配合 `Stack`） |
 | 外观 | `surface`、`background`、`hoverBackground`、`gradient`、`border`、`borderColor`、`borderBottom`、`borderLeft`、`radius`、`clip`、`shadow`、`opacity` |
-| 交互 | `onPress`、`onContextMenu`、`disabled`、`dragWindow`（拖动窗口）、`pointerEvents: 'none'`、`label`（无障碍名） |
+| 交互 | `onPress`、`onContextMenu`、`disabled`、`dragWindow`（拖动窗口）、`pointerEvents: 'none'`、`showOnHover`、`hideOnHover`、`label`（无障碍名） |
 
 文字在弹性容器里需要截断或换行时，给外层 `Column` 加 `grow={1} minWidth={0}`，文字用 `maxLines` 或 `wrap`。
 
-## 32 个原语
+## 33 个原语
 
 ### 布局
 
@@ -76,8 +76,9 @@ type ColorValue =
 | --- | --- |
 | `Button` | `label`、`icon`、`variant: 'secondary' \| 'primary' \| 'danger' \| 'ghost'`、`size: 'sm' \| 'md' \| 'lg'`、`disabled`、`loading`、`onPress` |
 | `IconButton` | `icon`、`label`（提示文字）、`size: 'sm' \| 'md'`、`active`、`disabled`、`onPress` |
+| `DropdownMenu` | `icon`、`label`、`size: 'sm' \| 'md'`、`align: 'start' \| 'end'`、`minWidth`、`disabled`、`showOnHover`、`hideOnHover`、`items: [{ key, label, description?, icon?, danger?, dividerBefore?, disabled? }]`、`onSelect(key)` |
 | `Input` | `value`、`placeholder`、`password`、`disabled`、`onChange(v)`（150 ms 防抖）、`onSubmit(v)` |
-| `Textarea` | `value`、`placeholder`、`rows`、`autoResize`、`onChange`、`onSubmit`（Ctrl/Cmd+Enter） |
+| `Textarea` | `value`、`placeholder`、`rows`、`autoResize`、`borderless`、`onChange`、`onSubmit`（Ctrl/Cmd+Enter） |
 | `Switch` / `Checkbox` | `checked`、`label`（Checkbox）、`disabled`、`onChange(checked)` |
 | `Select` | `value`、`options: [{ value, label }]`、`placeholder`、`onChange(v)` |
 | `NumberInput` | `value`、`min`、`max`、`step`、`onChange(v)` |

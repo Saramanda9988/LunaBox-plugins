@@ -22,7 +22,7 @@ interface SlotDef {
 
 | 插槽 | 位置 | 用法 |
 | --- | --- | --- |
-| `sidebar.page` | 侧边栏里的独立页面 | `title`、`icon`、`group`、`badge`、`render()` |
+| `sidebar.page` | 侧边栏里的独立页面（全宽贴边铺满主内容区） | `title`、`icon`、`group`、`badge`、`render({ params, path, safeTop })`（隐藏顶栏时按 `safeTop` 下移顶部内容） |
 | `workspace.drawer` | 全局右侧抽屉 | `defaultWidth`、`render(props)`；用 `ctx.ui.openDrawer(id, props)` 打开，`props` 原样传给 render |
 | `topbar.item` | 主窗口顶栏按钮 | `title`、`icon`、`onPress()` |
 | `library.add_menu` | 游戏库「添加游戏」下拉菜单 | `title`、`icon`、`onPress()` |
@@ -31,10 +31,12 @@ interface SlotDef {
 | `game.detail.header` | 详情页原有页头下方的扩展区 | `render({ game, gameId, blurNsfw })` |
 | `game.detail.tab` | 详情页新标签页 | `title`、`icon`、`order`、`hideTabs`、`render({ game, gameId, blurNsfw })` |
 | `game.detail.aside` | 详情页右侧信息栏（窄窗口时移到底部） | `render({ game, gameId, blurNsfw })` |
+| `game.launch.compat` | 游戏启动配置中的兼容层面板 | `title?`、`when?({ gameId, game, runner, goos })`、`render({ gameId, game, runner, goos })` |
 | `game.actions` | 游戏卡片右键菜单、详情页「更多」菜单 | `title`、`icon`、`when(game)`、`run(game)` |
 | `downloads.header` | 下载页顶部 | `render()` |
 | `app.decoration` | 全局前景 / 背景装饰层 | 参数同 `ctx.theme.registerDecoration` |
 | `settings.section` | 插件详情页里的自定义设置区 | `title`、`icon`、`render()`；普通表单用 `ctx.config.define` 即可 |
+| `settings.cloud.provider` | 设置页「云配置」中插件云同步源的自定义配置区 | `id`（匹配云存储短 ID）、`render({ providerId, localId })`；未注册时回退渲染插件的 `ctx.config.define` 表单 |
 
 `blurNsfw` 表示用户开启了 NSFW 模糊，显示成人内容图片时应遵守（`Image blur`）。
 

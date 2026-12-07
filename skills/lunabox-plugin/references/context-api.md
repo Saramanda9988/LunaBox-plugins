@@ -97,6 +97,35 @@ ctx.metadata.search(name, opts?) / fetch(source, sourceId, opts?)   // 调用已
 ctx.metadata.getAuthToken(source)                                   // 宿主代管的 OAuth 令牌，目前支持 'hikarinagi'、'kungal'（未登录时为空串）
 ```
 
+## 兼容层运行器与云同步源
+
+```ts
+// 注册兼容层运行器（macOS / Linux），全局 ID 为 plugin:<插件 id>/<id>
+ctx.launchers.register({
+  id, name: LocalizedString, description?, prefixLabel?, prefixHint?,
+  platforms?: ('darwin' | 'linux')[], extensions?: string[],
+  supportsArgs?, supportsPrefix?, tracking?: 'launcher' | 'process-tree' | 'wine', timeout?,
+  plan({ game, options }): Promise<{ file, args?, dir?, env?, displayName? } | { cancel: true, reason? }>,
+}): Disposer
+
+// 注册云存储 / 云同步源，接入设置页「云配置」与自动同步/备份，全局 ID 为 plugin:<插件 id>/<id>
+ctx.cloud.registerProvider({
+  id, name: LocalizedString, description?,
+  requiresBackupPassword?,              // 默认 true；自带账号隔离时设 false
+  pathPrefix?, configured?, isConfigured?: () => boolean,
+  concurrency?, timeout?,
+  getCloudPath?: (userID, subPath) => string,
+  uploadFile(cloudPath, localPath): Promise<void>,
+  downloadFile(cloudPath, localPath): Promise<void>,   // 远端不存在时抛含 'not found' 或 '404' 的 Error
+  listObjects(prefix): Promise<string[]>,
+  deleteObject(key): Promise<void>,
+  testConnection(): Promise<void>,
+  ensureDir?(path): Promise<void>,
+  uploadFiles?(items: Array<{ cloudPath, localPath }>): Promise<void>,
+}): Disposer
+ctx.cloud.setConfigured(id, configured) // OAuth 等异步状态变化后更新就绪态
+```
+
 ## 下载与导入
 
 ```ts
@@ -146,6 +175,8 @@ ctx.window.main.show() / focus() / minimize() / isVisible()
 
 ```ts
 fetch(url, init)                          // 全局 fetch：走宿主代理，默认带 LunaBox User-Agent；等待响应头最多 30 秒，流式响应体不限时
+ctx.http.uploadFile(url, { filePath, method?, headers?, contentType?, offset?, length?, timeoutMs? }): Promise<{ status, ok, headers, body }>
+ctx.http.downloadFile(url, { filePath, method?, headers?, body?, timeoutMs? }): Promise<{ status, ok, headers, bytesWritten, body }>
 ctx.http.sse(url, { method?, headers?, body? }, { onEvent({ event, id, data }), onDone(), onError({ message }) }): Disposer
 ctx.html.parse(html)                      // 类 jQuery：.select(css) .first() .eq(i) .length() .text() .attr(name) .html() .map(fn)
 
@@ -165,6 +196,7 @@ ctx.audio.play(src, { volume? } | volume) / stop(src?)   // src 可为插件目�
 
 ctx.fs.readFile(path): Promise<string> / writeFile(path, content) / exists(path)
 ctx.fs.readDir(path): Promise<Array<{ name, is_dir }>> / mkdir(path) / remove(path)
+ctx.fs.stat(path): Promise<{ size, is_dir, mod_time }> / hashFile(path, algorithm?: 'sha256' | 'sha1' | 'md5'): Promise<string>
 
 ctx.process.platform                       // 'windows' | 'darwin' | 'linux'
 ctx.process.exec(command, args?, opts?): Promise<{ code, stdout, stderr, timedOut, truncated }>
