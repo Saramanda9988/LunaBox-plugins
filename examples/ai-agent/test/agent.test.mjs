@@ -94,7 +94,7 @@ test('the mode governs library edits, deletion and shell execution', async () =>
   };
   ctx.process.exec = async () => { actions.push('command'); return { code: 0, stdout: '' }; };
   for (const fullAccess of [false, true]) {
-    const tools = createTools(ctx, fullAccess);
+    const tools = createTools(ctx, fullAccess, async () => false);
     for (const [name, params] of [
       ['set_game_tags', { id: '1', tags: ['tag'] }],
       ['delete_games', { ids: ['1'] }],
@@ -113,9 +113,8 @@ test('each chat turn uses the current approval mode, including after switching b
   let prompts = 0;
   let edits = 0;
   ctx.ui.confirm = async ({ title }) => {
-    if (title === '允许此会话完全访问？') return true;
-    prompts++;
-    return false;
+    assert.equal(title, '允许此会话完全访问？');
+    return true;
   };
   ctx.games = {
     get: async id => ({ id, name: 'Test' }),
@@ -133,6 +132,14 @@ test('each chat turn uses the current approval mode, including after switching b
     return new Response('data: ' + data + '\n\ndata: [DONE]\n\n', { headers: { 'content-type': 'text/event-stream' } });
   });
   const store = new ChatStore(ctx);
+  store.subscribe(() => {
+    const item = store.snapshot().approval;
+    if (!item) return;
+    prompts++;
+    assert.equal(item.kind, 'library');
+    assert.equal(item.detail, 'test');
+    store.answerApproval(item.id, false);
+  });
   for (const full of [false, true, false]) {
     await store.setFullAccess(full);
     await store.send('edit');
@@ -188,4 +195,85 @@ test('default full access requires explicit consent and applies only to new conv
   await restored.setDefaultFullAccess(false);
   restored.newSession();
   assert.equal(restored.snapshot().fullAccess, false);
+});
+
+function pendingTools(t) {
+  const ctx = context();
+  const actions = [];
+  ctx.categories = { create: async p => { actions.push(p.name); return p; } };
+  ctx.process.exec = async cmd => { actions.push(cmd); return { code: 0, stdout: 'done' }; };
+  ctx.ui.confirm = async () => assert.fail('unexpected modal');
+  const calls = [
+    ['organize_category', { action: 'create', emoji: '🌙', name: 'Navel' }],
+    ['run_command', { command: 'echo test', reason: '测试终端', cwd: '/tmp' }],
+  ];
+  let request = 0;
+  t.mock.method(globalThis, 'fetch', async () => {
+    const tools = request++ === 0;
+    const delta = tools ? {
+      role: 'assistant',
+      tool_calls: calls.map(([name, params], index) => ({
+        index, id: 'tool_' + index, type: 'function', function: { name, arguments: JSON.stringify(params) },
+      })),
+    } : { role: 'assistant', content: 'done' };
+    const data = JSON.stringify({ choices: [{ index: 0, delta, finish_reason: tools ? 'tool_calls' : 'stop' }] });
+    return new Response('data: ' + data + '\n\ndata: [DONE]\n\n', { headers: { 'content-type': 'text/event-stream' } });
+  });
+  const store = new ChatStore(ctx);
+  const ready = new Promise(resolve => {
+    const off = store.subscribe(() => {
+      if (store.snapshot().approvalCount === 2) {
+        off();
+        resolve();
+      }
+    });
+  });
+  return { store, actions, ready };
+}
+
+test('approvals are queued and each decision is scoped to one request', async t => {
+  const { store, actions, ready } = pendingTools(t);
+  const turn = store.send('test');
+  await ready;
+  const first = store.snapshot().approval;
+  assert.equal(first.kind, 'category');
+  assert.equal(first.detail, '🌙 Navel');
+  assert.deepEqual(actions, []);
+  store.answerApproval(first.id, true);
+  store.answerApproval(first.id, true);
+  const next = store.snapshot().approval;
+  assert.equal(next.kind, 'command');
+  assert.equal(next.detail, 'echo test');
+  assert.equal(next.reason, '测试终端');
+  assert.equal(next.cwd, '/tmp');
+  store.answerApproval(next.id, false);
+  await turn;
+  assert.deepEqual(actions, ['Navel']);
+  assert.equal(store.snapshot().approval, undefined);
+  assert.equal(store.snapshot().running, false);
+});
+
+test('stopping a turn dismisses every pending request and ignores late approval', async t => {
+  const { store, actions, ready } = pendingTools(t);
+  const turn = store.send('test');
+  await ready;
+  const first = store.snapshot().approval;
+  store.abort();
+  store.answerApproval(first.id, true);
+  await turn;
+  assert.equal(store.snapshot().approvalCount, 0);
+  assert.equal(store.snapshot().running, false);
+  assert.deepEqual(actions, []);
+});
+
+test('restoring a saved chat never revives an unfinished approval', () => {
+  const ctx = context();
+  ctx.storage.set('sessions', [{
+    id: 'past', title: 'past', messages: [], updatedAt: 1,
+    ui: [{ role: 'assistant', streaming: true, blocks: [{ kind: 'tool', call: { status: 'waiting' } }] }],
+  }]);
+  const snap = new ChatStore(ctx).snapshot();
+  assert.equal(snap.approval, undefined);
+  assert.equal(snap.messages[0].stopped, true);
+  assert.equal(snap.messages[0].blocks[0].call.status, 'error');
 });

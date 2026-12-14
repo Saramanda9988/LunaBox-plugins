@@ -2,6 +2,7 @@
 import { Box, Column, Icon, Row, Text, Textarea, useEffect, useState } from 'lunabox';
 import type { Context } from 'lunabox';
 import type { ChatSnapshot, ChatStore } from '../chat';
+import { ApprovalCard } from './ApprovalCard';
 import { ComposerMenu, MODELS_PER_PAGE, type Menu } from './ComposerMenu';
 import { DS, formatTokens } from '../style';
 import { COMPOSER_WIDTH } from './hooks';
@@ -74,6 +75,10 @@ export function Composer({
   const [modelPage, setModelPage] = useState(0);
   const [text, setText] = useState(snap.draft);
   useEffect(() => setText(snap.draft), [snap.inputGen]);
+
+  if (snap.approval) {
+    return <ApprovalCard item={snap.approval} count={snap.approvalCount} store={store} compact={compact} />;
+  }
 
   const send = (value?: string) => {
     const v = (value ?? text).trim();

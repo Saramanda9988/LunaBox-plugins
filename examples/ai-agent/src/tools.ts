@@ -85,16 +85,19 @@ function pickMeta(r: any) {
   return { source: r?.Source ?? r?.source ?? game.source_type, game, tags };
 }
 
-export function createTools(ctx: Context, fullAccess: boolean): LibraryTool[] {
-  async function confirm(title: string, message: string, opts: { danger?: boolean; confirmText?: string } = {}) {
+export interface ToolApproval {
+  callId: string;
+  kind: 'library' | 'category' | 'delete' | 'command';
+  title: string;
+  detail: string;
+  reason?: string;
+  cwd?: string;
+}
+
+export function createTools(ctx: Context, fullAccess: boolean, request: (item: ToolApproval) => Promise<boolean>): LibraryTool[] {
+  async function confirm(item: ToolApproval) {
     if (fullAccess) return;
-    const allowed = await ctx.ui.confirm({
-      title,
-      message,
-      danger: opts.danger,
-      confirmText: opts.confirmText || '允许',
-      cancelText: '拒绝',
-    });
+    const allowed = await request(item);
     if (!allowed) throw new Error('用户拒绝了这个操作。不要重试，请询问用户接下来怎么做。');
   }
 
@@ -174,11 +177,11 @@ export function createTools(ctx: Context, fullAccess: boolean): LibraryTool[] {
         properties: { id: str('游戏 id'), patch: { type: 'object', properties: GAME_FIELDS, description: '要修改的字段' } },
         required: ['id', 'patch'],
       },
-      async execute(_id, p) {
+      async execute(callId, p) {
         const game = await getGame(p.id);
         const patch = (p.patch || {}) as GamePatch;
         if (!Object.keys(patch).length) throw new Error('patch 为空');
-        await confirm(`修改《${game.name}》？`, describePatch(patch as Record<string, unknown>));
+        await confirm({ callId, kind: 'library', title: `允许修改《${game.name}》吗？`, detail: describePatch(patch as Record<string, unknown>) });
         return ok(brief(await ctx.games.update(game.id, patch)));
       },
     },
@@ -197,9 +200,9 @@ export function createTools(ctx: Context, fullAccess: boolean): LibraryTool[] {
         },
         required: ['name'],
       },
-      async execute(_id, p) {
+      async execute(callId, p) {
         const { cover_url, ...input } = p;
-        await confirm(`添加《${p.name}》到游戏库？`, describePatch(p));
+        await confirm({ callId, kind: 'library', title: `允许将《${p.name}》添加到游戏库吗？`, detail: describePatch(p) });
         const game = await ctx.games.create(input);
         let cover = '';
         if (typeof cover_url === 'string' && /^https?:\/\//.test(cover_url)) {
@@ -214,13 +217,13 @@ export function createTools(ctx: Context, fullAccess: boolean): LibraryTool[] {
       icon: 'delete-outline',
       description: '从游戏库删除游戏（只删除记录，不删除硬盘上的文件）。',
       parameters: { type: 'object', properties: { ids: strArray('游戏 id 列表') }, required: ['ids'] },
-      async execute(_id, p) {
+      async execute(callId, p) {
         const ids: string[] = (p.ids || []).filter(Boolean);
         if (!ids.length) throw new Error('ids 为空');
         const names = await Promise.all(ids.map((id) => ctx.games.get(id).then((g) => g.name, () => id)));
-        await confirm(`删除 ${ids.length} 个游戏？`, names.map((n) => `· ${n}`).join('\n') + '\n\n只删除游戏库记录与游玩数据，不会删除硬盘上的游戏文件。', {
-          danger: true,
-          confirmText: '确认删除',
+        await confirm({
+          callId, kind: 'delete', title: `允许删除 ${ids.length} 个游戏的记录和游玩数据吗？`,
+          reason: '游戏文件会保留在硬盘上。', detail: names.map(n => `· ${n}`).join('\n'),
         });
         return ok(await ctx.games.batchDelete(ids));
       },
@@ -235,9 +238,12 @@ export function createTools(ctx: Context, fullAccess: boolean): LibraryTool[] {
         properties: { id: str('游戏 id'), tags: strArray('完整的用户标签列表') },
         required: ['id', 'tags'],
       },
-      async execute(_id, p) {
+      async execute(callId, p) {
         const game = await getGame(p.id);
-        await confirm(`设置《${game.name}》的标签？`, (p.tags || []).join('、') || '（清空用户标签）');
+        await confirm({
+          callId, kind: 'library', title: `允许更新《${game.name}》的标签吗？`,
+          detail: (p.tags || []).join('、') || '清空用户标签',
+        });
         const tags = await ctx.games.setTags(game.id, p.tags || []);
         return ok(tags.filter((t) => t.source === 'user').map((t) => t.name));
       },
@@ -269,17 +275,19 @@ export function createTools(ctx: Context, fullAccess: boolean): LibraryTool[] {
         },
         required: ['action'],
       },
-      async execute(_id, p) {
+      async execute(callId, p) {
         if (p.action === 'create') {
           if (!p.name) throw new Error('缺少 name');
-          await confirm('新建收藏夹？', `${p.emoji || ''} ${p.name}`.trim());
+          await confirm({ callId, kind: 'category', title: '允许新建收藏夹吗？', detail: `${p.emoji || ''} ${p.name}`.trim() });
           return ok(await ctx.categories.create({ name: p.name, emoji: p.emoji }));
         }
         const ids: string[] = p.game_ids || [];
         if (!p.category_id || !ids.length) throw new Error('缺少 category_id 或 game_ids');
         const cat = await ctx.categories.get(p.category_id);
         const verb = p.action === 'remove' ? '移出' : '加入';
-        await confirm(`把 ${ids.length} 个游戏${verb}「${cat.name}」？`, ids.join('\n'));
+        await confirm({
+          callId, kind: 'category', title: `允许将 ${ids.length} 个游戏${verb}「${cat.name}」吗？`, detail: ids.join('\n'),
+        });
         if (p.action === 'remove') await ctx.categories.removeGames(cat.id, ids);
         else await ctx.categories.addGames(cat.id, ids);
         return ok({ category: cat.name, [p.action === 'remove' ? 'removed' : 'added']: ids.length });
@@ -323,12 +331,15 @@ export function createTools(ctx: Context, fullAccess: boolean): LibraryTool[] {
         },
         required: ['source', 'source_id'],
       },
-      async execute(_id, p) {
+      async execute(callId, p) {
         const m = pickMeta(await ctx.metadata.fetch(p.source, p.source_id));
         if (!m.game?.name) throw new Error('元数据源没有返回游戏信息');
         const existing = await ctx.games.findBySource(p.source, p.source_id);
         if (existing) return ok({ already_in_library: brief(existing) });
-        await confirm(`添加《${m.game.name}》到游戏库？`, `来源：${p.source} / ${p.source_id}\n开发商：${m.game.company || '—'}`);
+        await confirm({
+          callId, kind: 'library', title: `允许将《${m.game.name}》添加到游戏库吗？`,
+          detail: `来源 · ${p.source} · ${p.source_id}\n开发商 · ${m.game.company || '—'}`,
+        });
         const fields: Record<string, unknown> = {};
         for (const k of ['name', 'aliases', 'company', 'summary', 'rating', 'release_date']) {
           if (m.game[k] !== undefined && m.game[k] !== '') fields[k] = m.game[k];
@@ -429,10 +440,10 @@ export function createTools(ctx: Context, fullAccess: boolean): LibraryTool[] {
         },
         required: ['command', 'reason'],
       },
-      async execute(_id, p) {
-        await confirm('允许 AI 执行命令？', `${p.reason || ''}\n\n${p.command}${p.cwd ? `\n\n工作目录：${p.cwd}` : ''}`, {
-          danger: true,
-          confirmText: '执行',
+      async execute(callId, p) {
+        await confirm({
+          callId, kind: 'command', title: '允许在本机执行这条命令吗？',
+          detail: p.command, reason: p.reason, cwd: p.cwd,
         });
         const r = await ctx.process.exec(p.command, { shell: true, cwd: p.cwd || undefined, timeout: 120000 });
         return ok({

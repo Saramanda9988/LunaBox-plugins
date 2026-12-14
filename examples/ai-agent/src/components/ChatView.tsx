@@ -36,11 +36,11 @@ export function ChatView({
   }, [snap.activeId]);
 
   useEffect(() => {
-    if (!snap.running) return;
+    if (!snap.running || snap.approval) return;
     setNow(Date.now());
     const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
-  }, [snap.running]);
+  }, [snap.running, snap.approval]);
 
   const ctrl: DisclosureCtrl = {
     isOpen(key, defaultOpen) {

@@ -231,11 +231,12 @@ export function processGroupTitle(blocks: UIBlock[], running: boolean): string {
   let hasThinking = false;
   for (const b of blocks) {
     if (b.kind === 'tool') {
+      if (b.call.status === 'waiting') return '待确认的操作';
       toolCount++;
       const m = toolMeta(b.call);
       if (!seen.has(m.category)) {
         seen.add(m.category);
-        labels.push(m.categoryDone);
+        labels.push(b.call.status === 'done' ? m.categoryDone : m.title);
       }
     } else if (b.kind === 'thinking' && b.text.trim()) {
       hasThinking = true;

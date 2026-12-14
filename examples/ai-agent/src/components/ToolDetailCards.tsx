@@ -32,7 +32,7 @@ export function TerminalDetailCard({ k, call }: { k: string; call: UIToolCall })
   const cwd = typeof args?.cwd === 'string' ? args.cwd : '';
   const running = call.status === 'running' || call.status === 'streaming';
   const failed = call.status === 'error' || (typeof call.exitCode === 'number' && call.exitCode !== 0);
-  const dotColor = running ? DS.accent : failed ? DS.error : DS.success;
+  const dotColor = call.status === 'waiting' ? DS.warning : running ? DS.accent : failed ? DS.error : DS.success;
 
   const stdout = typeof res?.stdout === 'string' ? res.stdout : '';
   const stderr = typeof res?.stderr === 'string' ? res.stderr : '';
@@ -75,7 +75,9 @@ export function TerminalDetailCard({ k, call }: { k: string; call: UIToolCall })
         </Row>
       ) : null}
       <Column width="full" padding={10} gap={8}>
-        {running ? (
+        {call.status === 'waiting' ? (
+          <Text text="等待批准" size={12} color={DS.inkTertiary} />
+        ) : running ? (
           <Row gap={6} align="center">
             <Progress k={`${k}-run`} indeterminate={true} />
             <Text text={call.status === 'streaming' ? '正在生成命令…' : '命令执行中…'} size={12} color={DS.inkTertiary} />
@@ -193,6 +195,8 @@ export function GenericToolDetailCard({ k, call }: { k: string; call: UIToolCall
         <Text text={isError ? '错误' : '输出'} size={11} weight="medium" color={isError ? DS.error : DS.inkCaption} />
         {call.result !== undefined ? (
           <CodeBlock k={`${k}-res`} code={call.result} copyable={true} />
+        ) : call.status === 'waiting' ? (
+          <Text text="等待批准" size={12} color={DS.inkTertiary} />
         ) : running ? (
           <Row gap={6} align="center">
             <Progress k={`${k}-run`} indeterminate={true} />

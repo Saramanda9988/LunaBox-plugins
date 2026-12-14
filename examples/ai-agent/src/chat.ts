@@ -2,9 +2,9 @@
 import type { Context } from 'lunabox';
 import { Agent } from '@earendil-works/pi-agent-core';
 import { buildModel, DEFAULT_ACCESS_KEY, DEFAULT_MODEL_KEY, readSettings, type AgentSettings } from './model';
-import { clip, createTools } from './tools';
+import { clip, createTools, type ToolApproval } from './tools';
 
-export type ToolStatus = 'streaming' | 'running' | 'done' | 'error';
+export type ToolStatus = 'streaming' | 'waiting' | 'running' | 'done' | 'error';
 
 export interface UIToolCall {
   id: string;
@@ -77,11 +77,17 @@ export interface SessionStats {
   contextWindow: number;
 }
 
+export interface Approval extends ToolApproval {
+  id: string;
+}
+
 export interface ChatSnapshot {
   sessions: SessionMeta[];
   activeId: string;
   messages: UIMessage[];
   running: boolean;
+  approval?: Approval;
+  approvalCount: number;
   settings: Pick<AgentSettings, 'selected' | 'options'>;
   fullAccess: boolean;
   stats: SessionStats;
@@ -181,6 +187,7 @@ export class ChatStore {
   private activeId: string;
   private listeners = new Set<() => void>();
   private agent: Agent | null = null;
+  private approvals: { item: Approval; resolve: (allowed: boolean) => void }[] = [];
   private notifyTimer: ReturnType<typeof setTimeout> | null = null;
   private draft = '';
   private inputGen = 0;
@@ -192,7 +199,16 @@ export class ChatStore {
     this.sessions = Array.isArray(saved) ? saved.filter((s) => s && s.id) : [];
     // 上次退出时还在生成的消息不会再继续
     for (const s of this.sessions) {
-      for (const m of s.ui || []) if (m.streaming) m.streaming = false;
+      for (const m of s.ui || []) {
+        if (!m.streaming) continue;
+        m.streaming = false;
+        for (const block of m.blocks || []) {
+          if (block.kind !== 'tool' || block.call.status !== 'waiting') continue;
+          block.call.status = 'error';
+          block.call.result = '权限申请中止';
+          m.stopped = true;
+        }
+      }
     }
     if (!this.sessions.length) this.sessions.push(this.blankSession());
     this.activeId = this.sessions[0].id;
@@ -283,6 +299,8 @@ export class ChatStore {
       activeId: active.id,
       messages: active.ui,
       running: !!this.agent,
+      approval: this.approvals[0]?.item,
+      approvalCount: this.approvals.length,
       settings: { selected: this.settings.selected, options: this.settings.options },
       fullAccess: this.fullAccess,
       stats: computeStats(active.ui),
@@ -392,8 +410,23 @@ export class ChatStore {
 
   // ─────────── 发送与流式事件 ───────────
 
+  // 并发工具逐项申请。整页与抽屉共享队首，过期按钮无法批准下一项。
+  answerApproval(id: string, allowed: boolean) {
+    const first = this.approvals[0];
+    if (!first || first.item.id !== id) return;
+    this.approvals.shift();
+    first.resolve(allowed);
+    this.notify(true);
+  }
+
+  private cancelApprovals() {
+    for (const pending of this.approvals.splice(0)) pending.resolve(false);
+  }
+
   abort() {
     this.agent?.abort();
+    this.cancelApprovals();
+    this.notify(true);
   }
 
   async send(rawText: string) {
@@ -421,8 +454,24 @@ export class ChatStore {
       return;
     }
 
-    const tools = createTools(this.ctx, this.fullAccess);
-    const agent = new Agent({
+    const toolBlock = (id: string) =>
+      reply.blocks.find((b): b is Extract<UIBlock, { kind: 'tool' }> => b.kind === 'tool' && b.call.id === id);
+    const tools = createTools(this.ctx, this.fullAccess, async request => {
+      if (this.agent !== agent || agent.signal?.aborted) throw new Error('操作中止');
+      const call = toolBlock(request.callId)?.call;
+      if (call) call.status = 'waiting';
+      const allowed = await new Promise<boolean>(resolve => {
+        this.approvals.push({ item: { ...request, id: newId('approval') }, resolve });
+        this.notify(true);
+      });
+      if (this.agent !== agent || agent.signal?.aborted) throw new Error('操作中止');
+      if (call && allowed) {
+        call.status = 'running';
+        this.notify();
+      }
+      return allowed;
+    });
+    const agent: Agent = new Agent({
       initialState: {
         systemPrompt: systemPrompt(this.ctx, this.settings, this.fullAccess),
         model: built.model,
@@ -437,8 +486,6 @@ export class ChatStore {
 
     // contentIndex → 当前回复里的块下标；每条新的模型消息（工具循环的下一轮）重新计数
     let blockOf = new Map<number, number>();
-    const toolBlock = (id: string) =>
-      reply.blocks.find((b): b is Extract<UIBlock, { kind: 'tool' }> => b.kind === 'tool' && b.call.id === id);
     const toolOf = (name: string) => tools.find((t) => t.name === name);
     const labelOf = (name: string) => toolOf(name)?.label || name;
     const iconOf = (name: string) => toolOf(name)?.icon;
@@ -550,8 +597,9 @@ export class ChatStore {
       reply.error = err?.message || String(err);
     } finally {
       unsubscribe();
+      this.cancelApprovals();
       for (const b of reply.blocks) {
-        if (b.kind === 'tool' && (b.call.status === 'running' || b.call.status === 'streaming')) {
+        if (b.kind === 'tool' && (b.call.status === 'running' || b.call.status === 'streaming' || b.call.status === 'waiting')) {
           b.call.status = 'error';
           b.call.result = b.call.result || '已中止';
         }

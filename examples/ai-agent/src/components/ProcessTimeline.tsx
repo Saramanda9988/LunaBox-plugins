@@ -149,6 +149,7 @@ export function ToolRow({
         ) : (
           <Box grow={1} basis={0} minWidth={0} />
         )}
+        {call.status === 'waiting' ? <StatusCapsule label="等待批准" tone="info" /> : null}
         {errBadge ? <StatusCapsule label={errBadge} tone="error" /> : null}
         {open && call.durationMs ? (
           <Text text={formatDuration(call.durationMs)} size={11} color={DS.inkCaption} marginLeft={8} wrap={false} />
@@ -210,7 +211,9 @@ export function TurnProcessHeader({
   open: boolean;
   onToggle: () => void;
 }) {
-  const running = !!msg.streaming;
+  const waiting = msg.blocks.some(b => b.kind === 'tool' && b.call.status === 'waiting');
+  if (waiting && open) return null;
+  const running = !!msg.streaming && !waiting;
   const elapsedMs = running
     ? Math.max(0, now - msg.at)
     : msg.completedAt
@@ -218,7 +221,9 @@ export function TurnProcessHeader({
       : undefined;
 
   let label: string;
-  if (running) {
+  if (waiting) {
+    label = '等待批准';
+  } else if (running) {
     label = elapsedMs !== undefined && elapsedMs >= 1000 ? `深度思考中 · ${formatDuration(elapsedMs)}` : '深度思考中…';
   } else if (msg.stopped) {
     label = '已停止';
@@ -266,6 +271,10 @@ export function ProcessGroupSection({
   defaultOpen: boolean;
   ctrl: DisclosureCtrl;
 }) {
+  const only = items.length === 1 ? items[0] : undefined;
+  if (only?.block.kind === 'tool' && only.block.call.status === 'waiting') {
+    return <ToolRow k={`${groupId}-r${only.index}`} call={only.block.call} ctrl={ctrl} />;
+  }
   const open = ctrl.isOpen(groupId, defaultOpen);
   const title = processGroupTitle(
     items.map((x) => x.block),
