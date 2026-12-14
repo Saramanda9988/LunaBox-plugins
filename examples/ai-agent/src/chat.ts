@@ -418,7 +418,7 @@ export class ChatStore {
     this.activate(copy);
   }
 
-  /** 从游戏右键菜单等入口预填输入框 */
+  /** 从批量整理或欢迎页预填输入框 */
   prefill(text: string) {
     this.draft = text;
     this.inputGen++;

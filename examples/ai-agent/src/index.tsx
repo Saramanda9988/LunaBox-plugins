@@ -1,6 +1,6 @@
 // AI 游戏库助手：类 Claude / Codex 桌面端的对话工作台。
 // 模型适配与 agent 循环由打包进来的 pi（@earendil-works/pi-ai + pi-agent-core）负责，宿主只提供 fetch、ctx.* 等基础能力。
-import type { Context, Game } from 'lunabox';
+import type { Context } from 'lunabox';
 import { ChatStore, type ChatSnapshot } from './chat';
 import { ProviderSettings } from './components/ProviderSettings';
 import { CONFIG_SCHEMA } from './model';
@@ -51,16 +51,6 @@ export function apply(ctx: Context) {
       if (!ids.length) return;
       ctx.ui.openDrawer(DRAWER_ID);
       store.prefill(`请帮我看看这 ${ids.length} 个游戏（id：${ids.join(', ')}），给出整理建议：`);
-    },
-  });
-
-  ctx.ui.slot('game.actions', {
-    id: 'ai-agent-ask',
-    title: '问问 AI',
-    icon: 'robot-happy',
-    run: (game: Game) => {
-      ctx.ui.openDrawer(DRAWER_ID);
-      store.prefill(`关于《${game.name}》（id：${game.id}）：`);
     },
   });
 }
