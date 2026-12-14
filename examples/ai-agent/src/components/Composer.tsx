@@ -1,5 +1,5 @@
 // 悬浮圆角输入卡片与底部遥测指标栏（复刻 DeepSeek Harness InputBar）。
-import { Box, Column, Icon, Row, Text, Textarea, useEffect, useState } from 'lunabox';
+import { Box, Column, Icon, Progress, Row, Text, Textarea, Tooltip, useEffect, useState } from 'lunabox';
 import type { Context } from 'lunabox';
 import type { ChatSnapshot, ChatStore } from '../chat';
 import { ApprovalCard } from './ApprovalCard';
@@ -15,6 +15,16 @@ function StatusStrip({ snap, compact }: { snap: ChatSnapshot; compact: boolean }
     stats.lastContextTokens > 0 && stats.contextWindow > 0
       ? Math.min(100, Math.max(1, Math.round((stats.lastContextTokens / stats.contextWindow) * 100)))
       : 0;
+
+  if (snap.compacting) {
+    const { step, total } = snap.compacting;
+    return (
+      <Row width="full" justify="center" align="center" gap={8} paddingY={2}>
+        <Box width={14} height={14}><Progress indeterminate /></Box>
+        <Text text={total > 1 ? `正在压缩上下文 · 第 ${step} 批，共 ${total} 批` : '正在压缩上下文…'} size={12} color={DS.accentText} />
+      </Row>
+    );
+  }
 
   if (stats.turns === 0) {
     return (
@@ -46,10 +56,13 @@ function StatusStrip({ snap, compact }: { snap: ChatSnapshot; compact: boolean }
         </Row>
       ) : null}
       {ctxPct > 0 ? (
-        <Row gap={4} align="center">
-          <Icon name="circle-outline" size={12} color={DS.inkCaption} />
-          <Text text={`${ctxPct}%`} size={11} color={DS.inkCaption} wrap={false} />
-        </Row>
+        <Tooltip content={`上下文约 ${stats.lastContextTokens} Token，容量 ${stats.contextWindow}。输入 /compact 可手动压缩。`}>
+          <Row gap={4} align="center">
+            <Icon name="circle-outline" size={12} color={DS.inkCaption} />
+            <Text text={`上下文 ${ctxPct}%${snap.hasSummary ? ' · 含摘要' : ''}`} size={11}
+              color={ctxPct >= 85 ? DS.warning : DS.inkCaption} wrap={false} />
+          </Row>
+        </Tooltip>
       ) : null}
     </Row>
   );
@@ -129,7 +142,7 @@ export function Composer({
               rows={2}
               autoResize={true}
               borderless={true}
-              placeholder={snap.running ? 'AI 正在回复…' : '给 AI 发消息，Ctrl / ⌘ + Enter 发送'}
+              placeholder={snap.compacting ? '可继续输入，压缩完成后发送' : snap.running ? 'AI 正在回复…' : '给 AI 发消息，Ctrl / ⌘ + Enter 发送'}
               onChange={value => { setText(value); setMenu(null); }}
               onSubmit={(v) => send(v)}
             />
@@ -187,7 +200,7 @@ export function Composer({
                   align="center"
                   justify="center"
                   shrink={0}
-                  label="停止回复"
+                  label={snap.compacting ? '停止压缩' : '停止回复'}
                   onPress={() => store.abort()}
                 >
                   <Icon name="stop" size={16} color="white" />

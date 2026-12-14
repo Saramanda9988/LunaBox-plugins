@@ -20,6 +20,7 @@ export interface ModelOption {
   providerId: string;
   model: string;
   provider: string;
+  contextWindow: number;
 }
 
 export interface AgentSettings {
@@ -41,6 +42,13 @@ export const CONFIG_SCHEMA = {
     { key: 'systemPrompt', type: 'string' as const, label: '附加系统提示', placeholder: '例如：回答尽量简短', default: '' },
   ],
 };
+
+export const DEFAULT_WINDOW = 128000;
+export const WINDOWS_KEY = 'modelContextWindows';
+// pi 的请求适配器会额外预留 4096 个 token。
+export function validWindow(value: number): boolean {
+  return Number.isSafeInteger(value) && value > 4096;
+}
 
 export const PROVIDERS_KEY = 'providers';
 // 沿用旧版最后选择的模型作为初始默认值。
@@ -91,10 +99,13 @@ export function readSettings(ctx: Context, sessionModel?: string): AgentSettings
     if (p.id === 'legacy' && !p.apiKey && p.baseUrl === host.baseUrl) return { ...p, apiKey: host.apiKey };
     return p;
   });
+  const windows = ctx.storage.get<Record<string, number>>(WINDOWS_KEY) ?? {};
   const options = providers.filter(p => p.apiKey && p.baseUrl).flatMap(p =>
-    p.models.map(model => ({
-      key: JSON.stringify([p.id, model]), providerId: p.id, provider: p.name, model,
-    }))
+    p.models.map(model => {
+      const key = JSON.stringify([p.id, model]);
+      const contextWindow = validWindow(windows[key]) ? windows[key] : DEFAULT_WINDOW;
+      return { key, providerId: p.id, provider: p.name, model, contextWindow };
+    })
   );
   const key = ctx.storage.get<string>(DEFAULT_MODEL_KEY);
   const defaultModel = options.find(o => o.key === key) ?? options[0];
@@ -128,7 +139,7 @@ export function buildModel(s: AgentSettings) {
     reasoning: false,
     input: ['text'],
     cost: zeroCost,
-    contextWindow: 128000,
+    contextWindow: s.selected.contextWindow,
     maxTokens: s.maxTokens,
     // 兼容各家 OpenAI 中转：不用 developer 角色与 reasoning_effort
     compat: api === 'openai-completions' ? { supportsDeveloperRole: false, supportsReasoningEffort: false } : undefined,

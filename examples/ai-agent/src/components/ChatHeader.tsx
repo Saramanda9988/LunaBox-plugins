@@ -85,7 +85,7 @@ export function ChatHeader({
           shrink={0}
         >
           <Box width={5} height={5} radius="full" background={DS.accent} />
-          <Text text={snap.approval ? '等待批准' : '运行中'} size={11} color={DS.accentText} wrap={false} />
+          <Text text={snap.compacting ? '正在压缩上下文' : snap.approval ? '等待批准' : '运行中'} size={11} color={DS.accentText} wrap={false} />
         </Row>
       ) : null}
     </Row>

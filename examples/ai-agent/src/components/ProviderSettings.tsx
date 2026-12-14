@@ -1,7 +1,10 @@
 import { Box, Button, Column, Icon, IconButton, Input, Row, Select, Text, Textarea, Tooltip, useState } from 'lunabox';
 import type { Context } from 'lunabox';
 import type { ChatStore } from '../chat';
-import { hostProvider, parseModels, pluginProviders, PROVIDERS_KEY, readSettings, type Provider } from '../model';
+import {
+  DEFAULT_WINDOW, hostProvider, parseModels, pluginProviders, PROVIDERS_KEY, readSettings,
+  validWindow, WINDOWS_KEY, type ModelOption, type Provider,
+} from '../model';
 
 type Draft = Omit<Provider, 'models'> & { models: string };
 
@@ -20,6 +23,31 @@ export function ProviderSettings({ ctx, store }: { ctx: Context; store: ChatStor
   const [settings, setSettings] = useState(() => readSettings(ctx));
   const [draft, setDraft] = useState<Draft | null>(null);
   const [editGen, setEditGen] = useState(0);
+  const [capacity, setCapacity] = useState<{ model: ModelOption; value: string } | null>(null);
+  const capacityKey = 'context-window-' + editGen;
+
+  function editCapacity(model: ModelOption) {
+    setEditGen(n => n + 1);
+    setCapacity({ model, value: String(model.contextWindow) });
+  }
+
+  function saveCapacity(values?: Record<string, string>) {
+    if (!capacity) return;
+    const raw = (values?.[capacityKey] ?? capacity.value).trim();
+    const value = raw ? Number(raw) : DEFAULT_WINDOW;
+    if (!validWindow(value) || (raw && !/^\d+$/.test(raw))) {
+      ctx.ui.toast('请填写大于 4096 的整数，或留空恢复默认值。', 'error');
+      return;
+    }
+    const windows = ctx.storage.get<Record<string, number>>(WINDOWS_KEY) ?? {};
+    if (value === DEFAULT_WINDOW) delete windows[capacity.model.key];
+    else windows[capacity.model.key] = value;
+    ctx.storage.set(WINDOWS_KEY, windows);
+    setCapacity(null);
+    setSettings(readSettings(ctx));
+    store.reloadSettings();
+  }
+
   const update = (patch: Partial<Draft>) => setDraft(current => current && { ...current, ...patch });
 
   function edit(p?: Provider) {
@@ -132,9 +160,16 @@ export function ProviderSettings({ ctx, store }: { ctx: Context; store: ChatStor
               </Row>
               <Text text={endpointLabel(p.baseUrl)} size={12} tone="muted" maxLines={1} />
             </Column>
-            <Tooltip content={p.models.join(' · ')}>
-              <Text text={first ? `${p.models.length} 个模型` : '缺少密钥'} size={12} tone={first ? 'muted' : 'warning'} wrap={false} />
-            </Tooltip>
+            {first ? (
+              <Tooltip content="设置模型上下文窗口">
+                <Row k={'windows-' + p.id} label={'设置上下文窗口 · ' + p.name} align="center" gap={6}
+                  paddingX={8} paddingY={6} radius={8} hoverBackground="text@0.08"
+                  onPress={() => editCapacity(active ? defaultModel : first)}>
+                  <Text text={`${p.models.length} 个模型`} size={12} tone="muted" wrap={false} />
+                  <Icon name="tune-variant" size={15} color="textMuted" />
+                </Row>
+              </Tooltip>
+            ) : <Text text="缺少密钥" size={12} tone="warning" />}
             <Row gap={6} align="center" shrink={0}>
               <Box width={54} align="center" justify="center">
                 {active ? (
@@ -190,6 +225,29 @@ export function ProviderSettings({ ctx, store }: { ctx: Context; store: ChatStor
       <Text text={defaultFullAccess ? '新对话可自动修改游戏库、删除游戏记录并执行本地命令。'
         : '修改游戏库和执行命令前会请求批准。对话中的临时选择仅在该对话生效。'}
         size={12} tone={defaultFullAccess ? 'warning' : 'muted'} wrap />
+      {capacity ? (
+        <Box k="capacity-modal" {...{ ...modalProps, label: '关闭上下文设置', onClose: () => setCapacity(null) }}>
+          <Column width="full" gap={10}>
+            <Row width="full" align="center" justify="between" marginBottom={4}>
+              <Text text="模型上下文窗口" size={19} weight="semibold" tone="strong" />
+              <IconButton icon="close" label="关闭" onPress={() => setCapacity(null)} />
+            </Row>
+            <Text text={capacity.model.provider} size="sm" weight="medium" />
+            <Select k="window-model" value={capacity.model.key}
+              options={options.filter(o => o.providerId === capacity.model.providerId).map(o => ({ value: o.key, label: o.model }))}
+              onChange={key => { const model = options.find(o => o.key === key); if (model) editCapacity(model); }} />
+            <Text text="上下文容量 · Token" size="sm" weight="medium" />
+            <Input k={capacityKey} value={capacity.value} placeholder={String(DEFAULT_WINDOW)}
+              onChange={value => setCapacity({ ...capacity, value })} />
+            <Text text={`按供应商公布的模型容量填写，留空恢复默认值 ${DEFAULT_WINDOW}。接近上限时，助手会自动整理早期对话。输入 /compact 可手动压缩。`}
+              size={12} tone="muted" wrap />
+            <Row justify="end" gap={8} width="full" marginTop={6}>
+              <Button label="取消" variant="ghost" onPress={() => setCapacity(null)} />
+              <Button k="save-capacity" label="保存" variant="primary" {...{ inputKeys: [capacityKey], onPress: saveCapacity }} />
+            </Row>
+          </Column>
+        </Box>
+      ) : null}
       {draft ? (
         <Box k={'provider-form-' + editGen} {...modalProps}>
           <Column width="full" gap={10}>
