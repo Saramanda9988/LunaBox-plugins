@@ -27,22 +27,25 @@ export interface AgentSettings {
   baseUrl: string;
   apiKey: string;
   selected?: ModelOption;
+  defaultModel?: ModelOption;
+  defaultFullAccess: boolean;
   options: ModelOption[];
   maxTokens: number;
   systemPrompt: string;
 }
 
 export const CONFIG_SCHEMA = {
-  title: '回复设置',
+  title: '提示词',
   icon: 'tune-variant',
   fields: [
-    { key: 'maxTokens', type: 'number' as const, label: '单次回复最大 token', default: 8192, min: 512, max: 131072, step: 512 },
     { key: 'systemPrompt', type: 'string' as const, label: '附加系统提示', placeholder: '例如：回答尽量简短', default: '' },
   ],
 };
 
 export const PROVIDERS_KEY = 'providers';
-export const MODEL_KEY = 'selectedModel';
+// 沿用旧版最后选择的模型作为初始默认值。
+export const DEFAULT_MODEL_KEY = 'selectedModel';
+export const DEFAULT_ACCESS_KEY = 'defaultFullAccess';
 const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
 
 export function parseModels(value: string): string[] {
@@ -76,7 +79,7 @@ export function pluginProviders(ctx: Context, host: Provider): Provider[] {
   }];
 }
 
-export function readSettings(ctx: Context): AgentSettings {
+export function readSettings(ctx: Context, sessionModel?: string): AgentSettings {
   const cfg = ctx.config.get();
   const host = hostProvider(ctx);
   const custom = pluginProviders(ctx, host);
@@ -93,12 +96,14 @@ export function readSettings(ctx: Context): AgentSettings {
       key: JSON.stringify([p.id, model]), providerId: p.id, provider: p.name, model,
     }))
   );
-  const key = ctx.storage.get<string>(MODEL_KEY);
-  const selected = options.find(o => o.key === key) ?? options[0];
+  const key = ctx.storage.get<string>(DEFAULT_MODEL_KEY);
+  const defaultModel = options.find(o => o.key === key) ?? options[0];
+  const selected = options.find(o => o.key === sessionModel) ?? defaultModel;
   const provider = providers.find(p => p.id === selected?.providerId);
   const maxTokens = Number(cfg.maxTokens);
   return {
-    options, selected,
+    options, selected, defaultModel,
+    defaultFullAccess: ctx.storage.get(DEFAULT_ACCESS_KEY) === true,
     protocol: provider?.protocol ?? 'openai',
     baseUrl: provider?.baseUrl ?? '',
     apiKey: provider?.apiKey ?? '',

@@ -141,3 +141,51 @@ test('each chat turn uses the current approval mode, including after switching b
   assert.equal(prompts, 2);
   assert.equal(edits, 1);
 });
+
+test('a chat model override survives reload without changing the default for new chats', () => {
+  const ctx = context();
+  ctx.storage.set('providers', [
+    { id: 'one', name: 'A', protocol: 'openai', baseUrl: 'https://one.invalid/v1', apiKey: 'dummy', models: ['first', 'second'] },
+  ]);
+  const store = new ChatStore(ctx);
+  const [first, second, host] = store.snapshot().settings.options;
+  store.setDefaultModel(second.key);
+  assert.equal(store.snapshot().settings.selected.key, second.key);
+  store.selectModel(host.key);
+  assert.equal(new ChatStore(ctx).snapshot().settings.selected.key, host.key);
+  assert.equal(readSettings(ctx).defaultModel.key, second.key);
+  store.newSession();
+  assert.equal(store.snapshot().settings.selected.key, second.key);
+  store.selectModel(first.key);
+  store.setDefaultModel(host.key);
+  assert.equal(store.snapshot().settings.selected.key, first.key);
+  ctx.storage.set('providers', []);
+  store.reloadSettings();
+  assert.equal(store.snapshot().settings.selected.key, host.key);
+});
+
+test('default full access requires explicit consent and applies only to new conversations', async () => {
+  const ctx = context();
+  const store = new ChatStore(ctx);
+  await store.setDefaultFullAccess(true);
+  assert.equal(readSettings(ctx).defaultFullAccess, false);
+  ctx.ui.confirm = async () => true;
+  await store.setDefaultFullAccess(true);
+  assert.equal(new ChatStore(ctx).snapshot().fullAccess, true);
+  await store.setFullAccess(false);
+  assert.equal(store.snapshot().fullAccess, false);
+  store.newSession();
+  assert.equal(store.snapshot().fullAccess, true);
+  ctx.storage.set('sessions', [
+    { id: 'history', title: 'past', messages: [], ui: [{ role: 'user', blocks: [] }], updatedAt: 1 },
+  ]);
+  const restored = new ChatStore(ctx);
+  assert.equal(restored.snapshot().fullAccess, false);
+  restored.newSession();
+  assert.equal(restored.snapshot().fullAccess, true);
+  restored.switchSession('history');
+  assert.equal(restored.snapshot().fullAccess, false);
+  await restored.setDefaultFullAccess(false);
+  restored.newSession();
+  assert.equal(restored.snapshot().fullAccess, false);
+});

@@ -1,7 +1,7 @@
 // 对话状态：把 pi Agent 的事件流整理成界面消息（文本、思考、工具调用卡片），并把会话持久化到 ctx.storage。
 import type { Context } from 'lunabox';
 import { Agent } from '@earendil-works/pi-agent-core';
-import { buildModel, MODEL_KEY, readSettings, type AgentSettings } from './model';
+import { buildModel, DEFAULT_ACCESS_KEY, DEFAULT_MODEL_KEY, readSettings, type AgentSettings } from './model';
 import { clip, createTools } from './tools';
 
 export type ToolStatus = 'streaming' | 'running' | 'done' | 'error';
@@ -49,6 +49,7 @@ export interface UIMessage {
 
 interface StoredSession {
   id: string;
+  modelKey?: string;
   title: string;
   pinned?: boolean;
   createdAt: number;
@@ -187,7 +188,6 @@ export class ChatStore {
   private settings: AgentSettings;
 
   constructor(private ctx: Context) {
-    this.settings = readSettings(ctx);
     const saved = ctx.storage.get<StoredSession[]>(STORAGE_KEY);
     this.sessions = Array.isArray(saved) ? saved.filter((s) => s && s.id) : [];
     // 上次退出时还在生成的消息不会再继续
@@ -196,6 +196,8 @@ export class ChatStore {
     }
     if (!this.sessions.length) this.sessions.push(this.blankSession());
     this.activeId = this.sessions[0].id;
+    this.settings = readSettings(ctx, this.active().modelKey);
+    this.fullAccess = !this.active().ui.length && this.settings.defaultFullAccess;
   }
 
   // ─────────── 订阅 ───────────
@@ -221,13 +223,34 @@ export class ChatStore {
   }
 
   reloadSettings() {
-    this.settings = readSettings(this.ctx);
+    this.settings = readSettings(this.ctx, this.active().modelKey);
     this.notify(true);
   }
 
   selectModel(key: string) {
     if (this.agent || !this.settings.options.some(o => o.key === key)) return;
-    this.ctx.storage.set(MODEL_KEY, key);
+    this.active().modelKey = key;
+    this.persist();
+    this.reloadSettings();
+  }
+
+  setDefaultModel(key: string) {
+    if (!readSettings(this.ctx).options.some(o => o.key === key)) return;
+    this.ctx.storage.set(DEFAULT_MODEL_KEY, key);
+    this.reloadSettings();
+  }
+
+  async setDefaultFullAccess(enabled: boolean) {
+    if (enabled === this.settings.defaultFullAccess) return;
+    if (enabled && !(await this.ctx.ui.confirm({
+      title: '为所有新对话启用完全访问？',
+      message: '每个新对话都可以自动修改游戏库、删除游戏记录和执行本地命令。命令可能更改或删除文件。此设置在重启后仍然生效。',
+      danger: true,
+      confirmText: '设为默认权限',
+      cancelText: '取消',
+    }))) return;
+    this.ctx.storage.set(DEFAULT_ACCESS_KEY, enabled);
+    if (!this.active().ui.length) this.fullAccess = enabled;
     this.reloadSettings();
   }
 
@@ -237,7 +260,7 @@ export class ChatStore {
       const id = this.activeId;
       const allowed = await this.ctx.ui.confirm({
         title: '允许此会话完全访问？',
-        message: '助手可以自动修改游戏库、删除游戏记录并在电脑上执行命令。命令可能更改或删除本地文件。切换会话或重启插件后将恢复逐次确认。',
+        message: '助手可以自动修改游戏库、删除游戏记录并在电脑上执行命令。命令可能更改或删除本地文件。这次授权仅对当前会话生效。',
         danger: true,
         confirmText: '允许完全访问',
         cancelText: '取消',
@@ -288,36 +311,40 @@ export class ChatStore {
     );
   }
 
-  newSession() {
-    if (this.agent) return;
-    const cur = this.active();
-    this.fullAccess = false;
-    if (!cur.ui.length) {
-      this.notify(true);
-      return;
-    }
-    const s = this.blankSession();
-    this.sessions.unshift(s);
-    this.activeId = s.id;
-    this.persist();
+  private activate(session: StoredSession) {
+    this.activeId = session.id;
+    this.settings = readSettings(this.ctx, session.modelKey);
+    // 历史对话恢复时重新请求批准，避免扩大旧会话的权限。
+    this.fullAccess = !session.ui.length && this.settings.defaultFullAccess;
     this.notify(true);
   }
 
+  newSession() {
+    if (this.agent) return;
+    let session = this.active();
+    if (session.ui.length) {
+      session = this.blankSession();
+      this.sessions.unshift(session);
+    } else {
+      delete session.modelKey;
+    }
+    this.persist();
+    this.activate(session);
+  }
+
   switchSession(id: string) {
-    if (this.agent || id === this.activeId || !this.sessions.some((s) => s.id === id)) return;
-    this.fullAccess = false;
-    this.activeId = id;
-    this.notify(true);
+    if (this.agent || id === this.activeId) return;
+    const session = this.sessions.find(s => s.id === id);
+    if (session) this.activate(session);
   }
 
   deleteSession(id: string) {
     if (this.agent && id === this.activeId) return;
-    if (id === this.activeId) this.fullAccess = false;
     this.sessions = this.sessions.filter((s) => s.id !== id);
     if (!this.sessions.length) this.sessions.push(this.blankSession());
-    if (!this.sessions.some((s) => s.id === this.activeId)) this.activeId = this.sessions[0].id;
     this.persist();
-    this.notify(true);
+    if (id === this.activeId) this.activate(this.sessions[0]);
+    else this.notify(true);
   }
 
   togglePinSession(id: string) {
@@ -344,6 +371,7 @@ export class ChatStore {
     const now = Date.now();
     const copy: StoredSession = {
       id: newId('s'),
+      modelKey: src.modelKey,
       title: clip(`${src.title}（副本）`, 48),
       createdAt: now,
       updatedAt: now,
@@ -351,10 +379,8 @@ export class ChatStore {
       ui: JSON.parse(JSON.stringify(src.ui)),
     };
     this.sessions.unshift(copy);
-    this.fullAccess = false;
-    this.activeId = copy.id;
     this.persist();
-    this.notify(true);
+    this.activate(copy);
   }
 
   /** 从游戏右键菜单等入口预填输入框 */
@@ -373,8 +399,9 @@ export class ChatStore {
   async send(rawText: string) {
     const text = rawText.trim();
     if (!text || this.agent) return;
-    this.settings = readSettings(this.ctx);
     const session = this.active();
+    this.settings = readSettings(this.ctx, session.modelKey);
+    session.modelKey = this.settings.selected?.key;
     this.draft = '';
     this.inputGen++;
 
