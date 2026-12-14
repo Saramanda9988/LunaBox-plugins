@@ -71,6 +71,22 @@ npx skills add Saramanda9988/LunaBox-plugins
 
 To try one, clone this repository and add the plugin's folder in **Plugins → Add dev directory**.
 
+## Releasing an official plugin
+
+Open **Actions → [Release Plugin](.github/workflows/publish.yml) → Run workflow** on GitHub. Select `main` and one plugin, enter a version and optionally add release notes. **Sync to Umbra** is checked by default. Clear it for a GitHub-only release.
+
+For example, choosing `hitode` and entering `0.2.0` sets the version in the build copy of `plugin.json`, tags the selected commit as `hitode/v0.2.0` and attaches `hitode-0.2.0.zip` to the GitHub Release. The branch retains its original version. Install the attached ZIP.
+
+### Umbra setup
+
+1. Register the plugin under the official author in the LunaBox marketplace using the exact `id` from `plugin.json`. The `ai-agent` directory uses the ID `example-ai-agent`.
+2. Replace `null` next to the directory name in [market.json](market.json) with the numeric ID assigned by Umbra. The build checks this ID when sync is enabled.
+3. Create a publish token scoped to the relevant plugins at `/market/dev/tokens`. In GitHub **Settings → Environments**, create the `umbra` environment and restrict deployments to `main`. Set the environment variable `UMBRA_API_URL` to the API origin only, such as `https://api.example.org`. Store the `umbra_mpt_` token in the environment secret `UMBRA_PUBLISH_TOKEN`.
+
+The sync job downloads the original ZIP and notes from GitHub, uploads them and checks the returned version and SHA-256. The first token upload enters review (`pending`). Subsequent versions can publish automatically (`published`) when the author is trusted, the market enables `auto_publish_trusted` and the plugin has a published version.
+
+If GitHub succeeded and Umbra has yet to receive the version, rerun the failed job or dispatch the same version with sync enabled. This reuses the original asset and notes. After a timeout, check the author portal first. Umbra requires each upload to exceed all previous versions.
+
 ## Documentation
 
 - [Plugin SDK reference](https://github.com/Saramanda9988/LunaBox/blob/main/docs/plugin-sdk.md): manifest, CLI, components, slots and every `ctx` API

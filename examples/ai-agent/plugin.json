@@ -10,5 +10,5 @@
     "en-US": "A Claude / Codex desktop style chat workspace: streaming replies, expandable tool calls, library search and editing, scraping game sites into the library, and shell commands with approval by default. Built on pi (pi-ai + pi-agent-core); OpenAI-compatible and Anthropic endpoints."
   },
   "author": "LunaBox Team",
-  "icon": "robot-happy"
+  "icon": "assets/icon.svg"
 }

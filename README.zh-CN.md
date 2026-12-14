@@ -71,6 +71,22 @@ npx skills add Saramanda9988/LunaBox-plugins
 
 想试用时，克隆本仓库，在「插件 → 添加开发目录」选中对应插件的文件夹。
 
+## 发布官方插件
+
+在 GitHub 打开 **Actions → [Release Plugin](.github/workflows/publish.yml) → Run workflow**，选择 `main` 和一个插件，填写版本号与可选的更新说明。**同步到 Umbra 插件市场** 默认勾选。仅发布到 GitHub 时请取消勾选。
+
+例如，选择 `hitode` 并填写 `0.2.0`，任务会在构建目录的 `plugin.json` 中设置版本号，创建标签 `hitode/v0.2.0`，并将 `hitode-0.2.0.zip` 添加到 GitHub Release。标签指向启动任务时的源码提交，分支中的版本号保持原值。安装时请下载 Release 附件。
+
+### 首次配置 Umbra
+
+1. 在 LunaBox 市场为官方作者登记插件，插件标识须与 `plugin.json` 的 `id` 一致。AI 助手的目录名是 `ai-agent`，标识是 `example-ai-agent`。
+2. 在 [market.json](market.json) 中将对应目录名旁的 `null` 替换为 Umbra 分配的数字编号。勾选同步时，任务会在打包前检查该编号。
+3. 在作者门户 `/market/dev/tokens` 创建仅授权相应插件的发布令牌。在 GitHub **Settings → Environments** 创建 `umbra` 环境，建议仅允许 `main` 部署。将 API 服务地址设置为环境变量 `UMBRA_API_URL`，格式为 `https://主机名`。将以 `umbra_mpt_` 开头的令牌保存为环境密钥 `UMBRA_PUBLISH_TOKEN`。
+
+同步任务从 GitHub Release 下载原包和更新说明，上传后核对版本号与 SHA-256。首版通过作者令牌上传后进入审核，任务摘要显示 `pending`。可信作者在市场启用 `auto_publish_trusted` 且该插件有正式发布记录时，后续版本可自动发布，摘要显示 `published`。
+
+如果 GitHub 发布成功且 Umbra 尚未收到版本，重新运行失败的任务，或再次填写同一版本号并勾选同步。任务会复用原附件和原发布说明。遇到超时请先在作者门户核实版本状态，Umbra 要求新版本号高于全部历史版本。
+
 ## 文档
 
 - [插件 SDK 参考](https://github.com/Saramanda9988/LunaBox/blob/main/docs/plugin-sdk.md)：清单、CLI、组件、插槽与全部 `ctx` 接口

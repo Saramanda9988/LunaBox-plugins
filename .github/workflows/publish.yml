@@ -1,0 +1,139 @@
+name: Release Plugin
+run-name: Release ${{ inputs.plugin }} ${{ inputs.version }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      plugin:
+        description: 选择官方插件
+        required: true
+        type: choice
+        options:
+          - ai-agent
+          - hikarinagi-detail
+          - hikarinagi-theme
+          - hitode
+          - kungal-detail
+          - kungal-theme
+          - pomodoro-overlay
+          - whale-pet
+      version:
+        description: 发布版本号，例如 0.2.0。填写现有版本号时仅同步原发布包
+        required: true
+        type: string
+      changelog:
+        description: 更新说明，供 GitHub Release 和 Umbra 共用
+        type: string
+      sync_umbra:
+        description: 同步到 Umbra 插件市场
+        type: boolean
+        default: true
+
+concurrency:
+  group: release-${{ inputs.plugin }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  PLUGIN: ${{ inputs.plugin }}
+  VERSION: ${{ inputs.version }}
+  GH_REPO: ${{ github.repository }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.prepare.outputs.tag }}
+      asset: ${{ steps.prepare.outputs.asset }}
+      reuse: ${{ steps.prepare.outputs.reuse }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - id: prepare
+        name: Check version and release tag
+        env:
+          SYNC_UMBRA: ${{ inputs.sync_umbra }}
+        run: node scripts/publish.mjs prepare
+      - name: Build plugin ZIP
+        if: steps.prepare.outputs.reuse != 'true'
+        working-directory: examples/${{ inputs.plugin }}
+        run: |
+          jq --arg version "$VERSION" '.version = $version' plugin.json > plugin.tmp
+          mv plugin.tmp plugin.json
+          if [[ -f package.json ]]; then
+            npm install --no-audit --no-fund
+            npm run release
+          else
+            npx --yes --package=lunabox@1.0.1 lunabox-plugin pack
+          fi
+      - uses: actions/upload-artifact@v4
+        if: steps.prepare.outputs.reuse != 'true'
+        with:
+          name: plugin
+          path: examples/${{ inputs.plugin }}/${{ steps.prepare.outputs.asset }}
+          if-no-files-found: error
+          compression-level: 0
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ needs.build.outputs.tag }}
+      ASSET: ${{ needs.build.outputs.asset }}
+    steps:
+      - uses: actions/download-artifact@v4
+        if: needs.build.outputs.reuse != 'true'
+        with:
+          name: plugin
+      - name: Create GitHub Release or reuse the original ZIP
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHANGELOG: ${{ inputs.changelog }}
+          REUSE: ${{ needs.build.outputs.reuse }}
+        run: |
+          if [[ "$REUSE" == true ]]; then
+            if [[ "$(gh release view "$TAG" --json isDraft --jq '.isDraft')" != false ]]; then
+              echo "::error::Tag $TAG requires a published GitHub Release to sync."
+              exit 1
+            fi
+            echo "Reusing GitHub Release $TAG" >> "$GITHUB_STEP_SUMMARY"
+          else
+            gh release create "$TAG" "$ASSET" --target "$GITHUB_SHA" --latest=false \
+              --title "$PLUGIN v$VERSION" --notes="$CHANGELOG"
+          fi
+
+  umbra:
+    needs: [build, release]
+    if: inputs.sync_umbra
+    runs-on: ubuntu-latest
+    environment: umbra
+    env:
+      TAG: ${{ needs.build.outputs.tag }}
+      ASSET: ${{ needs.build.outputs.asset }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Download GitHub Release asset and notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "$TAG" --pattern "$ASSET"
+          gh release view "$TAG" --json body --jq '.body' > changelog.txt
+      - name: Upload to Umbra
+        env:
+          UMBRA_API_URL: ${{ vars.UMBRA_API_URL }}
+          UMBRA_PUBLISH_TOKEN: ${{ secrets.UMBRA_PUBLISH_TOKEN }}
+        run: node scripts/publish.mjs upload
