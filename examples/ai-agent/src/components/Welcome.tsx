@@ -11,7 +11,7 @@ const SUGGESTIONS = [
   '根据官网把一个新游戏加入游戏库：',
 ];
 
-export function Welcome({ ctx, store, configured }: { ctx: Context; store: ChatStore; configured: boolean }) {
+export function Welcome({ ctx, store, configured, fullAccess }: { ctx: Context; store: ChatStore; configured: boolean; fullAccess: boolean }) {
   if (!configured) {
     return (
       <Column gap="md" align="center" paddingY="xl" width="full">
@@ -54,9 +54,11 @@ export function Welcome({ ctx, store, configured }: { ctx: Context; store: ChatS
         </Box>
         <Text text="有什么可以帮你整理的？" size={20} weight="semibold" color={DS.inkPrimary} />
         <Text
-          text="查询与整理本地游戏库、从元数据源或官网抓取信息入库，敏感操作执行前都会先征求确认。"
+          text={fullAccess
+            ? '此会话允许助手自动修改游戏库、删除游戏记录和执行命令。'
+            : '查询游戏库或从官网获取游戏信息。修改游戏库和执行命令前会请求批准。'}
           size={13}
-          color={DS.inkTertiary}
+          color={fullAccess ? DS.warning : DS.inkTertiary}
         />
       </Column>
       <Column gap={8} width="full" maxWidth={540}>

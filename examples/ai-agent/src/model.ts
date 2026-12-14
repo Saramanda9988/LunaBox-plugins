@@ -1,4 +1,4 @@
-// 模型与提供方：默认复用宿主设置页配置的 AI 服务（OpenAI 兼容），也可以在插件设置里改用 Anthropic 或单独的端点。
+// 聊天菜单只接收模型标识和供应商名称，密钥留在请求配置中。
 import type { Context } from 'lunabox';
 import { createModels, createProvider } from '@earendil-works/pi-ai/models';
 import { openAICompletionsApi } from '@earendil-works/pi-ai/api/openai-completions.lazy';
@@ -6,82 +6,117 @@ import { anthropicMessagesApi } from '@earendil-works/pi-ai/api/anthropic-messag
 
 export type Protocol = 'openai' | 'anthropic';
 
+export interface Provider {
+  id: string;
+  name: string;
+  protocol: Protocol;
+  baseUrl: string;
+  apiKey: string;
+  models: string[];
+}
+
+export interface ModelOption {
+  key: string;
+  providerId: string;
+  model: string;
+  provider: string;
+}
+
 export interface AgentSettings {
   protocol: Protocol;
   baseUrl: string;
   apiKey: string;
-  model: string;
+  selected?: ModelOption;
+  options: ModelOption[];
   maxTokens: number;
-  confirmWrites: boolean;
   systemPrompt: string;
 }
 
 export const CONFIG_SCHEMA = {
-  title: 'AI 游戏库助手',
-  description: '留空的项沿用宿主「设置 → AI」里的配置（OpenAI 兼容接口）。',
-  icon: 'robot-happy',
+  title: '回复设置',
+  icon: 'tune-variant',
   fields: [
-    {
-      key: 'protocol',
-      type: 'enum' as const,
-      label: '接口协议',
-      default: 'openai',
-      options: [
-        { value: 'openai', label: 'OpenAI 兼容（/chat/completions）' },
-        { value: 'anthropic', label: 'Anthropic（/v1/messages）' },
-      ],
-    },
-    { key: 'baseUrl', type: 'string' as const, label: 'API Base URL', placeholder: '留空使用宿主设置', default: '' },
-    { key: 'apiKey', type: 'secret' as const, label: 'API Key', placeholder: '留空使用宿主设置', default: '' },
-    { key: 'model', type: 'string' as const, label: '模型', placeholder: '留空使用宿主设置', default: '' },
     { key: 'maxTokens', type: 'number' as const, label: '单次回复最大 token', default: 8192, min: 512, max: 131072, step: 512 },
-    {
-      key: 'confirmWrites',
-      type: 'boolean' as const,
-      label: '修改游戏库前确认',
-      description: '新增、修改游戏与收藏夹前弹窗确认。删除游戏与执行命令始终需要确认。',
-      default: true,
-    },
     { key: 'systemPrompt', type: 'string' as const, label: '附加系统提示', placeholder: '例如：回答尽量简短', default: '' },
   ],
 };
 
-const ANTHROPIC_DEFAULT_URL = 'https://api.anthropic.com';
+export const PROVIDERS_KEY = 'providers';
+export const MODEL_KEY = 'selectedModel';
+const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
 
-export function readSettings(ctx: Context): AgentSettings {
-  const cfg = ctx.config.get<Record<string, unknown>>();
+export function parseModels(value: string): string[] {
+  return [...new Set(value.split(/[,，\n]/).map(str).filter(Boolean))];
+}
+
+export function hostProvider(ctx: Context): Provider {
   const host = ctx.ai.getCredentials();
-  const protocol: Protocol = cfg.protocol === 'anthropic' ? 'anthropic' : 'openai';
-  const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
-  // 改用 Anthropic 时宿主的 OpenAI 兼容端点不能直接用，只沿用 Key（多数用户填的是同一家的中转）
-  const fallbackUrl = protocol === 'anthropic' ? ANTHROPIC_DEFAULT_URL : host.baseUrl;
-  const maxTokens = Number(cfg.maxTokens);
+  const name = host.provider === 'deepseek' ? 'DeepSeek' : host.provider === 'openai' ? 'OpenAI' : 'LunaBox';
   return {
-    protocol,
-    baseUrl: (str(cfg.baseUrl) || fallbackUrl).replace(/\/+$/, ''),
-    apiKey: str(cfg.apiKey) || host.apiKey,
-    model: str(cfg.model) || host.model || (protocol === 'anthropic' ? 'claude-sonnet-4-5' : 'gpt-4o-mini'),
-    maxTokens: Number.isFinite(maxTokens) && maxTokens > 0 ? maxTokens : 8192,
-    confirmWrites: cfg.confirmWrites !== false,
-    systemPrompt: str(cfg.systemPrompt),
+    id: 'host', name, protocol: 'openai',
+    baseUrl: str(host.baseUrl).replace(/\/+$/, '') || 'https://api.openai.com/v1',
+    apiKey: str(host.apiKey),
+    models: [str(host.model) || 'gpt-4o-mini'],
   };
 }
 
-/** 模型显示名：用于界面上的徽标 */
-export function modelLabel(s: AgentSettings): string {
-  return s.apiKey ? s.model : '未配置';
+// 旧版单供应商配置在首次编辑前仍从原字段读取。宿主密钥仅用于宿主地址。
+export function pluginProviders(ctx: Context, host: Provider): Provider[] {
+  const saved = ctx.storage.get<Provider[]>(PROVIDERS_KEY);
+  if (Array.isArray(saved)) return saved;
+  const cfg = ctx.config.get();
+  const anthropic = cfg.protocol === 'anthropic';
+  if (!anthropic && !str(cfg.baseUrl) && !str(cfg.apiKey) && !str(cfg.model)) return [];
+  const baseUrl = (str(cfg.baseUrl) || (anthropic ? 'https://api.anthropic.com' : host.baseUrl)).replace(/\/+$/, '');
+  return [{
+    id: 'legacy', name: anthropic ? 'Anthropic' : '插件配置',
+    protocol: anthropic ? 'anthropic' : 'openai', baseUrl,
+    apiKey: str(cfg.apiKey),
+    models: parseModels(str(cfg.model) || (anthropic ? 'claude-sonnet-4-5' : host.models[0])),
+  }];
+}
+
+export function readSettings(ctx: Context): AgentSettings {
+  const cfg = ctx.config.get();
+  const host = hostProvider(ctx);
+  const custom = pluginProviders(ctx, host);
+  if (custom.some(p => p.name.toLowerCase() === host.name.toLowerCase())) {
+    host.name += ' · 宿主';
+  }
+  const providers = [...custom, host].map(p => {
+    // 旧版只修改模型名时，保留跟随宿主密钥的行为。
+    if (p.id === 'legacy' && !p.apiKey && p.baseUrl === host.baseUrl) return { ...p, apiKey: host.apiKey };
+    return p;
+  });
+  const options = providers.filter(p => p.apiKey && p.baseUrl).flatMap(p =>
+    p.models.map(model => ({
+      key: JSON.stringify([p.id, model]), providerId: p.id, provider: p.name, model,
+    }))
+  );
+  const key = ctx.storage.get<string>(MODEL_KEY);
+  const selected = options.find(o => o.key === key) ?? options[0];
+  const provider = providers.find(p => p.id === selected?.providerId);
+  const maxTokens = Number(cfg.maxTokens);
+  return {
+    options, selected,
+    protocol: provider?.protocol ?? 'openai',
+    baseUrl: provider?.baseUrl ?? '',
+    apiKey: provider?.apiKey ?? '',
+    maxTokens: Number.isFinite(maxTokens) && maxTokens > 0 ? maxTokens : 8192,
+    systemPrompt: str(cfg.systemPrompt),
+  };
 }
 
 const zeroCost = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
 
 /** 按当前设置创建 pi 的模型注册表与模型；没有 API Key 时返回 null */
 export function buildModel(s: AgentSettings) {
-  if (!s.apiKey) return null;
-  const providerId = s.protocol === 'anthropic' ? 'lunabox-anthropic' : 'lunabox-openai';
+  if (!s.apiKey || !s.selected) return null;
+  const providerId = 'lunabox-' + s.selected.providerId;
   const api = s.protocol === 'anthropic' ? 'anthropic-messages' : 'openai-completions';
   const model = {
-    id: s.model,
-    name: s.model,
+    id: s.selected.model,
+    name: s.selected.model,
     api,
     provider: providerId,
     baseUrl: s.baseUrl,
@@ -96,7 +131,7 @@ export function buildModel(s: AgentSettings) {
   const apiKey = s.apiKey;
   const provider = createProvider({
     id: providerId,
-    name: providerId,
+    name: s.selected.provider,
     baseUrl: s.baseUrl,
     auth: { apiKey: { name: providerId, resolve: async () => ({ auth: { apiKey } }) } },
     models: [model as never],
@@ -104,7 +139,7 @@ export function buildModel(s: AgentSettings) {
   });
   const models = createModels();
   models.setProvider(provider);
-  const resolved = models.getModel(providerId, s.model);
+  const resolved = models.getModel(providerId, s.selected.model);
   if (!resolved) return null;
   return { models, model: resolved };
 }

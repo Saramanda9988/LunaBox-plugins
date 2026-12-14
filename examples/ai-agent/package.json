@@ -7,6 +7,7 @@
   "scripts": {
     "build": "lunabox-plugin build --minify",
     "release": "lunabox-plugin build --minify && lunabox-plugin pack",
+    "test": "node --test test/*.test.mjs",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

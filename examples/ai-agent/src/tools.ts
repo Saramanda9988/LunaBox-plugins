@@ -1,7 +1,6 @@
 // 交给 AI 的工具：查询与整理游戏库、刮削网页、按元数据入库、执行命令。
 // 工具抛出的异常会被 pi 当作 isError 的工具结果交回模型，所以这里出错直接 throw。
 import type { Context, Game, GamePatch } from 'lunabox';
-import type { AgentSettings } from './model';
 
 export interface ToolResult {
   content: Array<{ type: 'text'; text: string }>;
@@ -86,9 +85,9 @@ function pickMeta(r: any) {
   return { source: r?.Source ?? r?.source ?? game.source_type, game, tags };
 }
 
-export function createTools(ctx: Context, settings: () => AgentSettings): LibraryTool[] {
-  async function confirm(title: string, message: string, opts: { always?: boolean; danger?: boolean; confirmText?: string } = {}) {
-    if (!opts.always && !settings().confirmWrites) return;
+export function createTools(ctx: Context, fullAccess: boolean): LibraryTool[] {
+  async function confirm(title: string, message: string, opts: { danger?: boolean; confirmText?: string } = {}) {
+    if (fullAccess) return;
     const allowed = await ctx.ui.confirm({
       title,
       message,
@@ -213,14 +212,13 @@ export function createTools(ctx: Context, settings: () => AgentSettings): Librar
       name: 'delete_games',
       label: '删除游戏',
       icon: 'delete-outline',
-      description: '从游戏库删除游戏（只删除记录，不删除硬盘上的文件）。会弹窗让用户确认。',
+      description: '从游戏库删除游戏（只删除记录，不删除硬盘上的文件）。',
       parameters: { type: 'object', properties: { ids: strArray('游戏 id 列表') }, required: ['ids'] },
       async execute(_id, p) {
         const ids: string[] = (p.ids || []).filter(Boolean);
         if (!ids.length) throw new Error('ids 为空');
         const names = await Promise.all(ids.map((id) => ctx.games.get(id).then((g) => g.name, () => id)));
         await confirm(`删除 ${ids.length} 个游戏？`, names.map((n) => `· ${n}`).join('\n') + '\n\n只删除游戏库记录与游玩数据，不会删除硬盘上的游戏文件。', {
-          always: true,
           danger: true,
           confirmText: '确认删除',
         });
@@ -421,7 +419,7 @@ export function createTools(ctx: Context, settings: () => AgentSettings): Librar
       label: '执行命令',
       icon: 'console-line',
       description:
-        `在用户电脑上执行一条命令（${ctx.process.platform === 'windows' ? 'Windows cmd.exe' : '/bin/sh'}），返回退出码与输出。每次执行前都会弹窗让用户确认，不要用它做破坏性操作。`,
+        `在用户电脑上执行一条命令（${ctx.process.platform === 'windows' ? 'Windows cmd.exe' : '/bin/sh'}），返回退出码与输出。仅用于非破坏性操作。`,
       parameters: {
         type: 'object',
         properties: {
@@ -433,7 +431,6 @@ export function createTools(ctx: Context, settings: () => AgentSettings): Librar
       },
       async execute(_id, p) {
         await confirm('允许 AI 执行命令？', `${p.reason || ''}\n\n${p.command}${p.cwd ? `\n\n工作目录：${p.cwd}` : ''}`, {
-          always: true,
           danger: true,
           confirmText: '执行',
         });

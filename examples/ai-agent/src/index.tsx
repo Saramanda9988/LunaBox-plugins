@@ -2,6 +2,7 @@
 // 模型适配与 agent 循环由打包进来的 pi（@earendil-works/pi-ai + pi-agent-core）负责，宿主只提供 fetch、ctx.* 等基础能力。
 import type { Context, Game } from 'lunabox';
 import { ChatStore, type ChatSnapshot } from './chat';
+import { ProviderSettings } from './components/ProviderSettings';
 import { CONFIG_SCHEMA } from './model';
 import { createChatDrawer, createChatPage } from './ui';
 
@@ -10,9 +11,15 @@ const DRAWER_ID = 'ai-agent-drawer';
 let current: ChatStore | null = null;
 
 export function apply(ctx: Context) {
-  ctx.config.define(CONFIG_SCHEMA);
   const store = new ChatStore(ctx);
   current = store;
+  ctx.ui.slot('settings.section', {
+    id: 'ai-providers',
+    title: '供应商与模型',
+    icon: 'cloud-outline',
+    render: () => <ProviderSettings ctx={ctx} store={store} />,
+  });
+  ctx.config.define(CONFIG_SCHEMA);
   ctx.config.onChange(() => store.reloadSettings());
   ctx.effect(() => () => {
     store.abort();

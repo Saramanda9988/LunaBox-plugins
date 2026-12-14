@@ -2,7 +2,7 @@
 import { Box, Column, Icon, Row, Text, Textarea, useEffect, useState } from 'lunabox';
 import type { Context } from 'lunabox';
 import type { ChatSnapshot, ChatStore } from '../chat';
-import { modelLabel } from '../model';
+import { ComposerMenu, MODELS_PER_PAGE, type Menu } from './ComposerMenu';
 import { DS, formatTokens } from '../style';
 import { COMPOSER_WIDTH } from './hooks';
 
@@ -59,14 +59,19 @@ export function Composer({
   store,
   snap,
   compact,
+  menu,
+  setMenu,
 }: {
   ctx: Context;
   store: ChatStore;
   snap: ChatSnapshot;
   compact: boolean;
+  menu: Menu | null;
+  setMenu: (menu: Menu | null) => void;
 }) {
   // 输入内容由宿主保存：value 只在预填或发送后变化，打字时不回写，避免覆盖正在输入的文字；
   // 发送或预填时用新的 k 重建输入框，清掉宿主侧的输入状态。
+  const [modelPage, setModelPage] = useState(0);
   const [text, setText] = useState(snap.draft);
   useEffect(() => setText(snap.draft), [snap.inputGen]);
 
@@ -77,11 +82,22 @@ export function Composer({
   };
 
   const canSend = !!text.trim() && !snap.running;
-  const protoTag = snap.settings.protocol === 'anthropic' ? 'Anthropic' : 'OpenAI';
-  const modeLabel = snap.settings.confirmWrites ? '确认模式' : '自动写入';
+  const { selected } = snap.settings;
+  const modeLabel = snap.fullAccess ? '完全访问' : '请求批准';
+  const modeColor = snap.fullAccess ? DS.warning : DS.inkSecondary;
+  const toggleMenu = (kind: Menu) => {
+    if (snap.running) return;
+    if (kind === 'model' && menu !== kind) {
+      store.reloadSettings();
+      const index = snap.settings.options.findIndex(o => o.key === selected?.key);
+      setModelPage(Math.floor(Math.max(index, 0) / MODELS_PER_PAGE));
+    }
+    setMenu(menu === kind ? null : kind);
+  };
 
+  // 菜单展开期间，输入区和菜单都要位于关闭菜单的点击区域上方。
   return (
-    <Box width="full" paddingX={compact ? 0 : 24} paddingBottom={compact ? 0 : 16}>
+    <Box zIndex={menu ? 1 : undefined} width="full" paddingX={compact ? 0 : 24} paddingBottom={compact ? 0 : 16}>
       <Column
         width="full"
         maxWidth={compact ? undefined : COMPOSER_WIDTH}
@@ -95,6 +111,7 @@ export function Composer({
           border={true}
           borderColor={DS.borderHairline}
           radius={18}
+          clip={false}
           paddingX={14}
           paddingTop={10}
           paddingBottom={8}
@@ -108,7 +125,7 @@ export function Composer({
               autoResize={true}
               borderless={true}
               placeholder={snap.running ? 'AI 正在回复…' : '给 AI 发消息，Ctrl / ⌘ + Enter 发送'}
-              onChange={setText}
+              onChange={value => { setText(value); setMenu(null); }}
               onSubmit={(v) => send(v)}
             />
           </Box>
@@ -125,51 +142,34 @@ export function Composer({
                 justify="center"
                 disabled={snap.running}
                 label="新对话"
-                onPress={() => store.newSession()}
+                onPress={() => { setMenu(null); store.newSession(); }}
               >
                 <Icon name="plus" size={16} color={DS.inkSecondary} />
               </Box>
-              {!compact ? (
-                <Row
-                  k="composer-mode"
-                  gap={5}
-                  align="center"
-                  paddingX={8}
-                  paddingY={4}
-                  radius={8}
-                  hoverBackground={DS.hoverBg}
-                  label="修改权限设置"
-                  onPress={() => ctx.ui.navigate('/plugins/example-ai-agent')}
-                >
-                  <Icon
-                    name={snap.settings.confirmWrites ? 'shield-check' : 'cog-outline'}
-                    size={14}
-                    color={DS.inkTertiary}
-                  />
-                  <Text text={modeLabel} size={12} color={DS.inkSecondary} wrap={false} />
-                  <Icon name="chevron-down" size={13} color={DS.inkCaption} />
-                </Row>
-              ) : null}
+              <Row k="composer-mode" label={'访问权限 · ' + modeLabel} align="center" gap={4}
+                paddingX={compact ? 4 : 8} height={28} radius="full" disabled={snap.running}
+                background={menu === 'mode' ? DS.pillBg : undefined} hoverBackground={DS.hoverBg}
+                onPress={() => toggleMenu('mode')}>
+                <Icon name={snap.fullAccess ? 'shield-key-outline' : 'shield-check'} size={14} color={modeColor} />
+                <Text text={modeLabel} size={12} color={modeColor} wrap={false} />
+                {!compact ? <Icon name="chevron-down" size={13} color={modeColor} /> : null}
+              </Row>
             </Row>
 
-            <Row gap={8} align="center" minWidth={0}>
-              <Row
-                k="composer-model"
-                gap={6}
-                align="center"
-                paddingX={8}
-                paddingY={4}
-                radius={8}
-                hoverBackground={DS.hoverBg}
-                minWidth={0}
-                label="配置模型与接口"
-                onPress={() => ctx.ui.navigate('/plugins/example-ai-agent')}
-              >
-                <Text text={modelLabel(snap.settings)} size={12} color={DS.inkSecondary} maxLines={1} />
-                <Box background={DS.accentSoft} radius={6} paddingX={6} paddingY={1} shrink={0}>
-                  <Text text={protoTag} size={10} weight="medium" color={DS.accentText} wrap={false} />
+            <Row gap={8} align="center" minWidth={0} shrink={1}>
+              <Row k="composer-model" label="选择模型" align="center" gap={6} paddingX={8}
+                height={28} radius="full" minWidth={0} shrink={1} disabled={snap.running}
+                background={menu === 'model' ? DS.pillBg : undefined} hoverBackground={DS.hoverBg}
+                onPress={() => toggleMenu('model')}>
+                <Box minWidth={0} shrink={1}>
+                  <Text text={selected?.model ?? '选择模型'} size={12} color={DS.inkSecondary} maxLines={1} />
                 </Box>
-                {!compact ? <Icon name="chevron-down" size={13} color={DS.inkCaption} /> : null}
+                {selected && !compact ? (
+                  <Box background={DS.accentSoft} radius={6} paddingX={6} paddingY={1} maxWidth={100} shrink={0}>
+                    <Text text={selected.provider} size={10} weight="medium" color={DS.accentText} maxLines={1} />
+                  </Box>
+                ) : null}
+                <Icon name="chevron-down" size={13} color={DS.inkCaption} />
               </Row>
 
               {snap.running ? (
@@ -206,6 +206,10 @@ export function Composer({
                 </Box>
               )}
             </Row>
+            {menu && !snap.running ? (
+              <ComposerMenu menu={menu} ctx={ctx} store={store} snap={snap} compact={compact}
+                modelPage={modelPage} setModelPage={setModelPage} close={() => setMenu(null)} />
+            ) : null}
           </Row>
         </Column>
         <StatusStrip snap={snap} compact={compact} />

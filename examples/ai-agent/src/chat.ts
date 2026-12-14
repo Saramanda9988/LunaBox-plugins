@@ -1,8 +1,8 @@
 // 对话状态：把 pi Agent 的事件流整理成界面消息（文本、思考、工具调用卡片），并把会话持久化到 ctx.storage。
 import type { Context } from 'lunabox';
 import { Agent } from '@earendil-works/pi-agent-core';
-import { buildModel, readSettings, type AgentSettings } from './model';
-import { clip, createTools, type LibraryTool } from './tools';
+import { buildModel, MODEL_KEY, readSettings, type AgentSettings } from './model';
+import { clip, createTools } from './tools';
 
 export type ToolStatus = 'streaming' | 'running' | 'done' | 'error';
 
@@ -81,7 +81,8 @@ export interface ChatSnapshot {
   activeId: string;
   messages: UIMessage[];
   running: boolean;
-  settings: AgentSettings;
+  settings: Pick<AgentSettings, 'selected' | 'options'>;
+  fullAccess: boolean;
   stats: SessionStats;
   /** 输入框内容（侧边栏页与抽屉共用） */
   draft: string;
@@ -96,12 +97,13 @@ const NOTIFY_INTERVAL = 60;
 let seq = 0;
 const newId = (prefix: string) => `${prefix}-${Date.now().toString(36)}-${(seq++).toString(36)}`;
 
-function systemPrompt(ctx: Context, s: AgentSettings): string {
+function systemPrompt(ctx: Context, s: AgentSettings, fullAccess: boolean): string {
   const today = new Date().toISOString().slice(0, 10);
   return [
     '你是 LunaBox 的游戏库助手。LunaBox 是一个本地游戏（以视觉小说 / Galgame 为主）管理与启动器。',
     `今天是 ${today}，用户的系统是 ${ctx.process.platform}。`,
-    '你可以通过工具查询和整理用户的游戏库、从元数据源或网页获取游戏信息并入库、在用户确认后执行命令。',
+    '你可以通过工具查询和整理用户的游戏库、从元数据源或网页获取游戏信息并入库、执行命令。',
+    fullAccess ? '当前会话拥有完全访问权限，工具会自动执行。' : '修改游戏库或执行命令前，工具会请求用户批准。',
     '原则：',
     '- 先用工具查清楚再回答，不要编造游戏库里的数据；需要 id 时先搜索。',
     '- 批量修改前先简要说明计划；工具调用被用户拒绝时停止该操作并询问用户。',
@@ -181,12 +183,11 @@ export class ChatStore {
   private notifyTimer: ReturnType<typeof setTimeout> | null = null;
   private draft = '';
   private inputGen = 0;
-  private tools: LibraryTool[];
+  private fullAccess = false;
   private settings: AgentSettings;
 
   constructor(private ctx: Context) {
     this.settings = readSettings(ctx);
-    this.tools = createTools(ctx, () => this.settings);
     const saved = ctx.storage.get<StoredSession[]>(STORAGE_KEY);
     this.sessions = Array.isArray(saved) ? saved.filter((s) => s && s.id) : [];
     // 上次退出时还在生成的消息不会再继续
@@ -224,6 +225,29 @@ export class ChatStore {
     this.notify(true);
   }
 
+  selectModel(key: string) {
+    if (this.agent || !this.settings.options.some(o => o.key === key)) return;
+    this.ctx.storage.set(MODEL_KEY, key);
+    this.reloadSettings();
+  }
+
+  async setFullAccess(enabled: boolean) {
+    if (this.agent || this.fullAccess === enabled) return;
+    if (enabled) {
+      const id = this.activeId;
+      const allowed = await this.ctx.ui.confirm({
+        title: '允许此会话完全访问？',
+        message: '助手可以自动修改游戏库、删除游戏记录并在电脑上执行命令。命令可能更改或删除本地文件。切换会话或重启插件后将恢复逐次确认。',
+        danger: true,
+        confirmText: '允许完全访问',
+        cancelText: '取消',
+      });
+      if (!allowed || this.agent || this.activeId !== id) return;
+    }
+    this.fullAccess = enabled;
+    this.notify(true);
+  }
+
   snapshot(): ChatSnapshot {
     const active = this.active();
     return {
@@ -236,7 +260,8 @@ export class ChatStore {
       activeId: active.id,
       messages: active.ui,
       running: !!this.agent,
-      settings: this.settings,
+      settings: { selected: this.settings.selected, options: this.settings.options },
+      fullAccess: this.fullAccess,
       stats: computeStats(active.ui),
       draft: this.draft,
       inputGen: this.inputGen,
@@ -266,7 +291,11 @@ export class ChatStore {
   newSession() {
     if (this.agent) return;
     const cur = this.active();
-    if (!cur.ui.length) return; // 当前已经是空白对话
+    this.fullAccess = false;
+    if (!cur.ui.length) {
+      this.notify(true);
+      return;
+    }
     const s = this.blankSession();
     this.sessions.unshift(s);
     this.activeId = s.id;
@@ -276,12 +305,14 @@ export class ChatStore {
 
   switchSession(id: string) {
     if (this.agent || id === this.activeId || !this.sessions.some((s) => s.id === id)) return;
+    this.fullAccess = false;
     this.activeId = id;
     this.notify(true);
   }
 
   deleteSession(id: string) {
     if (this.agent && id === this.activeId) return;
+    if (id === this.activeId) this.fullAccess = false;
     this.sessions = this.sessions.filter((s) => s.id !== id);
     if (!this.sessions.length) this.sessions.push(this.blankSession());
     if (!this.sessions.some((s) => s.id === this.activeId)) this.activeId = this.sessions[0].id;
@@ -320,6 +351,7 @@ export class ChatStore {
       ui: JSON.parse(JSON.stringify(src.ui)),
     };
     this.sessions.unshift(copy);
+    this.fullAccess = false;
     this.activeId = copy.id;
     this.persist();
     this.notify(true);
@@ -362,11 +394,12 @@ export class ChatStore {
       return;
     }
 
+    const tools = createTools(this.ctx, this.fullAccess);
     const agent = new Agent({
       initialState: {
-        systemPrompt: systemPrompt(this.ctx, this.settings),
+        systemPrompt: systemPrompt(this.ctx, this.settings, this.fullAccess),
         model: built.model,
-        tools: this.tools as never,
+        tools: tools as never,
         messages: session.messages as never,
       },
       streamFn: built.models.streamSimple.bind(built.models),
@@ -379,7 +412,7 @@ export class ChatStore {
     let blockOf = new Map<number, number>();
     const toolBlock = (id: string) =>
       reply.blocks.find((b): b is Extract<UIBlock, { kind: 'tool' }> => b.kind === 'tool' && b.call.id === id);
-    const toolOf = (name: string) => this.tools.find((t) => t.name === name);
+    const toolOf = (name: string) => tools.find((t) => t.name === name);
     const labelOf = (name: string) => toolOf(name)?.label || name;
     const iconOf = (name: string) => toolOf(name)?.icon;
 

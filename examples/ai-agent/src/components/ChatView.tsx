@@ -5,6 +5,7 @@ import type { ChatStore } from '../chat';
 import { DS } from '../style';
 import { ChatHeader } from './ChatHeader';
 import { Composer } from './Composer';
+import type { Menu } from './ComposerMenu';
 import { CHAT_COL_WIDTH, NODE_BUDGET, PAGE, useChat } from './hooks';
 import { MessageView, estimateMessageCost } from './MessageView';
 import type { DisclosureCtrl } from './ProcessTimeline';
@@ -22,6 +23,9 @@ export function ChatView({
   safeTop?: number;
 }) {
   const snap = useChat(store);
+  useEffect(() => store.reloadSettings(), [store]);
+  const [menu, setMenu] = useState<Menu | null>(null);
+  useEffect(() => setMenu(null), [snap.activeId, snap.inputGen, snap.running]);
   const [visible, setVisible] = useState(PAGE);
   const [openMap, setOpenMap] = useState<Record<string, boolean>>({});
   const [now, setNow] = useState(() => Date.now());
@@ -50,7 +54,7 @@ export function ChatView({
     },
   };
 
-  const configured = !!snap.settings.apiKey;
+  const configured = !!snap.settings.selected;
   const msgs = snap.messages;
 
   // 从最新的消息往前取，直到条数或节点预算用完
@@ -119,7 +123,7 @@ export function ChatView({
               </Row>
             ) : null}
 
-            {msgs.length === 0 ? <Welcome ctx={ctx} store={store} configured={configured} /> : null}
+            {msgs.length === 0 ? <Welcome ctx={ctx} store={store} configured={configured} fullAccess={snap.fullAccess} /> : null}
 
             {shown.map((m, i) => (
               <MessageView
@@ -136,7 +140,8 @@ export function ChatView({
         </Box>
       </ScrollArea>
 
-      <Composer ctx={ctx} store={store} snap={snap} compact={compact} />
+      {menu ? <Box k="dismiss-menu" position="absolute" inset={0} label="关闭菜单" onPress={() => setMenu(null)} /> : null}
+      <Composer ctx={ctx} store={store} snap={snap} compact={compact} menu={menu} setMenu={setMenu} />
     </Column>
   );
 }
