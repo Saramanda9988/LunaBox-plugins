@@ -19,7 +19,7 @@ export function apply(ctx) {
         key: 'anchor',
         type: 'enum',
         label: '停靠位置',
-        default: 'bottom-left',
+        default: 'bottom-right',
         options: [
           { value: 'bottom-left', label: '左下角' },
           { value: 'bottom-right', label: '右下角' },
@@ -61,7 +61,7 @@ export function apply(ctx) {
 
   function readCfg() {
     const raw = ctx.config.get() || {};
-    const anchor = raw.anchor === 'bottom-right' ? 'bottom-right' : 'bottom-left';
+    const anchor = raw.anchor === 'bottom-left' ? 'bottom-left' : 'bottom-right';
     const size = Math.min(240, Math.max(72, Number(raw.size) || 136));
     const soundSet =
       raw.soundSet === 'fx1' || raw.soundSet === 'off' ? raw.soundSet : 'duck';

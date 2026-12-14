@@ -67,7 +67,7 @@ npx skills add Saramanda9988/LunaBox-plugins
 | [`kungal-detail`](examples/kungal-detail) | Rebuilds the game detail page with KunGal data (NextMoe Open API): a KunGal-style info card header with ratings and play times from several sources, Intro / Characters / Gallery / Relations tabs and a tags-and-makers side panel. Matches entries exactly through the game's existing VNDB / Bangumi / Steam ids, cached in SQLite |
 | [`kungal-theme`](examples/kungal-theme) | Recolors LunaBox in KunGal's KunUI style: lavender-tinted grays, nearly borderless layered cards, 12px corners and the KunGal blue for light and dark themes, keeping custom backgrounds by default |
 | [`pomodoro-overlay`](examples/pomodoro-overlay) | A floating window that shows the current play time and a pomodoro focus / break timer when a game starts |
-| [`whale-pet`](examples/whale-pet) | A bouncy whale in the bottom-left corner of the window, with a squish animation and sound effects when you press it |
+| [`whale-pet`](examples/whale-pet) | A bouncy whale that sits in the bottom-right corner of the window by default, with a squish animation and sound effects when you press it |
 
 To try one, clone this repository and add the plugin's folder in **Plugins → Add dev directory**.
 
