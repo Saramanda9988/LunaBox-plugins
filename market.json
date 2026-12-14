@@ -1,10 +1,10 @@
 {
-  "ai-agent": null,
-  "hikarinagi-detail": null,
-  "hikarinagi-theme": null,
-  "hitode": null,
-  "kungal-detail": null,
-  "kungal-theme": null,
-  "pomodoro-overlay": null,
-  "whale-pet": null
+  "ai-agent": 1,
+  "hikarinagi-detail": 2,
+  "hikarinagi-theme": 3,
+  "hitode": 4,
+  "kungal-detail": 5,
+  "kungal-theme": 6,
+  "pomodoro-overlay": 7,
+  "whale-pet": 8
 }
