@@ -1,98 +1,42 @@
-# 清单、构建与发布
+# Manifest and build
 
-## `plugin.json`
+## Create a project
 
-| 字段 | 必填 | 说明 |
-| --- | --- | --- |
-| `id` | 是 | 小写字母开头，只含小写字母、数字和 `-`，最长 64；同时决定数据目录 `plugins-data/<id>/` |
-| `version` | 是 | SemVer，如 `"1.0.0"` |
-| `apiVersion` | 是 | 插件 API 主版本，当前为 `1` |
-| `name` | 是 | 多语言名称 `{ "zh-CN": "…", "en-US": "…" }` |
-| `main` | | 入口文件，默认 `main.js` |
-| `platforms` | | 支持的系统与架构，例如 `["darwin-arm64"]`。从 `darwin`、`linux`、`windows` 与 `amd64`、`arm64` 组成的六种组合中选择，数组须非空且元素互异。通用插件省略该字段。 |
-| `engines` | | `{ "lunabox": ">=2.1.0 <3" }`，要求的宿主版本 |
-| `description` | | 多语言简介 |
-| `author`、`homepage`、`repository`、`license` | | |
-| `icon` | | 发布到 Umbra 市场时可省略。填写时须引用 ZIP 内的 SVG、PNG 或 WebP 文件，例如 `assets/icon.svg`，上限为 512 KiB。内置 MDI 图标名仅供 LunaBox 本地使用。 |
-| `iconBg` | | 图标底色，如 `#fef2f2` |
-| `keywords` | | 关键词 |
-| `exclusive` | | 独占类别数组，同类插件同时只能启用一个，见下 |
-
-### `exclusive`：独占类别
-
-取值是宿主统一的枚举（写错、重复都会让清单校验失败）：
-
-- `theme`：完整主题，重新配色整个宿主。只改几项颜色、加字体或装饰的插件**不要**声明，它们能叠加在完整主题上（完整主题总是先应用）。
-- 以路由命名的页面类别，插件会改写该页大部分内容时**必须**声明：`home`（`/`）、`library`（`/library`）、`stats`（`/stats`）、`categories`（`/categories`）、`downloads`（`/downloads`）、`settings`（`/settings`）、`game`（`/game/{id}`）。
-
-启用一个插件时，宿主会自动停用同类别里已启用的其他插件并提示用户。注册 `game.detail.hero` 的插件必须声明 `"game"`，否则 `ctx.ui.slot` 直接抛错。
-
-```json
-{ "exclusive": ["theme"] }
+```sh
+npx -p lunabox lunabox-plugin init my-plugin --template=basic --no-skills
+cd my-plugin
+npm install
+npm run typecheck
+npm run build
 ```
 
-依赖了新版宿主才有的事件、组件或属性时，提高 `engines.lunabox` 的下限。
+Use `--no-skills` when the agent already has this skill. Omit `--template` for the English menu or use `--source=<directory>` for a local template repository. `--yes` accepts defaults, including skill installation unless disabled.
 
-## 多语言
+The TypeScript compiler should use `jsx: "react-jsx"` and `jsxImportSource: "lunabox"`. The CLI bundles ES2022 modules with esbuild and keeps `lunabox`, `lunabox/jsx-runtime` and `node:buffer` external. The default browser target selects web-compatible dependencies. Check packages for DOM or Node assumptions.
 
-`locales/<语言>.json`，文件名就是语言代码（`zh-CN`、`zh-TW`、`en-US`、`ja-JP`）。内容可以嵌套，嵌套的键用点号访问：
+## Describe the plugin
 
-```json
-{ "notes": { "saved": "《{name}》的笔记已保存" } }
+Inspect `lunabox-plugin info PluginManifest`. Use a lowercase ID beginning with a letter, followed by lowercase letters, digits or hyphens, up to 64 characters total. Preserve the ID across updates because the host associates plugin data with it. Use a semantic version, `apiVersion: 1` and a localized name. The default entry is `main.js`.
+
+Set `engines.lunabox` to the minimum host version required by the features in use. Omit `platforms` for universal plugins. For a restricted build, use a nonempty array of unique OS and CPU pairs such as `["darwin-arm64"]`. Combine `darwin`, `linux` or `windows` with `amd64` or `arm64`.
+
+Use the exact `exclusive` category shown by the slot query for page replacements. A complete theme declares `theme`. Activating an exclusive plugin disables other plugins using the same category.
+
+Keep names and descriptions localized. Template authors should supply a short `description.en-US` for the CLI menu. Put view strings in `locales/en-US.json` and the other supported locales. Use nested keys and placeholders such as `ctx.i18n.t('notes.saved', { name })`. Missing translations fall back to the same language, then English, then the key.
+
+## Test the bundle
+
+Open Plugins → Add dev directory and choose the folder containing `plugin.json`. Rebuild after source edits. The host reloads the plugin after changes. Check the plugin page for load errors and the app log for `ctx.logger` output.
+
+```sh
+npm run typecheck
+npm run build
+npm exec --offline -- lunabox-plugin doctor --strict --host=2.1.2 --market
+npm exec --offline -- lunabox-plugin pack --dry-run --json
 ```
 
-```ts
-ctx.i18n.t('notes.saved', { name: game.name });
-```
+Substitute the intended desktop version for the example. Before building, use `doctor --source` with the project's TypeScript installation. It follows local imports from the entry. Inspect each diagnostic's code and location. Use `search` to check icon suggestions and `info` to verify a slot's required manifest category. Inspect computed strings and runtime registrations manually.
 
-找不到时依次尝试同前缀语言（`zh-TW` 缺失时用 `zh-CN`）、`en-US`、`en`，都没有就返回键本身。插槽标题等在 `apply` 里取一次即可；需要随语言切换刷新的界面可以订阅 `ctx.i18n.onChange`。
+After building, `--strict` includes source checks and treats warnings as failures, including local platform mismatches during cross-platform packaging. `--market` requires the built entry and treats a host-only icon as a failure. Umbra accepts an omitted icon or a bundled SVG, PNG or WebP file up to 512 KiB. A relative path such as `assets/icon.svg` works in both the desktop app and the marketplace.
 
-## 构建
-
-```bash
-lunabox-plugin build [dir] [--minify] [--platform=browser|neutral]
-```
-
-- 入口按顺序找 `src/index.tsx`、`src/index.ts`、`src/main.tsx`、`src/main.ts`、`index.tsx`、`index.ts`，输出到清单的 `main`。
-- esbuild 打包成单个 ESM 文件（`target: es2022`），npm 依赖全部打进去；`lunabox`、`lunabox/jsx-runtime`、`node:buffer` 保持 external，由宿主提供。
-- 默认 `platform: browser`，让 OpenAI / Anthropic SDK 等依赖选用浏览器实现。
-- 也可以不用构建：直接手写 ESM 的 `main.js`，用函数写法调用组件（`Column({ gap: 'md', children: [...] })`）。
-
-`tsconfig.json` 需要：
-
-```json
-{
-  "compilerOptions": {
-    "target": "ES2022",
-    "module": "ESNext",
-    "moduleResolution": "Bundler",
-    "jsx": "react-jsx",
-    "jsxImportSource": "lunabox",
-    "strict": true,
-    "noEmit": true,
-    "skipLibCheck": true
-  },
-  "include": ["src"]
-}
-```
-
-## 开发与调试
-
-1. `npm run build` 生成 `main.js`。
-2. LunaBox「插件」页 →「添加开发目录」，选中插件目录。
-3. 之后每次重新构建，宿主在文件变化 200 ms 后自动重载插件。
-4. 日志看 LunaBox 应用日志（`ctx.logger`）；加载失败的原因显示在插件页。
-
-## 打包发布
-
-```bash
-lunabox-plugin pack [dir]     # 生成 <id>-<version>.zip
-```
-
-zip 里包含 `plugin.json`、入口文件、`locales/`、`assets/`，以及清单 `icon` 指向的文件（不在 `assets/` 下时）。`src/`、`node_modules/` 不会打包，运行时需要的资源都放进 `assets/`。用户在 LunaBox「插件」页安装 zip。
-
-发布前：
-
-- 用 `--minify` 构建并测一遍 zip 安装，而不只是开发目录。
-- 升级 `version`；改了元数据源 id 或数据表结构时，要兼容旧数据。
-- 插件仓库加 GitHub topic `lunabox-plugin`，方便被发现。
+`npm run release` in the official templates builds a minified bundle and creates a ZIP. It includes the manifest, entry, locales, assets and any separately referenced icon. Inspect the file list and test a clean ZIP installation before distribution. Marketplace validation also needs the correct Umbra project binding. Publishing requires separate authorization.

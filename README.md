@@ -50,7 +50,7 @@ Useful options: `--template=<name>`, `--id=<id>`, `--name=<display name>`, `--ye
 
 ## AI coding skill
 
-The [`lunabox-plugin`](skills/lunabox-plugin/SKILL.md) skill gives Claude Code, Cursor, Codex and other agents the SDK rules, components, slots, `ctx` APIs, theme tokens and common patterns. `init` offers to install it; to add it to an existing project:
+The [`lunabox-plugin`](skills/lunabox-plugin/SKILL.md) skill guides coding agents through native UI, host services and packaging. It queries the project's installed SDK for offline API signatures and examples. With older SDKs it reads the local TypeScript declarations. The CLI offers to install the skill during `init`. To install it in an existing project, run the following command.
 
 ```bash
 npx skills add Saramanda9988/LunaBox-plugins

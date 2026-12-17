@@ -50,7 +50,7 @@ npm run build        # src/index.tsx -> main.js
 
 ## AI 编程 skill
 
-[`lunabox-plugin`](skills/lunabox-plugin/SKILL.md) skill 为 Claude Code、Cursor、Codex 等 AI 编程助手提供 SDK 的使用规则、组件、插槽、`ctx` 接口、主题令牌和常用写法。`init` 时可以顺带安装；给已有项目安装：
+[`lunabox-plugin`](skills/lunabox-plugin/SKILL.md) 英文指南介绍原生组件、宿主服务和打包规则。编程助手优先通过项目本地的 CLI 离线查询 API 签名和示例，使用旧版 SDK 时查阅本地 TypeScript 声明。`init` 会询问是否安装，也可在现有项目中执行以下命令。
 
 ```bash
 npx skills add Saramanda9988/LunaBox-plugins
