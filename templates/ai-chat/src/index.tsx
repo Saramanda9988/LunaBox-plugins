@@ -53,13 +53,13 @@ export function apply(ctx: Context) {
               tone={ai.configured ? 'success' : 'warning'}
             />
           </Row>
-          <IconButton icon="broom" label={t('panel.clear')} size="sm" disabled={messages.length === 0} onPress={() => chat.clear()} />
+          <IconButton icon="trash-can-outline" label={t('panel.clear')} size="sm" disabled={messages.length === 0} onPress={() => chat.clear()} />
         </Row>
 
         <ScrollArea grow={1} gap="md" autoScrollBottom>
           {messages.length === 0 ? (
             <Empty
-              icon="robot-happy-outline"
+              icon="robot-happy"
               title={t('panel.emptyTitle')}
               description={ai.configured ? t('panel.emptyHint') : t('panel.configureHint')}
             />
@@ -68,7 +68,7 @@ export function apply(ctx: Context) {
               <Column key={`m${i}`} gap="xs">
                 <Text text={m.role === 'user' ? t('panel.you') : t('panel.assistant')} size="xs" weight="semibold" tone="muted" />
                 {(m.toolCalls ?? []).map((tc) => (
-                  <Collapsible key={tc.id} title={t('panel.toolCall', { name: tc.name })} icon="wrench-outline" status={tc.status as 'running' | 'done' | 'error'}>
+                  <Collapsible key={tc.id} title={t('panel.toolCall', { name: tc.name })} icon="toolbox-outline" status={tc.status as 'running' | 'done' | 'error'}>
                     <Text text={tc.result ?? '…'} size="xs" tone="muted" selectable />
                   </Collapsible>
                 ))}
@@ -99,7 +99,7 @@ export function apply(ctx: Context) {
   ctx.ui.slot('workspace.drawer', {
     id: 'chat',
     title: t('panel.title'),
-    icon: 'robot-happy-outline',
+    icon: 'robot-happy',
     defaultWidth: 420,
     render: ChatPanel,
   });
@@ -107,14 +107,14 @@ export function apply(ctx: Context) {
   ctx.ui.slot('topbar.item', {
     id: 'open-chat',
     title: t('panel.title'),
-    icon: 'robot-happy-outline',
+    icon: 'robot-happy',
     onPress: () => ctx.ui.openDrawer('chat'),
   });
 
   ctx.ui.slot('game.actions', {
     id: 'ask-about-game',
     title: t('actions.ask'),
-    icon: 'robot-happy-outline',
+    icon: 'robot-happy',
     run(game: Game) {
       ctx.ui.openDrawer('chat');
       chat.send(t('prompt.aboutGame', { name: game.name, id: game.id }));

@@ -12,7 +12,7 @@ export function apply(ctx: Context) {
 
   ctx.config.define({
     title: t('settings.title'),
-    icon: 'palette-outline',
+    icon: 'palette',
     fields: [
       {
         key: 'accent',

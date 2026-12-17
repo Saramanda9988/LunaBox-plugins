@@ -12,8 +12,8 @@
   },
   "description": {
     "zh-CN": "主题插件：覆盖宿主色板的强调色与全局圆角，设置变更后即时生效",
-    "en-US": "Theme plugin: overrides the host accent palette and global corner radius, applied live when settings change"
+    "en-US": "Preview accent colors and corner radius changes live."
   },
-  "icon": "palette-outline",
+  "icon": "assets/icon.svg",
   "license": "MIT"
 }

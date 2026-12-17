@@ -97,7 +97,8 @@ If GitHub succeeded and Umbra has yet to receive the version, rerun the failed j
 
 Templates follow a few rules so `init` can use them:
 
-- Each template is a complete project in `templates/<name>/` with a `plugin.json`. Its `description` is what `init` shows in the template list.
+- Each template is a complete project in `templates/<name>/` with a `plugin.json`. Give it a short `description.en-US` for the English-only `init` menu. Generated projects keep all translations.
+- Include `assets/icon.svg` and set `icon` to that file. Umbra accepts an omitted icon or a bundled SVG, PNG or WebP file up to 512 KiB. Use built-in icon names for LunaBox UI controls only.
 - Commit sources only. `main.js`, `node_modules/` and `*.zip` are ignored, and `init` skips them when copying.
 - Put user-facing text in `locales/zh-CN.json` and `locales/en-US.json`.
 - Run `npm run typecheck` and `npm run build`, then load the result in LunaBox before opening a pull request.

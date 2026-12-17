@@ -101,7 +101,7 @@ export function apply(ctx: Context) {
   ctx.ui.slot('game.detail.tab', {
     id: 'notes',
     title: t('notes.title'),
-    icon: 'notebook-outline',
+    icon: 'file-document-outline',
     render: NotesTab,
   });
 
@@ -114,7 +114,7 @@ export function apply(ctx: Context) {
   ctx.ui.slot('game.actions', {
     id: 'clear-notes',
     title: t('actions.clear'),
-    icon: 'notebook-remove-outline',
+    icon: 'delete-outline',
     async run(game) {
       if (!(await notes.get(game.id))) {
         ctx.ui.toast(t('actions.nothing'), 'info');

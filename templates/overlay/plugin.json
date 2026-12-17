@@ -12,8 +12,8 @@
   },
   "description": {
     "zh-CN": "悬浮窗插件：游戏启动时打开置顶透明小窗显示游玩时长，结束时关闭；演示事件钩子、独立窗口与顶栏按钮",
-    "en-US": "Overlay plugin: opens an always-on-top transparent window with the play time when a game starts and closes it when it ends; shows event hooks, plugin windows and a top bar button"
+    "en-US": "Show a floating play timer while a game is running."
   },
-  "icon": "timer-outline",
+  "icon": "assets/icon.svg",
   "license": "MIT"
 }

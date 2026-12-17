@@ -97,7 +97,8 @@ npx skills add Saramanda9988/LunaBox-plugins
 
 模板需要遵守几条约定，`init` 才能正常使用：
 
-- 每个模板是 `templates/<name>/` 下的完整项目，必须有 `plugin.json`；其中的 `description` 会显示在 `init` 的模板列表里。
+- 每个模板是 `templates/<name>/` 下的完整项目。请在 `plugin.json` 的 `description.en-US` 中提供简短的英文简介。`init` 列表只显示英文简介，生成的项目保留全部译文。
+- 模板应提供 `assets/icon.svg`，并在 `icon` 字段中引用该文件。Umbra 市场允许省略图标，填写时须引用 ZIP 内的 SVG、PNG 或 WebP 文件，上限为 512 KiB。模板中的内置图标名仅用于 LunaBox 界面控件。
 - 只提交源码。`main.js`、`node_modules/`、`*.zip` 已被忽略，`init` 复制时也会跳过。
 - 界面文字放在 `locales/zh-CN.json` 和 `locales/en-US.json`。
 - 提交 PR 前运行 `npm run typecheck` 和 `npm run build`，并在 LunaBox 里实际加载一次。

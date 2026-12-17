@@ -12,8 +12,8 @@
   },
   "description": {
     "zh-CN": "最小 TSX 插件：侧边栏页面、设置表单、多语言与本地存储",
-    "en-US": "Minimal TSX plugin: sidebar page, settings form, i18n and local storage"
+    "en-US": "Build a sidebar page with settings, translations and local storage."
   },
-  "icon": "puzzle-outline",
+  "icon": "assets/icon.svg",
   "license": "MIT"
 }

@@ -46,7 +46,7 @@ export function apply(ctx: Context) {
         <Row>
           <Button
             label={t('home.toast')}
-            icon="bell-outline"
+            icon="information-outline"
             variant="ghost"
             onPress={() => ctx.ui.toast(t('home.toastMessage', { count }), 'success')}
           />

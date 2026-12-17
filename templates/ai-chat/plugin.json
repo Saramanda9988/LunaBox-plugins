@@ -12,8 +12,8 @@
   },
   "description": {
     "zh-CN": "AI 插件：右侧抽屉里的流式对话，用宿主设置页配置的模型，带查询游戏库的工具调用",
-    "en-US": "AI plugin: streaming chat in the side drawer using the model configured in LunaBox settings, with tool calls that query the game library"
+    "en-US": "Stream AI replies in a side panel and search the game library."
   },
-  "icon": "robot-happy-outline",
+  "icon": "assets/icon.svg",
   "license": "MIT"
 }

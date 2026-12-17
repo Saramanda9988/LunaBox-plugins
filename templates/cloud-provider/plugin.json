@@ -12,9 +12,9 @@
   },
   "description": {
     "zh-CN": "注册一个自定义云同步存储提供商：流式上传下载、列表与删除、连接测试与配置表单",
-    "en-US": "Registers a custom cloud sync provider with streaming upload/download, listing, deletion, connection testing and a config form"
+    "en-US": "Sync files with a custom cloud storage service."
   },
   "author": "LunaBox",
-  "icon": "cloud-upload-outline",
+  "icon": "assets/icon.svg",
   "license": "MIT"
 }

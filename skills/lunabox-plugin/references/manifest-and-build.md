@@ -9,10 +9,11 @@
 | `apiVersion` | 是 | 插件 API 主版本，当前为 `1` |
 | `name` | 是 | 多语言名称 `{ "zh-CN": "…", "en-US": "…" }` |
 | `main` | | 入口文件，默认 `main.js` |
+| `platforms` | | 支持的系统与架构，例如 `["darwin-arm64"]`。从 `darwin`、`linux`、`windows` 与 `amd64`、`arm64` 组成的六种组合中选择，数组须非空且元素互异。通用插件省略该字段。 |
 | `engines` | | `{ "lunabox": ">=2.1.0 <3" }`，要求的宿主版本 |
 | `description` | | 多语言简介 |
 | `author`、`homepage`、`repository`、`license` | | |
-| `icon` | | 插件目录内的图片路径（如 `assets/icon.svg`）或 MDI 图标名 |
+| `icon` | | 发布到 Umbra 市场时可省略。填写时须引用 ZIP 内的 SVG、PNG 或 WebP 文件，例如 `assets/icon.svg`，上限为 512 KiB。内置 MDI 图标名仅供 LunaBox 本地使用。 |
 | `iconBg` | | 图标底色，如 `#fef2f2` |
 | `keywords` | | 关键词 |
 | `exclusive` | | 独占类别数组，同类插件同时只能启用一个，见下 |
