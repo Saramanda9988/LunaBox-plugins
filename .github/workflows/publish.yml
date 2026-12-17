@@ -61,17 +61,22 @@ jobs:
         env:
           SYNC_UMBRA: ${{ inputs.sync_umbra }}
         run: node scripts/publish.mjs prepare
+      - name: Install plugin dependencies
+        if: steps.prepare.outputs.reuse != 'true'
+        run: |
+          corepack enable pnpm
+          pnpm install --frozen-lockfile
+          pnpm run check:sdk
       - name: Build plugin ZIP
         if: steps.prepare.outputs.reuse != 'true'
-        working-directory: examples/${{ inputs.plugin }}
         run: |
-          jq --arg version "$VERSION" '.version = $version' plugin.json > plugin.tmp
-          mv plugin.tmp plugin.json
-          if [[ -f package.json ]]; then
-            npm install --no-audit --no-fund
-            npm run release
+          dir="examples/$PLUGIN"
+          jq --arg version "$VERSION" '.version = $version' "$dir/plugin.json" > "$dir/plugin.tmp"
+          mv "$dir/plugin.tmp" "$dir/plugin.json"
+          if [[ -f "$dir/package.json" ]]; then
+            pnpm -C "$dir" run release
           else
-            npx --yes --package=lunabox@1.0.1 lunabox-plugin pack
+            pnpm exec lunabox-plugin pack "$dir"
           fi
       - uses: actions/upload-artifact@v4
         if: steps.prepare.outputs.reuse != 'true'

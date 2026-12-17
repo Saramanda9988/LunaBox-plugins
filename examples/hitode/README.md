@@ -27,8 +27,10 @@
 ## 开发与打包
 
 ```bash
-cd LunaBox-plugins/examples/hitode
-npm run typecheck
-npm run build
-npm test
+cd LunaBox-plugins
+pnpm install --frozen-lockfile
+cd examples/hitode
+pnpm typecheck
+pnpm build
+pnpm test
 ```

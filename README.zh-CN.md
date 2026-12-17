@@ -71,6 +71,22 @@ npx skills add Saramanda9988/LunaBox-plugins
 
 想试用时，克隆本仓库，在「插件 → 添加开发目录」选中对应插件的文件夹。
 
+## 维护示例和模板
+
+在本仓库根目录使用 Node.js 24 和 `package.json` 指定的 pnpm 版本。所有示例和模板共用一份 `pnpm-lock.yaml`。
+
+```bash
+corepack enable pnpm
+pnpm install --frozen-lockfile
+pnpm typecheck
+pnpm test
+pnpm -C examples/hitode run build
+```
+
+升级 SDK 时，修改 [pnpm-workspace.yaml](pnpm-workspace.yaml) 中的 `catalog.lunabox`，填写完整版本号，然后运行 `pnpm sync:sdk`。将配置、锁文件和模板的 `package.json` 一起提交。
+
+示例和根目录的 CLI 通过 `catalog:` 引用 SDK。`lunabox-plugin init` 会把模板复制到独立项目中，因此同步命令会在模板内填入相同的数字版本号，确保生成的项目支持 `npm install`。`pnpm check:sdk` 可检查模板版本。
+
 ## 发布官方插件
 
 在 GitHub 打开 **Actions → [Release Plugin](.github/workflows/publish.yml) → Run workflow**，选择 `main` 和一个插件，填写版本号与可选的更新说明。**同步到 Umbra 插件市场** 默认勾选。仅发布到 GitHub 时请取消勾选。
@@ -101,6 +117,6 @@ npx skills add Saramanda9988/LunaBox-plugins
 - 模板应提供 `assets/icon.svg`，并在 `icon` 字段中引用该文件。Umbra 市场允许省略图标，填写时须引用 ZIP 内的 SVG、PNG 或 WebP 文件，上限为 512 KiB。模板中的内置图标名仅用于 LunaBox 界面控件。
 - 只提交源码。`main.js`、`node_modules/`、`*.zip` 已被忽略，`init` 复制时也会跳过。
 - 界面文字放在 `locales/zh-CN.json` 和 `locales/en-US.json`。
-- 提交 PR 前运行 `npm run typecheck` 和 `npm run build`，并在 LunaBox 里实际加载一次。
+- 提交 PR 前在模板目录运行 `pnpm typecheck` 和 `pnpm build`，并在 LunaBox 里实际加载一次。
 
 SDK 有变化时，请同时更新 [`skills/lunabox-plugin/`](skills/lunabox-plugin) 里的 skill 和模板。

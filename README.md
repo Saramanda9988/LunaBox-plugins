@@ -71,6 +71,22 @@ npx skills add Saramanda9988/LunaBox-plugins
 
 To try one, clone this repository and add the plugin's folder in **Plugins → Add dev directory**.
 
+## Maintaining examples and templates
+
+Use Node.js 24 and the pnpm version specified in `package.json` at the repository root. Examples and templates share one `pnpm-lock.yaml`.
+
+```bash
+corepack enable pnpm
+pnpm install --frozen-lockfile
+pnpm typecheck
+pnpm test
+pnpm -C examples/hitode run build
+```
+
+To upgrade the SDK, set `catalog.lunabox` in [pnpm-workspace.yaml](pnpm-workspace.yaml) to an exact version and run `pnpm sync:sdk`. Commit the workspace configuration, lockfile and updated template manifests together.
+
+The examples and root CLI use `catalog:`. Since `lunabox-plugin init` copies a template into a standalone project, the sync command puts the same explicit version in each template so `npm install` works there. Run `pnpm check:sdk` to check the template versions.
+
 ## Releasing an official plugin
 
 Open **Actions → [Release Plugin](.github/workflows/publish.yml) → Run workflow** on GitHub. Select `main` and one plugin, enter a version and optionally add release notes. **Sync to Umbra** is checked by default. Clear it for a GitHub-only release.
@@ -101,6 +117,6 @@ Templates follow a few rules so `init` can use them:
 - Include `assets/icon.svg` and set `icon` to that file. Umbra accepts an omitted icon or a bundled SVG, PNG or WebP file up to 512 KiB. Use built-in icon names for LunaBox UI controls only.
 - Commit sources only. `main.js`, `node_modules/` and `*.zip` are ignored, and `init` skips them when copying.
 - Put user-facing text in `locales/zh-CN.json` and `locales/en-US.json`.
-- Run `npm run typecheck` and `npm run build`, then load the result in LunaBox before opening a pull request.
+- Run `pnpm typecheck` and `pnpm build` in the template directory, then load the result in LunaBox before opening a pull request.
 
 When the SDK changes, update the skill in [`skills/lunabox-plugin/`](skills/lunabox-plugin) along with the templates.

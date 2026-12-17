@@ -1,0 +1,14 @@
+{
+  "name": "lunabox-plugins",
+  "private": true,
+  "packageManager": "pnpm@11.1.2",
+  "scripts": {
+    "sync:sdk": "pnpm config get catalog.lunabox | node scripts/sync-sdk.mjs && pnpm install",
+    "check:sdk": "pnpm config get catalog.lunabox | node scripts/sync-sdk.mjs --check",
+    "typecheck": "pnpm -r run typecheck",
+    "test": "pnpm run check:sdk && node --test scripts/*.test.mjs && pnpm -r run test"
+  },
+  "devDependencies": {
+    "lunabox": "catalog:"
+  }
+}

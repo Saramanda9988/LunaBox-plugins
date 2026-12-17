@@ -1,0 +1,14 @@
+packages:
+  - 'examples/*'
+  - 'templates/*'
+
+catalog:
+  lunabox: 1.1.0
+
+allowBuilds:
+  esbuild: true
+  '@google/genai': false
+  protobufjs: false
+
+# Keep check:sdk read-only until sync:sdk updates the templates.
+verifyDepsBeforeRun: false
