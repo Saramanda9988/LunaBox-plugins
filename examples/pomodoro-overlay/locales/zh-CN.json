@@ -7,9 +7,7 @@
     "autoClose": "游戏结束时自动关闭悬浮窗"
   },
   "timer": {
-    "play": "游玩",
     "break": "休息",
-    "pomodoro": "番茄",
     "current": "本次已游玩",
     "previous": "上次游玩时长",
     "focus": "专注",
@@ -26,9 +24,7 @@
   },
   "actions": {
     "expand": "展开",
-    "close": "关闭",
     "collapse": "收起为胶囊",
-    "closeWindow": "关闭悬浮窗",
     "pause": "暂停",
     "start": "开始",
     "reset": "重置番茄钟"

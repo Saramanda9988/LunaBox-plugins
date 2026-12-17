@@ -7,9 +7,7 @@
     "autoClose": "ゲーム終了時に自動で閉じる"
   },
   "timer": {
-    "play": "プレイ",
     "break": "休憩",
-    "pomodoro": "ポモドーロ",
     "current": "今回のプレイ時間",
     "previous": "前回のプレイ時間",
     "focus": "集中",
@@ -26,9 +24,7 @@
   },
   "actions": {
     "expand": "展開",
-    "close": "閉じる",
     "collapse": "コンパクト表示",
-    "closeWindow": "オーバーレイを閉じる",
     "pause": "一時停止",
     "start": "開始",
     "reset": "タイマーをリセット"

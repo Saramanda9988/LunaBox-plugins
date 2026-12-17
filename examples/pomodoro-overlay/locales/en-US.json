@@ -7,9 +7,7 @@
     "autoClose": "Close overlay when a game ends"
   },
   "timer": {
-    "play": "Play",
     "break": "Break",
-    "pomodoro": "Pomodoro",
     "current": "This session",
     "previous": "Last session",
     "focus": "Focus",
@@ -26,9 +24,7 @@
   },
   "actions": {
     "expand": "Expand",
-    "close": "Close",
     "collapse": "Compact view",
-    "closeWindow": "Close overlay",
     "pause": "Pause",
     "start": "Start",
     "reset": "Reset timer"

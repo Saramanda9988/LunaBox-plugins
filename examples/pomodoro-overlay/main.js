@@ -5,6 +5,7 @@ import {
   Row,
   Badge,
   Button,
+  Icon,
   IconButton,
   Progress,
   Text,
@@ -39,8 +40,8 @@ function formatHumanDuration(ctx, totalSec) {
   return ctx.i18n.t('time.seconds', { seconds: s });
 }
 
-const EXPANDED_SIZE = { w: 296, h: 214 };
-const COMPACT_SIZE = { w: 248, h: 46 };
+const EXPANDED_SIZE = { w: 288, h: 178 };
+const COMPACT_SIZE = { w: 154, h: 40 };
 
 export function apply(ctx) {
   ctx.config.define({
@@ -106,7 +107,7 @@ export function apply(ctx) {
     pomoTotal: initCfg.focusSec,
     pomoRemaining: initCfg.focusSec,
     completedCount: 0,
-    compact: false,
+    compact: true,
     tick: 0,
   };
 
@@ -144,11 +145,12 @@ export function apply(ctx) {
     notify();
   }
 
-  function toggleCompact() {
-    state.compact = !state.compact;
+  function setCompact(compact) {
+    if (state.compact === compact) return;
+    state.compact = compact;
     if (overlayWin) {
-      const sz = state.compact ? COMPACT_SIZE : EXPANDED_SIZE;
-      overlayWin.setSize(sz.w, sz.h);
+      const size = compact ? COMPACT_SIZE : EXPANDED_SIZE;
+      overlayWin.setSize(size.w, size.h);
     }
     notify();
   }
@@ -171,12 +173,7 @@ export function apply(ctx) {
     }, []);
 
     const playClock = formatPlayClock(state.playSeconds);
-    const pomoClock = formatCountdown(state.pomoRemaining);
-    const progress =
-      state.pomoTotal > 0
-        ? Math.min(1, Math.max(0, (state.pomoTotal - state.pomoRemaining) / state.pomoTotal))
-        : 0;
-
+    const playLabel = ctx.i18n.t(state.playing ? 'timer.current' : 'timer.previous');
     if (state.compact) {
       return Row({
         k: 'compact-pill',
@@ -185,57 +182,43 @@ export function apply(ctx) {
         surface: 'glass',
         radius: 'full',
         border: true,
-        padding: 'sm',
-        gap: 'xs',
+        paddingLeft: 14,
+        paddingRight: 4,
         align: 'center',
         justify: 'between',
         dragWindow: true,
         children: [
-          Row({
-            k: 'compact-info',
-            gap: 'xs',
-            align: 'center',
-            children: [
-              Badge({
-                k: 'compact-badge',
-                label: state.playing ? ctx.i18n.t('timer.play') : state.phase === 'break' ? ctx.i18n.t('timer.break') : ctx.i18n.t('timer.pomodoro'),
-                tone: state.playing ? 'success' : state.phase === 'break' ? 'warning' : 'brand',
-              }),
-              Text({
-                k: 'compact-clock',
-                text: `${playClock} · ${pomoClock}`,
-                size: 'sm',
-                weight: 'semibold',
-                tone: 'strong',
-                wrap: false,
-              }),
-            ],
+          Icon({
+            k: 'play-icon',
+            name: state.playing ? 'gamepad-variant-outline' : 'clock-outline',
+            size: 18,
+            tone: state.playing ? 'success' : 'muted',
           }),
-          Row({
-            k: 'compact-actions',
-            gap: 'none',
-            align: 'center',
-            children: [
-              IconButton({
-                k: 'expand-btn',
-                icon: 'chevron-down',
-                size: 'sm',
-                label: ctx.i18n.t('actions.expand'),
-                onPress: toggleCompact,
-              }),
-              IconButton({
-                k: 'compact-close',
-                icon: 'close',
-                size: 'sm',
-                label: ctx.i18n.t('actions.close'),
-                onPress: closeOverlay,
-              }),
-            ],
+          Text({
+            k: 'compact-clock',
+            text: playClock,
+            label: playLabel + ' ' + playClock,
+            size: 'base',
+            weight: 'semibold',
+            tone: 'strong',
+            wrap: false,
+          }),
+          IconButton({
+            k: 'expand-btn',
+            icon: 'chevron-down',
+            size: 'sm',
+            label: ctx.i18n.t('actions.expand'),
+            onPress: () => setCompact(false),
           }),
         ],
       });
     }
 
+    const pomoClock = formatCountdown(state.pomoRemaining);
+    const progress =
+      state.pomoTotal > 0
+        ? Math.min(1, Math.max(0, (state.pomoTotal - state.pomoRemaining) / state.pomoTotal))
+        : 0;
     const statusLabel = state.playing
       ? ctx.i18n.t('timer.playing')
       : state.pomoRunning
@@ -262,25 +245,26 @@ export function apply(ctx) {
       surface: 'glass',
       radius: 'lg',
       border: true,
-      padding: 'md',
-      gap: 'sm',
+      paddingX: 'md',
+      paddingTop: 'sm',
+      paddingBottom: 'md',
+      justify: 'between',
       dragWindow: true,
       children: [
-        // 顶部栏：状态 + 当前游戏名 + 收起/关闭按钮（整条可拖动）
         Row({
           k: 'header',
           width: 'full',
           align: 'center',
-          justify: 'between',
-          gap: 'xs',
+          gap: 'sm',
           children: [
-            Row({
+            Badge({ k: 'status-badge', label: statusLabel, tone: statusTone }),
+            Column({
               k: 'title-group',
-              gap: 'xs',
-              align: 'center',
               grow: 1,
+              basis: 0,
+              minWidth: 0,
+              clip: true,
               children: [
-                Badge({ k: 'status-badge', label: statusLabel, tone: statusTone }),
                 Text({
                   k: 'game-title',
                   text: titleText,
@@ -291,54 +275,28 @@ export function apply(ctx) {
                 }),
               ],
             }),
-            Row({
-              k: 'win-controls',
-              gap: 'none',
-              align: 'center',
-              children: [
-                IconButton({
-                  k: 'collapse-btn',
-                  icon: 'minus',
-                  size: 'sm',
-                  label: ctx.i18n.t('actions.collapse'),
-                  onPress: toggleCompact,
-                }),
-                IconButton({
-                  k: 'close-btn',
-                  icon: 'close',
-                  size: 'sm',
-                  label: ctx.i18n.t('actions.closeWindow'),
-                  onPress: closeOverlay,
-                }),
-              ],
+            IconButton({
+              k: 'collapse-btn',
+              icon: 'chevron-up',
+              size: 'sm',
+              label: ctx.i18n.t('actions.collapse'),
+              onPress: () => setCompact(true),
             }),
           ],
         }),
-
-        // 游玩时长展示卡片
         Row({
           k: 'playtime-box',
           width: 'full',
-          surface: 'glass-card',
-          radius: 'md',
-          border: true,
-          padding: 'sm',
           align: 'center',
           justify: 'between',
           children: [
-            Text({
-              k: 'playtime-label',
-              text: state.playing ? ctx.i18n.t('timer.current') : ctx.i18n.t('timer.previous'),
-              size: 'xs',
-              tone: 'muted',
-              wrap: false,
-            }),
+            Text({ k: 'playtime-label', text: playLabel, size: 'sm', tone: 'default', wrap: false }),
             Text({
               k: 'playtime-value',
               text: playClock,
-              size: 'lg',
+              size: '2xl',
               weight: 'bold',
-              tone: state.playing ? 'brand' : 'strong',
+              tone: state.playing ? 'accent' : 'strong',
               wrap: false,
             }),
           ],
@@ -356,7 +314,7 @@ export function apply(ctx) {
               align: 'center',
               justify: 'between',
               children: [
-                Text({ k: 'pomo-phase', text: phaseLabel, size: 'xs', tone: 'muted', wrap: false }),
+                Text({ k: 'pomo-phase', text: phaseLabel, size: 'xs', tone: 'default', maxLines: 1 }),
                 Text({
                   k: 'pomo-clock',
                   text: pomoClock,
@@ -427,11 +385,11 @@ export function apply(ctx) {
       notify();
       return;
     }
-    const sz = state.compact ? COMPACT_SIZE : EXPANDED_SIZE;
-    overlayWin = ctx.window.open('pomodoro', {
+    state.compact = true;
+    const win = ctx.window.open('pomodoro', {
       title: ctx.i18n.t('timer.title'),
-      width: sz.w,
-      height: sz.h,
+      width: COMPACT_SIZE.w,
+      height: COMPACT_SIZE.h,
       frameless: true,
       transparent: true,
       alwaysOnTop: true,
@@ -439,7 +397,9 @@ export function apply(ctx) {
       resizable: false,
       render: PomodoroOverlayView,
     });
-    overlayWin.onClose(() => {
+    overlayWin = win;
+    win.onClose(() => {
+      if (overlayWin !== win) return;
       overlayWin = null;
     });
   }
@@ -498,6 +458,7 @@ export function apply(ctx) {
     state.pomoTotal = cfg.focusSec;
     state.pomoRemaining = cfg.focusSec;
     state.pomoRunning = true;
+    setCompact(true);
     if (cfg.autoOpenOnLaunch) {
       openOverlay();
     } else {
