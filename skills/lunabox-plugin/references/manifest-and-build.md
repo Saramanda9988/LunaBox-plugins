@@ -26,7 +26,7 @@ Keep names and descriptions localized. Template authors should supply a short `d
 
 ## Test the bundle
 
-Open Plugins → Add dev directory and choose the folder containing `plugin.json`. Rebuild after source edits. The host reloads the plugin after changes. Check the plugin page for load errors and the app log for `ctx.logger` output.
+For visual tests use the [native preview](preview.md). For a persistent registration, open Plugins → Add dev directory and choose the folder containing `plugin.json`. Rebuild after source edits. Check the plugin page for load errors and the app log for `ctx.logger` output.
 
 ```sh
 npm run typecheck

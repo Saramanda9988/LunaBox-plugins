@@ -1,6 +1,6 @@
 ---
 name: lunabox-plugin
-description: Build, extend, debug and package LunaBox desktop plugins with the lunabox TypeScript SDK. Use for lunabox-plugin CLI tasks, projects with plugin.json and imports from 'lunabox', native TSX views, plugin themes, game events, metadata sources, cloud providers and launch runners.
+description: Build, extend, debug and package LunaBox desktop plugins with the lunabox TypeScript SDK. Use for lunabox-plugin CLI tasks, projects with plugin.json and imports from 'lunabox', native TSX views, visual previews, screenshots, plugin themes, game events, metadata sources, cloud providers and launch runners.
 ---
 
 # LunaBox plugin development
@@ -19,6 +19,7 @@ Query the smallest relevant entry before using an unfamiliar API. Pass `--json` 
 | Use a host service | `info ctx.games`, `info ctx.games.tags.list`, `info Game` | [Host services](references/context-api.md) |
 | Style a plugin or theme | `list tokens`, `info ThemePaletteTokens`, `demo theme` | [Themes](references/theme.md) |
 | Share state, load data or use AI tools | `list hooks`, `info createPagination`, `demo ai-chat` | [Recipes](references/recipes.md) |
+| Preview and test a native view | `dev`, `ui snapshot`, `ui screenshot --json` | [Native preview](references/preview.md) |
 | Scaffold, check or distribute a plugin | `info PluginManifest`, `doctor --market` | [Manifest and build](references/manifest-and-build.md) |
 
 For older SDKs without discovery commands, inspect `node_modules/lunabox/src/index.ts` for exports and `src/types.ts` in the same package for signatures. Prefer that version over a global CLI. When shell access is unavailable, read `node_modules/lunabox/docs/llms.txt` and the relevant entries in `docs/api.json` if present.
@@ -35,4 +36,4 @@ Keep user-facing strings in the project's locale files. Use `ctx.i18n.t` in view
 
 ## Verify the result
 
-Use `lunabox-plugin doctor --source --json` during development to locate type errors, unknown icons, slot requirements, unsupported runtime features and missing translations. Check dynamic names separately. Run the project's type check and build. For distribution, run `doctor --strict --market` and inspect `pack --dry-run --json`. Strict mode includes source checks and fails on warnings. Native behavior, including focus, theme changes and reload cleanup, needs verification in LunaBox. Report which checks actually ran.
+Use `lunabox-plugin doctor --source --json` during development to locate type errors, unknown icons, slot requirements, unsupported runtime features and missing translations. Check dynamic names separately. Run the project's type check and build. For distribution, run `doctor --strict --market` and inspect `pack --dry-run --json`. Strict mode includes source checks and fails on warnings. For UI changes, follow [Native preview](references/preview.md). With Developer mode enabled, attach to the running desktop using `lunabox-plugin dev`. This session shares the user’s library and plugin storage. Inspect the controls with `ui snapshot`, and open the PNG returned by `ui screenshot --json`. Exercise the main interaction, check the updated view after a rebuild, and inspect light and dark themes with representative locales. Use `ui stop` to detach a project you started. Leave the desktop open. Report the checks performed and any missing visual verification.
