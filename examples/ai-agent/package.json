@@ -1,7 +1,7 @@
 {
   "name": "lunabox-example-ai-agent",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.0.1",
   "type": "module",
   "description": "LunaBox AI library agent: chat UI + game library tools, powered by pi (pi-ai + pi-agent-core)",
   "scripts": {
