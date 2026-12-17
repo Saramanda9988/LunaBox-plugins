@@ -65,19 +65,19 @@ export function createDetailAside(ctx: Context, store: DetailStore) {
       if (state.status === 'loading' || state.status === 'idle') {
         return (
           <Column k="aside-loading" gap="md" width="full">
-            <Text text="鲲 Galgame 信息同步中…" size="xs" tone="muted" />
+            <Text text={ctx.i18n.t('sync.syncing')} size="xs" tone="muted" />
             <Skeleton lines={8} height={14} />
           </Column>
         );
       }
       return (
         <Column k="aside-empty" gap="sm" width="full">
-          <Text text="鲲 Galgame" size="sm" weight="semibold" tone="strong" />
+          <Text text={ctx.i18n.t('common.site')} size="sm" weight="semibold" tone="strong" />
           <Text
             text={
               state.status === 'error'
                 ? state.error
-                : '没有匹配到条目，可在「编辑 → 元数据来源」中添加「鲲 Galgame」来源 ID。'
+                : ctx.i18n.t('sync.addId')
             }
             size="xs"
             tone={state.status === 'error' ? 'danger' : 'muted'}
@@ -97,7 +97,7 @@ export function createDetailAside(ctx: Context, store: DetailStore) {
     return (
       <Column k={`aside-${gameId}`} gap={18} width="full">
         {tags.length > 0 ? (
-          <Block k="aside-tags" title={`标签（${tags.length}）`}>
+          <Block k="aside-tags" title={ctx.i18n.t('aside.tags', { count: tags.length })}>
             <Column gap={8} width="full">
               <Row gap={6} wrap={true} width="full">
                 {shownTags.map((t, i) => (
@@ -112,7 +112,7 @@ export function createDetailAside(ctx: Context, store: DetailStore) {
               {tags.length > TAG_PREVIEW ? (
                 <TextLink
                   k="aside-tags-toggle"
-                  text={tagsOpen ? '收起' : `展开全部 ${tags.length} 个标签`}
+                  text={tagsOpen ? ctx.i18n.t('common.collapse') : ctx.i18n.t('aside.showTags', { count: tags.length })}
                   onPress={() => setTagsOpen(!tagsOpen)}
                 />
               ) : null}
@@ -121,7 +121,7 @@ export function createDetailAside(ctx: Context, store: DetailStore) {
         ) : null}
 
         {companies.length > 0 ? (
-          <Block k="aside-companies" title="制作方">
+          <Block k="aside-companies" title={ctx.i18n.t('aside.companies')}>
             <Column gap={10} width="full">
               {companies.map((c) => (
                 <Row key={`co-${c.id}-${c.attribution_role}`} gap={10} align="center" width="full">
@@ -135,7 +135,7 @@ export function createDetailAside(ctx: Context, store: DetailStore) {
                   <Column grow={1} basis={0} minWidth={0} gap={1}>
                     <Text text={nameOf(c, order)} size="sm" weight="medium" tone="default" maxLines={1} selectable={true} />
                     <Text
-                      text={[companyRoleLabel(c.attribution_role), c.work_count ? `${c.work_count} 部作品` : '']
+                      text={[companyRoleLabel(c.attribution_role), c.work_count ? ctx.i18n.t('aside.works', { count: c.work_count }) : '']
                         .filter(Boolean)
                         .join(' · ')}
                       size="xs"
@@ -149,18 +149,18 @@ export function createDetailAside(ctx: Context, store: DetailStore) {
         ) : null}
 
         <Column k="aside-kv" gap={10} width="full">
-          <KV k="kv-series" label="所属系列" value={series.map((s) => s.display_name).join('、')} />
-          <KV k="kv-engine" label="游戏引擎" value={engines.map((e) => e.display_name).join('、')} />
-          <KV k="kv-date" label="发售日期" value={formatDate(work.release_date, work.release_date_precision)} />
-          <KV k="kv-age" label="年龄限制" value={work.content_rating === 'r18' ? 'R18' : work.content_rating === 'all_ages' ? '全年龄' : String(work.content_rating || '')} />
+          <KV k="kv-series" label={ctx.i18n.t('aside.series')} value={series.map((s) => s.display_name).join('、')} />
+          <KV k="kv-engine" label={ctx.i18n.t('aside.engine')} value={engines.map((e) => e.display_name).join('、')} />
+          <KV k="kv-date" label={ctx.i18n.t('aside.release')} value={formatDate(work.release_date, work.release_date_precision)} />
+          <KV k="kv-age" label={ctx.i18n.t('aside.rating')} value={work.content_rating === 'r18' ? ctx.i18n.t('header.adult') : work.content_rating === 'all_ages' ? ctx.i18n.t('common.everyone') : String(work.content_rating || '')} />
         </Column>
 
         {links.length > 0 ? (
           <>
             <Divider subtle={true} />
-            <Block k="aside-links" title="相关链接">
+            <Block k="aside-links" title={ctx.i18n.t('aside.links')}>
               <Row gap={6} wrap={true} width="full">
-                <Chip k="link-kungal" text="鲲 Galgame" tone="accent" onPress={() => ctx.shell.openURL(pageUrl)} />
+                <Chip k="link-kungal" text={ctx.i18n.t('common.site')} tone="accent" onPress={() => ctx.shell.openURL(pageUrl)} />
                 {links.map((l, i) => (
                   <Chip
                     k={`link-${i}`}

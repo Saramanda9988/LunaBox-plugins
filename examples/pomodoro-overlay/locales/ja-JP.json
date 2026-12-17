@@ -1,0 +1,46 @@
+{
+  "settings": {
+    "title": "ポモドーロの設定",
+    "focus": "集中時間（分）",
+    "break": "休憩時間（分）",
+    "autoOpen": "ゲーム開始時に自動で表示",
+    "autoClose": "ゲーム終了時に自動で閉じる"
+  },
+  "timer": {
+    "play": "プレイ",
+    "break": "休憩",
+    "pomodoro": "ポモドーロ",
+    "current": "今回のプレイ時間",
+    "previous": "前回のプレイ時間",
+    "focus": "集中",
+    "title": "ポモドーロタイマー",
+    "playing": "プレイ中",
+    "resting": "休憩中",
+    "focusing": "集中中",
+    "idle": "待機中",
+    "noGame": "ゲーム未起動",
+    "restCountdown": "休憩の残り時間",
+    "focusCountdown": "集中の残り時間",
+    "rounds": " · {count} 回完了",
+    "active": "プレイ中"
+  },
+  "actions": {
+    "expand": "展開",
+    "close": "閉じる",
+    "collapse": "コンパクト表示",
+    "closeWindow": "オーバーレイを閉じる",
+    "pause": "一時停止",
+    "start": "開始",
+    "reset": "タイマーをリセット"
+  },
+  "notice": {
+    "focusEnd": "集中時間が終了しました。{minutes} 分休憩しましょう。プレイ時間は {time} です。",
+    "breakEnd": "休憩が終了しました。次のポモドーロを始めましょう。",
+    "played": "『{game}』を {time} プレイしました"
+  },
+  "time": {
+    "hours": "{hours} 時間 {minutes} 分",
+    "minutes": "{minutes} 分 {seconds} 秒",
+    "seconds": "{seconds} 秒"
+  }
+}

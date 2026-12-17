@@ -1,0 +1,46 @@
+{
+  "settings": {
+    "title": "番茄鐘浮動視窗設定",
+    "focus": "專注時間（分鐘）",
+    "break": "休息時間（分鐘）",
+    "autoOpen": "遊戲啟動時自動彈出浮動視窗",
+    "autoClose": "遊戲結束時自動關閉浮動視窗"
+  },
+  "timer": {
+    "play": "遊玩",
+    "break": "休息",
+    "pomodoro": "番茄",
+    "current": "本次已遊玩",
+    "previous": "上次遊玩時間",
+    "focus": "專注",
+    "title": "番茄鐘浮動視窗",
+    "playing": "遊玩中",
+    "resting": "休息中",
+    "focusing": "專注中",
+    "idle": "待機",
+    "noGame": "未啟動遊戲",
+    "restCountdown": "休息倒數",
+    "focusCountdown": "專注倒數",
+    "rounds": " · 已完成 {count} 輪",
+    "active": "正在遊玩"
+  },
+  "actions": {
+    "expand": "展開",
+    "close": "關閉",
+    "collapse": "收起為膠囊",
+    "closeWindow": "關閉浮動視窗",
+    "pause": "暫停",
+    "start": "開始",
+    "reset": "重置番茄鐘"
+  },
+  "notice": {
+    "focusEnd": "專注完成！休息 {minutes} 分鐘吧（已玩 {time}）",
+    "breakEnd": "休息結束，開始新一輪番茄鐘",
+    "played": "本次遊玩《{game}》共 {time}"
+  },
+  "time": {
+    "hours": "{hours} 小時 {minutes} 分",
+    "minutes": "{minutes} 分 {seconds} 秒",
+    "seconds": "{seconds} 秒"
+  }
+}

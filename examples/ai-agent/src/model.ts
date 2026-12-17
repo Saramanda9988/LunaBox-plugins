@@ -35,13 +35,13 @@ export interface AgentSettings {
   systemPrompt: string;
 }
 
-export const CONFIG_SCHEMA = {
-  title: '提示词',
+export const configSchema = (ctx: Context) => ({
+  title: ctx.i18n.t('settings.title'),
   icon: 'tune-variant',
   fields: [
-    { key: 'systemPrompt', type: 'string' as const, label: '附加系统提示', placeholder: '例如：回答尽量简短', default: '' },
+    { key: 'systemPrompt', type: 'string' as const, label: ctx.i18n.t('settings.prompt'), placeholder: ctx.i18n.t('settings.example'), default: '' },
   ],
-};
+});
 
 export const DEFAULT_WINDOW = 128000;
 export const WINDOWS_KEY = 'modelContextWindows';

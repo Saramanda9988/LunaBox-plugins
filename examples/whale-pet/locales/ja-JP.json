@@ -1,0 +1,14 @@
+{
+  "settings": {
+    "title": "くじらマスコットの設定",
+    "anchor": "配置",
+    "left": "左下",
+    "right": "右下",
+    "size": "サイズ（px）",
+    "sound": "クリック音",
+    "duck": "アヒル",
+    "effect": "効果音 2",
+    "mute": "ミュート",
+    "volume": "音量（%）"
+  }
+}

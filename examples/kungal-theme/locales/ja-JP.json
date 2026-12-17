@@ -1,0 +1,19 @@
+{
+  "settings": {
+    "title": "鯤 Galgame テーマ",
+    "description": "KunUI の淡い紫のグレー、枠線なしのカード、12 px の角丸と鯤 Galgame の青を適用します。",
+    "lock": "背景色を固定",
+    "lockHint": "通常は背景画像とガラス効果を維持します。有効にするとテーマの使用中は単色の背景になります。",
+    "wordmark": "鯤 Galgame のロゴタイプを表示",
+    "wordmarkHint": "サイドバーと上部バーの LunaBox のロゴタイプを鯤 Galgame に変更します。",
+    "mascot": "サイドバーに鯤 Galgame のマスコットを表示",
+    "mascotHint": "ロゴタイプの前にある月を鯤 Galgame の角丸アイコンに変更します。",
+    "material": "サイドバーの素材",
+    "materialHint": "macOS と Windows 11 22H2 以降でサイドバーを半透明にします。Windows では初回のみ再起動が必要です。Linux では単色となり、背景画像の設定が優先されます。"
+  },
+  "material": {
+    "off": "オフ（不透明）",
+    "acrylic": "アクリル",
+    "mica": "マイカ（壁紙の色を使用）"
+  }
+}

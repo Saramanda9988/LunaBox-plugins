@@ -1,5 +1,6 @@
 // 单条消息视图（用户气泡 + 助手回复与过程时间线）以及描述树节点预算估算。
 import { Box, Button, Column, Icon, Markdown, Progress, Row, Text } from 'lunabox';
+import type { Context } from 'lunabox';
 import type { ChatStore, UIMessage } from '../chat';
 import { DS } from '../style';
 import { clip } from '../tools';
@@ -37,6 +38,7 @@ export function estimateMessageCost(msg: UIMessage, isLatest: boolean, ctrl: Dis
 }
 
 function AssistantMessage({
+  ctx,
   store,
   msg,
   isLast,
@@ -44,6 +46,7 @@ function AssistantMessage({
   now,
   ctrl,
 }: {
+  ctx: Context;
   store: ChatStore;
   msg: UIMessage;
   isLast: boolean;
@@ -63,6 +66,7 @@ function AssistantMessage({
     <Column k={msg.id} width="full" gap={10}>
       {hasProcess ? (
         <TurnProcessHeader
+          ctx={ctx}
           msg={msg}
           now={now}
           open={turnOpen}
@@ -75,6 +79,7 @@ function AssistantMessage({
           if (!turnOpen) return null;
           return (
             <ProcessGroupSection
+              ctx={ctx}
               groupId={seg.id}
               items={seg.items}
               streaming={!!msg.streaming}
@@ -95,7 +100,7 @@ function AssistantMessage({
       {msg.streaming && empty ? (
         <Row gap={8} align="center" paddingY={4}>
           <Progress k={`${msg.id}-init-spin`} indeterminate={true} />
-          <Text text="正在思考…" size={13} color={DS.accentText} />
+          <Text text={ctx.i18n.t('chat.thinking')} size={13} color={DS.accentText} />
         </Row>
       ) : null}
 
@@ -120,7 +125,7 @@ function AssistantMessage({
           {isLast && !running ? (
             <Button
               k={`${msg.id}-retry`}
-              label="重试"
+              label={ctx.i18n.t('chat.retry')}
               icon="refresh"
               size="sm"
               variant="ghost"
@@ -134,6 +139,7 @@ function AssistantMessage({
 }
 
 export function MessageView({
+  ctx,
   store,
   msg,
   isLast,
@@ -142,6 +148,7 @@ export function MessageView({
   now,
   ctrl,
 }: {
+  ctx: Context;
   store: ChatStore;
   msg: UIMessage;
   isLast: boolean;
@@ -166,5 +173,5 @@ export function MessageView({
       </Row>
     );
   }
-  return <AssistantMessage store={store} msg={msg} isLast={isLast} running={running} now={now} ctrl={ctrl} />;
+  return <AssistantMessage ctx={ctx} store={store} msg={msg} isLast={isLast} running={running} now={now} ctrl={ctrl} />;
 }

@@ -1,0 +1,19 @@
+{
+  "settings": {
+    "title": "鲲 Galgame 主题",
+    "description": "按 KunUI 设计语言重新配色宿主界面：淡紫调中性灰、无描边的层级卡片、12px 圆角与鲲 Galgame 蓝。",
+    "lock": "锁定配色（停用自定义背景）",
+    "lockHint": "默认保留自定义背景与玻璃模式。开启后，主题使用纯色背景。",
+    "wordmark": "显示鲲 Galgame 字标",
+    "wordmarkHint": "侧边栏与顶栏的 LunaBox 字标替换为「鲲 Galgame」字标；关闭后保留 LunaBox 字标。",
+    "mascot": "侧边栏显示鲲 Galgame 看板娘",
+    "mascotHint": "把侧边栏字标前的月亮图标换成鲲 Galgame 的看板娘头像（圆角，同鲲 Galgame 侧边栏的站点图标）。",
+    "material": "侧边栏材质",
+    "materialHint": "macOS 和 Windows 11 22H2 及更高版本支持半透明侧边栏。Windows 首次开启后需重启 LunaBox。Linux 使用纯色背景。自定义背景优先。"
+  },
+  "material": {
+    "off": "关闭（不透明）",
+    "acrylic": "磨砂（Acrylic）",
+    "mica": "云母（Mica，取壁纸色调）"
+  }
+}

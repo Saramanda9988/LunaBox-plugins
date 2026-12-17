@@ -13,7 +13,7 @@ export function createChatPage(ctx: Context, store: ChatStore) {
     const safeTop = typeof props?.safeTop === 'number' && props.safeTop > 0 ? props.safeTop : 0;
     return (
       <Row gap={0} height="full" width="full" align="stretch">
-        <SessionList store={store} safeTop={safeTop} />
+        <SessionList ctx={ctx} store={store} safeTop={safeTop} />
         <Box width={1} background={DS.borderHairline} />
         <Column grow={1} basis={0} minWidth={0} height="full">
           <ChatView ctx={ctx} store={store} safeTop={safeTop} />

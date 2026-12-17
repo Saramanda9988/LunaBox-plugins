@@ -189,7 +189,7 @@ export function createDetailStore(ctx: Context, db: CacheDB, api: HikarinagiApi)
           error: '',
         });
         if (force) {
-          ctx.ui.toast('已从 Hikarinagi 同步最新游戏详情', 'success');
+          ctx.ui.toast(ctx.i18n.t('sync.updated'), 'success');
         }
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);

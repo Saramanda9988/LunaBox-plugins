@@ -4,7 +4,7 @@
 // - ThinkRow（单行 24px 思考摘要，点击展开思考正文）
 // - ToolRow（单行 24px 工具调用 + 圆点分隔 + 错误/退出码胶囊 + 展开详情卡片）
 import { Box, Column, Icon, Progress, Row, Text } from 'lunabox';
-import type { VNode } from 'lunabox';
+import type { Context, VNode } from 'lunabox';
 import type { UIBlock, UIMessage, UIToolCall } from '../chat';
 import {
   DS,
@@ -33,11 +33,13 @@ function SepDot() {
 
 /** 思考单行 + 展开正文，复刻 DeepSeek Harness ReasoningRow */
 export function ThinkRow({
+  ctx,
   k,
   text,
   streaming,
   ctrl,
 }: {
+  ctx: Context;
   k: string;
   text: string;
   streaming: boolean;
@@ -60,7 +62,7 @@ export function ThinkRow({
         paddingY={2}
         radius={6}
         hoverBackground={DS.rowHoverBg}
-        label={`思考：${preview}`}
+        label={ctx.i18n.t('process.preview', { preview })}
         onPress={() => ctrl.toggle(k, false)}
       >
         <Box width={16} height={16} align="center" justify="center" marginRight={6} shrink={0}>
@@ -70,7 +72,7 @@ export function ThinkRow({
             <Icon name={open ? 'chevron-down' : 'layers-triple-outline'} size={14} color={ink} />
           )}
         </Box>
-        <Text text="思考" size={13} lineHeight={20} weight={open ? 'medium' : 'normal'} color={ink} wrap={false} />
+        <Text text={ctx.i18n.t('process.thought')} size={13} lineHeight={20} weight={open ? 'medium' : 'normal'} color={ink} wrap={false} />
         {!open && preview ? (
           <>
             <SepDot />
@@ -93,11 +95,13 @@ export function ThinkRow({
 
 /** 工具调用单行 + 展开详情，1:1 复刻 DeepSeek Harness ToolRow */
 export function ToolRow({
+  ctx,
   k,
   call,
   ctrl,
   defaultOpen = false,
 }: {
+  ctx: Context;
   k: string;
   call: UIToolCall;
   ctrl: DisclosureCtrl;
@@ -149,7 +153,7 @@ export function ToolRow({
         ) : (
           <Box grow={1} basis={0} minWidth={0} />
         )}
-        {call.status === 'waiting' ? <StatusCapsule label="等待批准" tone="info" /> : null}
+        {call.status === 'waiting' ? <StatusCapsule label={ctx.i18n.t('chat.waiting')} tone="info" /> : null}
         {errBadge ? <StatusCapsule label={errBadge} tone="error" /> : null}
         {open && call.durationMs ? (
           <Text text={formatDuration(call.durationMs)} size={11} color={DS.inkCaption} marginLeft={8} wrap={false} />
@@ -158,11 +162,11 @@ export function ToolRow({
       {open ? (
         <Box paddingLeft={22} paddingTop={4} paddingBottom={6} width="full">
           {call.name === 'run_command' ? (
-            <TerminalDetailCard k={k} call={call} />
+            <TerminalDetailCard ctx={ctx} k={k} call={call} />
           ) : call.name === 'web_fetch' ? (
-            <WebDetailCard k={k} call={call} />
+            <WebDetailCard ctx={ctx} k={k} call={call} />
           ) : (
-            <GenericToolDetailCard k={k} call={call} />
+            <GenericToolDetailCard ctx={ctx} k={k} call={call} />
           )}
         </Box>
       ) : null}
@@ -201,11 +205,13 @@ export function segmentBlocks(msg: UIMessage): MessageSegment[] {
 
 /** 单轮顶部过程栏（复刻 DeepSeek Harness TurnProcessNodeView："Completed in 1m 20s ^" + 底部细线） */
 export function TurnProcessHeader({
+  ctx,
   msg,
   now,
   open,
   onToggle,
 }: {
+  ctx: Context;
   msg: UIMessage;
   now: number;
   open: boolean;
@@ -222,17 +228,17 @@ export function TurnProcessHeader({
 
   let label: string;
   if (waiting) {
-    label = '等待批准';
+    label = ctx.i18n.t('chat.waiting');
   } else if (running) {
-    label = elapsedMs !== undefined && elapsedMs >= 1000 ? `深度思考中 · ${formatDuration(elapsedMs)}` : '深度思考中…';
+    label = elapsedMs !== undefined && elapsedMs >= 1000 ? ctx.i18n.t('process.thinkingTime', { time: formatDuration(elapsedMs) }) : ctx.i18n.t('process.thinking');
   } else if (msg.stopped) {
-    label = '已停止';
+    label = ctx.i18n.t('process.stopped');
   } else if (msg.error) {
-    label = '执行出错';
+    label = ctx.i18n.t('process.error');
   } else if (elapsedMs !== undefined) {
-    label = `耗时 ${formatDuration(elapsedMs)}`;
+    label = ctx.i18n.t('process.elapsed', { time: formatDuration(elapsedMs) });
   } else {
-    label = '处理完成';
+    label = ctx.i18n.t('process.done');
   }
 
   return (
@@ -257,6 +263,7 @@ export function TurnProcessHeader({
 
 /** 连续思考/工具步骤分组（复刻 DeepSeek Harness ChatGroupSeat："^ Ran commands, read files, visited web pages"） */
 export function ProcessGroupSection({
+  ctx,
   groupId,
   items,
   streaming,
@@ -264,6 +271,7 @@ export function ProcessGroupSection({
   defaultOpen,
   ctrl,
 }: {
+  ctx: Context;
   groupId: string;
   items: Array<{ index: number; block: UIBlock }>;
   streaming: boolean;
@@ -273,7 +281,7 @@ export function ProcessGroupSection({
 }) {
   const only = items.length === 1 ? items[0] : undefined;
   if (only?.block.kind === 'tool' && only.block.call.status === 'waiting') {
-    return <ToolRow k={`${groupId}-r${only.index}`} call={only.block.call} ctrl={ctrl} />;
+    return <ToolRow ctx={ctx} k={`${groupId}-r${only.index}`} call={only.block.call} ctrl={ctrl} />;
   }
   const open = ctrl.isOpen(groupId, defaultOpen);
   const title = processGroupTitle(
@@ -313,17 +321,17 @@ export function ProcessGroupSection({
               <Box width={16} height={16} align="center" justify="center" shrink={0}>
                 <Icon name="dots-horizontal" size={14} color={DS.inkCaption} />
               </Box>
-              <Text text={`已折叠更早的 ${hiddenCount} 个步骤`} size={12} color={DS.inkCaption} />
+              <Text text={ctx.i18n.t('process.hidden', { count: hiddenCount })} size={12} color={DS.inkCaption} />
             </Row>
           ) : null}
           {visibleItems.map(({ index, block }, idx): VNode | null => {
             const rowKey = `${groupId}-r${index}`;
             if (block.kind === 'thinking') {
               const isStreamingTail = streaming && isLastBlockInMsg && idx === visibleItems.length - 1;
-              return <ThinkRow k={rowKey} text={block.text} streaming={isStreamingTail} ctrl={ctrl} />;
+              return <ThinkRow ctx={ctx} k={rowKey} text={block.text} streaming={isStreamingTail} ctrl={ctrl} />;
             }
             if (block.kind === 'tool') {
-              return <ToolRow k={rowKey} call={block.call} ctrl={ctrl} />;
+              return <ToolRow ctx={ctx} k={rowKey} call={block.call} ctrl={ctrl} />;
             }
             return null;
           })}

@@ -1,4 +1,5 @@
 import { Badge, Box, Button, Column, Divider, Icon, IconButton, Row, ScrollArea, Stack, Text, useEffect, useState } from 'lunabox';
+import type { Context } from 'lunabox';
 import type { NmWalkthrough, NmWalkthroughStep } from '../types';
 import { TextLink } from './common';
 import {
@@ -25,6 +26,7 @@ function clampZoom(v: number): number {
 }
 
 export interface WalkthroughFlowchartProps {
+  ctx: Context;
   k: string;
   wt: NmWalkthrough;
   index: ChartIndex;
@@ -35,6 +37,7 @@ export interface WalkthroughFlowchartProps {
 }
 
 export function WalkthroughFlowchart({
+  ctx,
   k,
   wt,
   index,
@@ -81,7 +84,7 @@ export function WalkthroughFlowchart({
         borderColor="cardBorder"
         align="center"
       >
-        <Text text="当前路线暂无可绘制的分支流程。" size="sm" tone="muted" />
+        <Text text={ctx.i18n.t('chart.empty')} size="sm" tone="muted" />
       </Column>
     );
   }
@@ -391,16 +394,16 @@ export function WalkthroughFlowchart({
               radius={10}
               background={{ light: '#fef3c7', dark: '#78350f@0.32' }}
             >
-              <Text text="前置条件" size="xs" weight="semibold" tone="warning" />
+              <Text text={ctx.i18n.t('guide.requirements')} size="xs" weight="semibold" tone="warning" />
               {condText ? <Text text={condText} size="xs" tone="default" /> : null}
               {reqNames.length > 0 ? (
-                <Text text={`需先看过：${reqNames.join('、')}`} size="xs" tone="muted" />
+                <Text text={ctx.i18n.t('chart.requires', { names: reqNames.join('、') })} size="xs" tone="muted" />
               ) : null}
             </Column>
           ) : null}
 
           {shown.length === 0 ? (
-            <Text text="这一段没有额外选项，直接推进即可。" size="xs" tone="muted" />
+            <Text text={ctx.i18n.t('chart.continue')} size="xs" tone="muted" />
           ) : (
             <Column gap={8} width="full">
               {shown.map((st, i) => {
@@ -414,7 +417,7 @@ export function WalkthroughFlowchart({
           {remaining > 0 ? (
             <TextLink
               k="ins-more"
-              text={`展开更多（还有 ${remaining} 项）`}
+              text={ctx.i18n.t('chart.more', { count: remaining })}
               onPress={() => setStepLimit((n) => n + INSPECTOR_STEP_CHUNK)}
             />
           ) : null}
@@ -422,7 +425,7 @@ export function WalkthroughFlowchart({
           <Box marginTop={4} width="full">
             <Button
               k="ins-jump"
-              label="在路线列表中查看"
+              label={ctx.i18n.t('chart.openRoute')}
               icon="format-list-bulleted"
               variant="secondary"
               size="sm"
@@ -454,7 +457,7 @@ export function WalkthroughFlowchart({
 
           {incoming.length > 0 ? (
             <Column gap={8} width="full">
-              <Text text={`到达此节点（${incoming.length}）`} size="xs" weight="semibold" tone="muted" />
+              <Text text={ctx.i18n.t('chart.incoming', { count: incoming.length })} size="xs" weight="semibold" tone="muted" />
               {incoming.map((e) => {
                 const from = graph.nodeMap.get(e.fromId);
                 return (
@@ -471,7 +474,7 @@ export function WalkthroughFlowchart({
                     hoverBackground="accentSoft"
                     onPress={() => setSelection({ kind: 'edge', id: e.id })}
                   >
-                    <Text text={`来自 ${from?.label || ''}`} size="xs" tone="default" maxLines={1} />
+                    <Text text={ctx.i18n.t('chart.from', { name: from?.label || '' })} size="xs" tone="default" maxLines={1} />
                     <Text text={e.pillLabel} size="xs" tone="accent" wrap={false} />
                   </Row>
                 );
@@ -481,7 +484,7 @@ export function WalkthroughFlowchart({
 
           {outgoing.length > 0 ? (
             <Column gap={8} width="full">
-              <Text text={`接下来的去向（${outgoing.length}）`} size="xs" weight="semibold" tone="muted" />
+              <Text text={ctx.i18n.t('chart.outgoing', { count: outgoing.length })} size="xs" weight="semibold" tone="muted" />
               {outgoing.map((e) => {
                 const to = graph.nodeMap.get(e.toId);
                 return (
@@ -498,7 +501,7 @@ export function WalkthroughFlowchart({
                     hoverBackground="accentSoft"
                     onPress={() => setSelection({ kind: 'edge', id: e.id })}
                   >
-                    <Text text={`前往 ${to?.label || ''}`} size="xs" tone="default" maxLines={1} />
+                    <Text text={ctx.i18n.t('chart.to', { name: to?.label || '' })} size="xs" tone="default" maxLines={1} />
                     <Text text={e.pillLabel} size="xs" tone="accent" wrap={false} />
                   </Row>
                 );
@@ -520,15 +523,15 @@ export function WalkthroughFlowchart({
         paddingX={8}
       >
         <Icon name="file-tree-outline" size={28} tone="faint" />
-        <Text text="选择连线或节点" size="sm" weight="medium" tone="muted" />
+        <Text text={ctx.i18n.t('chart.select')} size="sm" weight="medium" tone="muted" />
         <Text
-          text="点击连线上的「N 个选项」查看该段要选的选项；点击存档或结局，查看到达方式与后续去向。"
+          text={ctx.i18n.t('chart.selectHint')}
           size="xs"
           tone="faint"
         />
         {truncated ? (
           <Text
-            text={`提示：全路线图分支较多，当前仅展示前 ${MAX_FLOW_EDGES} 条分支；关闭「显示全部路线」可查看单角色完整流程。`}
+            text={ctx.i18n.t('chart.limit', { limit: MAX_FLOW_EDGES })}
             size="xs"
             tone="warning"
           />
@@ -600,7 +603,7 @@ export function WalkthroughFlowchart({
             k={`${k}-zoom-in`}
             icon="magnify-plus-outline"
             size="sm"
-            label="放大"
+            label={ctx.i18n.t('chart.zoomIn')}
             disabled={zoom >= MAX_ZOOM}
             onPress={() => setZoom((z) => clampZoom(z + 0.15))}
           />
@@ -608,7 +611,7 @@ export function WalkthroughFlowchart({
             k={`${k}-zoom-out`}
             icon="magnify-minus-outline"
             size="sm"
-            label="缩小"
+            label={ctx.i18n.t('chart.zoomOut')}
             disabled={zoom <= MIN_ZOOM}
             onPress={() => setZoom((z) => clampZoom(z - 0.15))}
           />
@@ -616,7 +619,7 @@ export function WalkthroughFlowchart({
             k={`${k}-reset`}
             icon="refresh"
             size="sm"
-            label="重置视图"
+            label={ctx.i18n.t('chart.reset')}
             onPress={resetView}
           />
         </Column>
@@ -631,7 +634,7 @@ export function WalkthroughFlowchart({
           pointerEvents="none"
         >
           <Text
-            text="滚轮缩放 · 拖拽空白平移 · 点击「N 个选项」或存档、结局查看详情"
+            text={ctx.i18n.t('chart.controls')}
             size="xs"
             tone="faint"
           />

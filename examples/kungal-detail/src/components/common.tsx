@@ -1,5 +1,5 @@
 import { Box, Button, Column, Empty, Row, Skeleton, Text } from 'lunabox';
-import type { Game, VNode } from 'lunabox';
+import type { Context, Game, VNode } from 'lunabox';
 import type { DetailStore } from '../store';
 import type { DetailEntryState } from '../types';
 
@@ -96,12 +96,14 @@ export function Segmented<T extends string>({
 
 /** 没有详情数据时各标签页共用的状态视图：加载中 / 未匹配 / 出错 */
 export function StatusView({
+  ctx,
   k,
   state,
   store,
   game,
   what,
 }: {
+  ctx: Context;
   k: string;
   state: DetailEntryState;
   store: DetailStore;
@@ -111,7 +113,7 @@ export function StatusView({
   if (state.status === 'loading' || state.status === 'idle') {
     return (
       <Column k={`${k}-loading`} gap="md" width="full">
-        <Text text={`正在从鲲 Galgame 加载${what}…`} size="sm" tone="muted" />
+        <Text text={ctx.i18n.t('sync.loading', { what })} size="sm" tone="muted" />
         <Skeleton lines={5} height={16} />
       </Column>
     );
@@ -121,17 +123,17 @@ export function StatusView({
     <Column k={`${k}-empty`} width="full" align="center" gap="sm">
       <Empty
         icon={failed ? 'cloud-alert-outline' : 'link-variant-off'}
-        title={failed ? `获取鲲 Galgame ${what}失败` : '没有匹配到鲲 Galgame 条目'}
+        title={failed ? ctx.i18n.t('sync.failed', { what }) : ctx.i18n.t('sync.noMatch')}
         description={
           failed
             ? state.error
-            : '未能按游戏现有的外部 ID 或名称找到对应条目。请前往「编辑 → 元数据来源」添加「鲲 Galgame」的游戏 ID（或补充 VNDB / Bangumi / Steam 等来源 ID）后重新匹配。'
+            : ctx.i18n.t('sync.matchHint')
         }
       />
       <Row gap="sm" align="center">
         <Button
           k={`${k}-retry`}
-          label="重新匹配"
+          label={ctx.i18n.t('sync.retry')}
           icon="refresh"
           variant="secondary"
           size="sm"

@@ -8,7 +8,7 @@ import { DS, formatTokens } from '../style';
 import { COMPOSER_WIDTH } from './hooks';
 
 /** 底部遥测指标栏（复刻 DeepSeek Harness：turns/steps · total tok · Cache hit % · context %） */
-function StatusStrip({ snap, compact }: { snap: ChatSnapshot; compact: boolean }) {
+function StatusStrip({ ctx, snap, compact }: { ctx: Context; snap: ChatSnapshot; compact: boolean }) {
   const { stats } = snap;
   const cacheHitPct = stats.totalInput > 0 && stats.cacheRead > 0 ? Math.round((stats.cacheRead / stats.totalInput) * 100) : 0;
   const ctxPct =
@@ -21,7 +21,7 @@ function StatusStrip({ snap, compact }: { snap: ChatSnapshot; compact: boolean }
     return (
       <Row width="full" justify="center" align="center" gap={8} paddingY={2}>
         <Box width={14} height={14}><Progress indeterminate /></Box>
-        <Text text={total > 1 ? `正在压缩上下文 · 第 ${step} 批，共 ${total} 批` : '正在压缩上下文…'} size={12} color={DS.accentText} />
+        <Text text={total > 1 ? ctx.i18n.t('composer.batches', { step, total }) : ctx.i18n.t('composer.compacting')} size={12} color={DS.accentText} />
       </Row>
     );
   }
@@ -29,7 +29,7 @@ function StatusStrip({ snap, compact }: { snap: ChatSnapshot; compact: boolean }
   if (stats.turns === 0) {
     return (
       <Row width="full" justify="center" align="center" gap={12} paddingY={2}>
-        <Text text="Ctrl / ⌘ + Enter 发送" size={11} color={DS.inkCaption} />
+        <Text text={ctx.i18n.t('composer.shortcut')} size={11} color={DS.inkCaption} />
       </Row>
     );
   }
@@ -38,7 +38,7 @@ function StatusStrip({ snap, compact }: { snap: ChatSnapshot; compact: boolean }
     <Row width="full" justify="center" align="center" gap={compact ? 10 : 16} wrap={true} paddingY={2}>
       <Row gap={4} align="center">
         <Icon name="clock-outline" size={12} color={DS.inkCaption} />
-        <Text text={`${stats.turns} 轮 ${stats.steps} 步`} size={11} color={DS.inkCaption} wrap={false} />
+        <Text text={ctx.i18n.t('composer.stats', { turns: stats.turns, steps: stats.steps })} size={11} color={DS.inkCaption} wrap={false} />
       </Row>
       {stats.totalTokens > 0 ? (
         <Row gap={4} align="center">
@@ -46,8 +46,8 @@ function StatusStrip({ snap, compact }: { snap: ChatSnapshot; compact: boolean }
           <Text
             text={
               cacheHitPct > 0
-                ? `${formatTokens(stats.totalTokens)} tok · 缓存命中 ${cacheHitPct}%`
-                : `${formatTokens(stats.totalTokens)} tok`
+                ? ctx.i18n.t('composer.cache', { tokens: formatTokens(stats.totalTokens), rate: cacheHitPct })
+                : ctx.i18n.t('composer.tokens', { tokens: formatTokens(stats.totalTokens) })
             }
             size={11}
             color={DS.inkCaption}
@@ -56,10 +56,10 @@ function StatusStrip({ snap, compact }: { snap: ChatSnapshot; compact: boolean }
         </Row>
       ) : null}
       {ctxPct > 0 ? (
-        <Tooltip content={`上下文约 ${stats.lastContextTokens} Token，容量 ${stats.contextWindow}。输入 /compact 可手动压缩。`}>
+        <Tooltip content={ctx.i18n.t('composer.hint', { tokens: stats.lastContextTokens, limit: stats.contextWindow })}>
           <Row gap={4} align="center">
             <Icon name="circle-outline" size={12} color={DS.inkCaption} />
-            <Text text={`上下文 ${ctxPct}%${snap.hasSummary ? ' · 含摘要' : ''}`} size={11}
+            <Text text={ctx.i18n.t('composer.context', { percent: ctxPct, summary: snap.hasSummary ? ctx.i18n.t('composer.summary') : '' })} size={11}
               color={ctxPct >= 85 ? DS.warning : DS.inkCaption} wrap={false} />
           </Row>
         </Tooltip>
@@ -90,7 +90,7 @@ export function Composer({
   useEffect(() => setText(snap.draft), [snap.inputGen]);
 
   if (snap.approval) {
-    return <ApprovalCard item={snap.approval} count={snap.approvalCount} store={store} compact={compact} />;
+    return <ApprovalCard ctx={ctx} item={snap.approval} count={snap.approvalCount} store={store} compact={compact} />;
   }
 
   const send = (value?: string) => {
@@ -101,7 +101,7 @@ export function Composer({
 
   const canSend = !!text.trim() && !snap.running;
   const { selected } = snap.settings;
-  const modeLabel = snap.fullAccess ? '完全访问' : '请求批准';
+  const modeLabel = snap.fullAccess ? ctx.i18n.t('access.full') : ctx.i18n.t('access.ask');
   const modeColor = snap.fullAccess ? DS.warning : DS.inkSecondary;
   const toggleMenu = (kind: Menu) => {
     if (snap.running) return;
@@ -142,7 +142,7 @@ export function Composer({
               rows={2}
               autoResize={true}
               borderless={true}
-              placeholder={snap.compacting ? '可继续输入，压缩完成后发送' : snap.running ? 'AI 正在回复…' : '给 AI 发消息，Ctrl / ⌘ + Enter 发送'}
+              placeholder={snap.compacting ? ctx.i18n.t('composer.wait') : snap.running ? ctx.i18n.t('composer.replying') : ctx.i18n.t('composer.placeholder')}
               onChange={value => { setText(value); setMenu(null); }}
               onSubmit={(v) => send(v)}
             />
@@ -159,12 +159,12 @@ export function Composer({
                 align="center"
                 justify="center"
                 disabled={snap.running}
-                label="新对话"
+                label={ctx.i18n.t('chat.new')}
                 onPress={() => { setMenu(null); store.newSession(); }}
               >
                 <Icon name="plus" size={16} color={DS.inkSecondary} />
               </Box>
-              <Row k="composer-mode" label={'访问权限 · ' + modeLabel} align="center" gap={4}
+              <Row k="composer-mode" label={ctx.i18n.t('access.current', { mode: modeLabel })} align="center" gap={4}
                 paddingX={compact ? 4 : 8} height={28} radius="full" disabled={snap.running}
                 background={menu === 'mode' ? DS.pillBg : undefined} hoverBackground={DS.hoverBg}
                 onPress={() => toggleMenu('mode')}>
@@ -175,12 +175,12 @@ export function Composer({
             </Row>
 
             <Row gap={8} align="center" minWidth={0} shrink={1}>
-              <Row k="composer-model" label="选择模型" align="center" gap={6} paddingX={8}
+              <Row k="composer-model" label={ctx.i18n.t('models.choose')} align="center" gap={6} paddingX={8}
                 height={28} radius="full" minWidth={0} shrink={1} disabled={snap.running}
                 background={menu === 'model' ? DS.pillBg : undefined} hoverBackground={DS.hoverBg}
                 onPress={() => toggleMenu('model')}>
                 <Box minWidth={0} shrink={1}>
-                  <Text text={selected?.model ?? '选择模型'} size={12} color={DS.inkSecondary} maxLines={1} />
+                  <Text text={selected?.model ?? ctx.i18n.t('models.choose')} size={12} color={DS.inkSecondary} maxLines={1} />
                 </Box>
                 {selected && !compact ? (
                   <Box background={DS.accentSoft} radius={6} paddingX={6} paddingY={1} maxWidth={100} shrink={0}>
@@ -200,7 +200,7 @@ export function Composer({
                   align="center"
                   justify="center"
                   shrink={0}
-                  label={snap.compacting ? '停止压缩' : '停止回复'}
+                  label={snap.compacting ? ctx.i18n.t('composer.stopCompact') : ctx.i18n.t('chat.stop')}
                   onPress={() => store.abort()}
                 >
                   <Icon name="stop" size={16} color="white" />
@@ -217,7 +217,7 @@ export function Composer({
                   justify="center"
                   shrink={0}
                   disabled={!canSend}
-                  label="发送消息"
+                  label={ctx.i18n.t('composer.send')}
                   onPress={() => send()}
                 >
                   <Icon name="arrow-up" size={17} color={canSend ? 'white' : DS.inkCaption} />
@@ -230,7 +230,7 @@ export function Composer({
             ) : null}
           </Row>
         </Column>
-        <StatusStrip snap={snap} compact={compact} />
+        <StatusStrip ctx={ctx} snap={snap} compact={compact} />
       </Column>
     </Box>
   );

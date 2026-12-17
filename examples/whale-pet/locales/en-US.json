@@ -1,0 +1,14 @@
+{
+  "settings": {
+    "title": "Whale Pet settings",
+    "anchor": "Anchor",
+    "left": "Bottom left",
+    "right": "Bottom right",
+    "size": "Pet size in pixels",
+    "sound": "Click sound",
+    "duck": "Rubber duck",
+    "effect": "Sound 2",
+    "mute": "Mute",
+    "volume": "Volume (%)"
+  }
+}

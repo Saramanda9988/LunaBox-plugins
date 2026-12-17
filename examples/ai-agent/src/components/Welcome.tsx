@@ -4,33 +4,32 @@ import type { Context } from 'lunabox';
 import type { ChatStore } from '../chat';
 import { DS } from '../style';
 
-const SUGGESTIONS = [
-  '列出我正在玩和最近玩过的游戏',
-  '帮我把「想玩」的游戏按题材整理到收藏夹，先给我看方案',
-  '帮我给没有标签的游戏补上标签',
-  '根据官网把一个新游戏加入游戏库：',
-];
-
 export function Welcome({ ctx, store, configured, fullAccess }: { ctx: Context; store: ChatStore; configured: boolean; fullAccess: boolean }) {
+  const SUGGESTIONS = [
+    ctx.i18n.t('welcome.recent'),
+    ctx.i18n.t('welcome.organize'),
+    ctx.i18n.t('welcome.tag'),
+    ctx.i18n.t('welcome.add'),
+  ];
   if (!configured) {
     return (
       <Column gap="md" align="center" paddingY="xl" width="full">
         <Empty
           icon="robot-happy"
-          title="还没有配置 AI 服务"
-          description="在「设置 → AI」填写 API Key，或在本插件的设置里单独配置 OpenAI 兼容 / Anthropic 接口。"
+          title={ctx.i18n.t('welcome.unconfigured')}
+          description={ctx.i18n.t('welcome.setup')}
         />
         <Row gap="sm">
           <Button
             k="go-settings"
-            label="打开 AI 设置"
+            label={ctx.i18n.t('providers.openAI')}
             icon="cog-outline"
             variant="primary"
             onPress={() => ctx.ui.navigate('/settings')}
           />
           <Button
             k="go-plugin"
-            label="插件设置"
+            label={ctx.i18n.t('chat.settings')}
             icon="application-cog"
             onPress={() => ctx.ui.navigate('/plugins/example-ai-agent')}
           />
@@ -52,11 +51,11 @@ export function Welcome({ ctx, store, configured, fullAccess }: { ctx: Context; 
         >
           <Icon name="robot-happy" size={24} color={DS.accentText} />
         </Box>
-        <Text text="有什么可以帮你整理的？" size={20} weight="semibold" color={DS.inkPrimary} />
+        <Text text={ctx.i18n.t('welcome.title')} size={20} weight="semibold" color={DS.inkPrimary} />
         <Text
           text={fullAccess
-            ? '此会话允许助手自动修改游戏库、删除游戏记录和执行命令。'
-            : '查询游戏库或从官网获取游戏信息。修改游戏库和执行命令前会请求批准。'}
+            ? ctx.i18n.t('welcome.full')
+            : ctx.i18n.t('welcome.ask')}
           size={13}
           color={fullAccess ? DS.warning : DS.inkTertiary}
         />

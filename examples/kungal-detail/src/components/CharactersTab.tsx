@@ -30,7 +30,7 @@ export function createCharactersTab(ctx: Context, store: DetailStore) {
     }, [gameId]);
 
     if (!work) {
-      return <StatusView k="chars" state={state} store={store} game={game} what="角色" />;
+      return <StatusView ctx={ctx} k="chars" state={state} store={store} game={game} what={ctx.i18n.t('tabs.characters')} />;
     }
 
     // 角色的剧透等级与标签共用「剧透」设置
@@ -81,7 +81,7 @@ export function createCharactersTab(ctx: Context, store: DetailStore) {
               align="center"
               justify="center"
             >
-              <Text text="暂无图片" size="xs" tone="faint" />
+              <Text text={ctx.i18n.t('characters.noImage')} size="xs" tone="faint" />
             </Column>
           )}
           <Row gap={6} align="center" width="full">
@@ -91,7 +91,7 @@ export function createCharactersTab(ctx: Context, store: DetailStore) {
             </Column>
           </Row>
           {name !== c.display_name ? <Text text={c.display_name} size="xs" tone="muted" maxLines={1} /> : null}
-          {cv ? <Text text={`CV ${cv}`} size="xs" tone="muted" maxLines={1} /> : null}
+          {cv ? <Text text={ctx.i18n.t('characters.voice', { actor: cv })} size="xs" tone="muted" maxLines={1} /> : null}
         </Column>
       );
     };
@@ -100,15 +100,15 @@ export function createCharactersTab(ctx: Context, store: DetailStore) {
       <Column k={`chars-${gameId}`} gap="lg" width="full">
         <SectionTitle
           k="chars-title"
-          title="登场角色"
+          title={ctx.i18n.t('tabs.cast')}
           extra={
             hasFigures ? (
               <Segmented
                 k="chars-view"
                 value={view}
                 items={[
-                  { key: 'avatar', label: '头像' },
-                  { key: 'figure', label: '立绘' },
+                  { key: 'avatar', label: ctx.i18n.t('characters.avatar') },
+                  { key: 'figure', label: ctx.i18n.t('characters.figure') },
                 ]}
                 onChange={setView}
               />
@@ -116,7 +116,7 @@ export function createCharactersTab(ctx: Context, store: DetailStore) {
           }
         />
         {all.length === 0 ? (
-          <Text text="鲲 Galgame 暂未收录这部作品的角色。" size="sm" tone="muted" />
+          <Text text={ctx.i18n.t('characters.empty')} size="sm" tone="muted" />
         ) : (
           <Grid k="chars-grid" cols={CHAR_COLS} gap="md">
             {all.map(renderCard)}

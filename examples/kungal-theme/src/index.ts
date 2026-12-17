@@ -144,43 +144,43 @@ function sidebarOnMaterial(isDark: boolean): ThemePaletteTokens {
 
 export function apply(ctx: Context) {
   ctx.config.define({
-    title: '鲲 Galgame 主题',
-    description: '按 KunUI 设计语言重新配色宿主界面：淡紫调中性灰、无描边的层级卡片、12px 圆角与鲲 Galgame 蓝。',
+    title: ctx.i18n.t('settings.title'),
+    description: ctx.i18n.t('settings.description'),
     icon: 'palette',
     fields: [
       {
         key: 'lockBackground',
         type: 'boolean',
-        label: '锁定配色（停用自定义背景）',
+        label: ctx.i18n.t('settings.lock'),
         description:
-          '鲲 Galgame 本身就是「背景图 + 半透明卡片」的风格，所以默认保留你的自定义背景与玻璃模式；开启后本插件启用期间改用纯色背景。',
+          ctx.i18n.t('settings.lockHint'),
         default: false,
       },
       {
         key: 'showWordmark',
         type: 'boolean',
-        label: '显示鲲 Galgame 字标',
-        description: '侧边栏与顶栏的 LunaBox 字标替换为「鲲 Galgame」字标；关闭后保留 LunaBox 字标。',
+        label: ctx.i18n.t('settings.wordmark'),
+        description: ctx.i18n.t('settings.wordmarkHint'),
         default: true,
       },
       {
         key: 'showMascot',
         type: 'boolean',
-        label: '侧边栏显示鲲 Galgame 看板娘',
-        description: '把侧边栏字标前的月亮图标换成鲲 Galgame 的看板娘头像（圆角，同鲲 Galgame 侧边栏的站点图标）。',
+        label: ctx.i18n.t('settings.mascot'),
+        description: ctx.i18n.t('settings.mascotHint'),
         default: true,
       },
       {
         key: 'sidebarMaterial',
         type: 'enum',
-        label: '侧边栏材质',
+        label: ctx.i18n.t('settings.material'),
         description:
-          '侧边栏透出系统的半透明磨砂材质（Windows 11 22H2 及以上、macOS；Linux 保持不透明）。Windows 上第一次开启需重启 LunaBox 后生效；开启自定义背景时不生效。',
+          ctx.i18n.t('settings.materialHint'),
         default: 'off',
         options: [
-          { value: 'off', label: '关闭（不透明）' },
-          { value: 'acrylic', label: '磨砂（Acrylic）' },
-          { value: 'mica', label: '云母（Mica，取壁纸色调）' },
+          { value: 'off', label: ctx.i18n.t('material.off') },
+          { value: 'acrylic', label: ctx.i18n.t('material.acrylic') },
+          { value: 'mica', label: ctx.i18n.t('material.mica') },
         ],
       },
     ],

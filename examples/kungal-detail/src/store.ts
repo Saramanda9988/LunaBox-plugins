@@ -210,7 +210,7 @@ export function createDetailStore(ctx: Context, db: CacheDB, api: NextMoeApi) {
           refreshing: false,
           error: '',
         });
-        if (force) ctx.ui.toast('已从鲲 Galgame 同步最新游戏详情', 'success');
+        if (force) ctx.ui.toast(ctx.i18n.t('sync.game'), 'success');
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
         ctx.logger.warn('拉取鲲 Galgame 详情失败:', msg);
@@ -360,7 +360,7 @@ export function createDetailStore(ctx: Context, db: CacheDB, api: NextMoeApi) {
           refreshing: false,
           error: '',
         });
-        if (force) ctx.ui.toast('已从鲲 Galgame 同步最新攻略', 'success');
+        if (force) ctx.ui.toast(ctx.i18n.t('sync.guide'), 'success');
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
         ctx.logger.warn('拉取鲲 Galgame 攻略详情失败:', msg);

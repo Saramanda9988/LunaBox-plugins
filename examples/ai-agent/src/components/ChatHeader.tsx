@@ -17,7 +17,7 @@ export function ChatHeader({
   compact: boolean;
   safeTop?: number;
 }) {
-  const activeTitle = snap.sessions.find((s) => s.id === snap.activeId)?.title || '新对话';
+  const activeTitle = snap.sessions.find((s) => s.id === snap.activeId)?.title || ctx.i18n.t('chat.new');
 
   if (compact) {
     return (
@@ -43,14 +43,14 @@ export function ChatHeader({
           <IconButton
             k="drawer-settings"
             icon="cog-outline"
-            label="插件设置"
+            label={ctx.i18n.t('chat.settings')}
             size="sm"
             onPress={() => ctx.ui.navigate('/plugins/example-ai-agent')}
           />
           <IconButton
             k="new-chat"
             icon="plus"
-            label="新对话"
+            label={ctx.i18n.t('chat.new')}
             size="sm"
             disabled={snap.running}
             onPress={() => store.newSession()}
@@ -85,7 +85,7 @@ export function ChatHeader({
           shrink={0}
         >
           <Box width={5} height={5} radius="full" background={DS.accent} />
-          <Text text={snap.compacting ? '正在压缩上下文' : snap.approval ? '等待批准' : '运行中'} size={11} color={DS.accentText} wrap={false} />
+          <Text text={snap.compacting ? ctx.i18n.t('chat.compacting') : snap.approval ? ctx.i18n.t('chat.waiting') : ctx.i18n.t('chat.running')} size={11} color={DS.accentText} wrap={false} />
         </Row>
       ) : null}
     </Row>

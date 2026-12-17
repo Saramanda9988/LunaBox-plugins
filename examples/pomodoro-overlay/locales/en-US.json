@@ -1,0 +1,46 @@
+{
+  "settings": {
+    "title": "Pomodoro overlay settings",
+    "focus": "Focus duration in minutes",
+    "break": "Break duration in minutes",
+    "autoOpen": "Open overlay when a game starts",
+    "autoClose": "Close overlay when a game ends"
+  },
+  "timer": {
+    "play": "Play",
+    "break": "Break",
+    "pomodoro": "Pomodoro",
+    "current": "This session",
+    "previous": "Last session",
+    "focus": "Focus",
+    "title": "Pomodoro overlay",
+    "playing": "Playing",
+    "resting": "On break",
+    "focusing": "Focusing",
+    "idle": "Idle",
+    "noGame": "No game running",
+    "restCountdown": "Break timer",
+    "focusCountdown": "Focus timer",
+    "rounds": " · Rounds: {count}",
+    "active": "Now playing"
+  },
+  "actions": {
+    "expand": "Expand",
+    "close": "Close",
+    "collapse": "Compact view",
+    "closeWindow": "Close overlay",
+    "pause": "Pause",
+    "start": "Start",
+    "reset": "Reset timer"
+  },
+  "notice": {
+    "focusEnd": "Focus complete! Take a {minutes} min break. Playtime: {time}",
+    "breakEnd": "Break over. Start a new Pomodoro.",
+    "played": "Played {game} for {time}"
+  },
+  "time": {
+    "hours": "{hours} h {minutes} min",
+    "minutes": "{minutes} min {seconds} s",
+    "seconds": "{seconds} s"
+  }
+}

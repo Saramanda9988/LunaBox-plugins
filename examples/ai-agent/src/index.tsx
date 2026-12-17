@@ -3,7 +3,7 @@
 import type { Context } from 'lunabox';
 import { ChatStore, type ChatSnapshot } from './chat';
 import { ProviderSettings } from './components/ProviderSettings';
-import { CONFIG_SCHEMA } from './model';
+import { configSchema } from './model';
 import { createChatDrawer, createChatPage } from './ui';
 
 const DRAWER_ID = 'ai-agent-drawer';
@@ -15,11 +15,11 @@ export function apply(ctx: Context) {
   current = store;
   ctx.ui.slot('settings.section', {
     id: 'ai-providers',
-    title: '供应商与模型',
+    title: ctx.i18n.t('providers.title'),
     icon: 'cloud-outline',
     render: () => <ProviderSettings ctx={ctx} store={store} />,
   });
-  ctx.config.define(CONFIG_SCHEMA);
+  ctx.config.define(configSchema(ctx));
   ctx.config.onChange(() => store.reloadSettings());
   ctx.effect(() => () => {
     store.abort();
@@ -28,14 +28,14 @@ export function apply(ctx: Context) {
 
   ctx.ui.slot('sidebar.page', {
     id: 'ai-agent',
-    title: 'AI 助手',
+    title: ctx.i18n.t('chat.title'),
     icon: 'robot-happy',
     render: createChatPage(ctx, store),
   });
 
   ctx.ui.slot('workspace.drawer', {
     id: DRAWER_ID,
-    title: 'AI 助手',
+    title: ctx.i18n.t('chat.title'),
     icon: 'robot-happy',
     defaultWidth: 440,
     render: createChatDrawer(ctx, store),
@@ -43,14 +43,14 @@ export function apply(ctx: Context) {
 
   ctx.ui.slot('library.toolbar', {
     id: 'ai-agent-organize',
-    title: '让 AI 整理选中的游戏',
+    title: ctx.i18n.t('chat.organize'),
     icon: 'robot-happy',
     mode: 'batch',
     onPress: (payload?: { selectedGameIds?: string[] }) => {
       const ids = payload?.selectedGameIds || [];
       if (!ids.length) return;
       ctx.ui.openDrawer(DRAWER_ID);
-      store.prefill(`请帮我看看这 ${ids.length} 个游戏（id：${ids.join(', ')}），给出整理建议：`);
+      store.prefill(ctx.i18n.t('chat.selection', { count: ids.length, ids: ids.join(', ') }));
     },
   });
 }

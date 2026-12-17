@@ -30,19 +30,19 @@ export function ComposerMenu({ menu, ctx, snap, store, compact, close, modelPage
       width="full" maxWidth={compact ? 260 : 300} padding={6} radius={16} shadow="md"
       background={DS.composerBg} border borderColor={DS.borderHairline}>
       <Row width="full" paddingX={10} paddingY={6} justify="between" align="center">
-        <Text text={mode ? '访问权限' : '选择模型'} size={12} color={DS.inkTertiary} />
+        <Text text={mode ? ctx.i18n.t('access.title') : ctx.i18n.t('models.choose')} size={12} color={DS.inkTertiary} />
         {!mode && pages > 1 ? (
           <Row align="center" gap={4}>
-            <IconButton icon="chevron-left" label="上一页模型" size="sm" disabled={page === 0}
+            <IconButton icon="chevron-left" label={ctx.i18n.t('models.prev')} size="sm" disabled={page === 0}
               onPress={() => setModelPage(page - 1)} />
-            <Text text={`第 ${page + 1} 页，共 ${pages} 页`} size={11} color={DS.inkTertiary} />
-            <IconButton icon="chevron-right" label="下一页模型" size="sm" disabled={page + 1 >= pages}
+            <Text text={ctx.i18n.t('models.page', { page: page + 1, pages })} size={11} color={DS.inkTertiary} />
+            <IconButton icon="chevron-right" label={ctx.i18n.t('models.next')} size="sm" disabled={page + 1 >= pages}
               onPress={() => setModelPage(page + 1)} />
           </Row>
         ) : null}
       </Row>
       {mode ? [false, true].map(full => {
-        const title = full ? '完全访问' : '请求批准';
+        const title = full ? ctx.i18n.t('access.full') : ctx.i18n.t('access.ask');
         return (
           <Row k={full ? 'full' : 'ask'} label={title} width="full" gap={8} paddingX={10} paddingY={8}
             radius={10} align="center" hoverBackground={DS.hoverBg}
@@ -50,7 +50,7 @@ export function ComposerMenu({ menu, ctx, snap, store, compact, close, modelPage
             <Icon name={full ? 'shield-key-outline' : 'shield-check'} size={16} color={full ? DS.warning : DS.inkSecondary} />
             <Column grow={1} basis={0} minWidth={0} gap={3}>
               <Text text={title} size={13} color={DS.inkPrimary} />
-              <Text text={full ? '自动修改游戏库和执行命令，仅限此会话' : '修改游戏库和执行命令前逐次确认'}
+              <Text text={full ? ctx.i18n.t('access.sessionFull') : ctx.i18n.t('access.sessionAsk')}
                 size={11} color={DS.inkTertiary} wrap />
             </Column>
             {snap.fullAccess === full ? <Icon name="check" size={16} color={DS.inkSecondary} /> : null}
@@ -78,11 +78,11 @@ export function ComposerMenu({ menu, ctx, snap, store, compact, close, modelPage
             </ScrollArea>
           ) : (
             <Box paddingX={10} paddingY={8}>
-              <Text text="请先添加供应商和模型" size={13} color={DS.inkSecondary} />
+              <Text text={ctx.i18n.t('models.empty')} size={13} color={DS.inkSecondary} />
             </Box>
           )}
           <Box height={1} width="full" background={DS.borderHairline} marginY={4} />
-          <Row k="manage-models" label="管理供应商与模型" width="full" gap={8} paddingX={10} height={32}
+          <Row k="manage-models" label={ctx.i18n.t('models.manage')} width="full" gap={8} paddingX={10} height={32}
             align="center" radius={10} hoverBackground={DS.hoverBg}
             onPress={() => {
               close();
@@ -90,7 +90,7 @@ export function ComposerMenu({ menu, ctx, snap, store, compact, close, modelPage
               ctx.ui.navigate('/plugins/example-ai-agent');
             }}>
             <Icon name="cog-outline" size={15} color={DS.inkTertiary} />
-            <Text text="管理供应商与模型" color={DS.inkSecondary} size={12} />
+            <Text text={ctx.i18n.t('models.manage')} color={DS.inkSecondary} size={12} />
           </Row>
         </Column>
       )}

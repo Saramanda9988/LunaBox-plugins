@@ -144,42 +144,42 @@ function sidebarOnMaterial(isDark: boolean): ThemePaletteTokens {
 
 export function apply(ctx: Context) {
   ctx.config.define({
-    title: 'Hikarinagi 主题',
-    description: '按 Hina UI 设计语言重新配色宿主界面：纯净中性灰、发丝线分隔与 Hikarinagi 青色强调色。',
-    icon: 'palette-outline',
+    title: ctx.i18n.t('settings.title'),
+    description: ctx.i18n.t('settings.description'),
+    icon: 'palette',
     fields: [
       {
         key: 'lockBackground',
         type: 'boolean',
-        label: '锁定配色（停用自定义背景）',
-        description: '开启后本插件启用期间不使用自定义背景图与玻璃模式，避免背景破坏 Hina 的配色层级；关闭后两者叠加，效果不作保证。',
+        label: ctx.i18n.t('settings.lock'),
+        description: ctx.i18n.t('settings.lockHint'),
         default: true,
       },
       {
         key: 'showWordmark',
         type: 'boolean',
-        label: '显示 Hikarinagi 字标',
-        description: '侧边栏与顶栏的 LunaBox 字标替换为 Hikarinagi 字标；关闭后不显示字标。',
+        label: ctx.i18n.t('settings.wordmark'),
+        description: ctx.i18n.t('settings.wordmarkHint'),
         default: true,
       },
       {
         key: 'showIcon',
         type: 'boolean',
-        label: '显示应用图标',
-        description: '侧边栏字标前的月亮图标；Hikarinagi 字标自带识别度，默认隐藏。',
+        label: ctx.i18n.t('settings.icon'),
+        description: ctx.i18n.t('settings.iconHint'),
         default: false,
       },
       {
         key: 'sidebarMaterial',
         type: 'enum',
-        label: '侧边栏材质',
+        label: ctx.i18n.t('settings.material'),
         description:
-          '侧边栏透出系统的半透明磨砂材质，保持 Hina 的黑白配色（Windows 11 22H2 及以上、macOS；Linux 保持不透明）。Windows 上第一次开启需重启 LunaBox 后生效；开启自定义背景时不生效。',
+          ctx.i18n.t('settings.materialHint'),
         default: 'acrylic',
         options: [
-          { value: 'acrylic', label: '磨砂（Acrylic）' },
-          { value: 'mica', label: '云母（Mica，取壁纸色调）' },
-          { value: 'off', label: '关闭（不透明）' },
+          { value: 'acrylic', label: ctx.i18n.t('material.acrylic') },
+          { value: 'mica', label: ctx.i18n.t('material.mica') },
+          { value: 'off', label: ctx.i18n.t('material.off') },
         ],
       },
     ],

@@ -66,7 +66,7 @@ export function createIntroTab(ctx: Context, store: DetailStore) {
     if (!work) {
       return (
         <Column k={`intro-${gameId}`} gap={24} width="full">
-          <StatusView k="intro" state={state} store={store} game={game} what="简介" />
+          <StatusView ctx={ctx} k="intro" state={state} store={store} game={game} what={ctx.i18n.t('tabs.description')} />
           <Divider subtle={true} />
           <NativeSlot k="intro-native-summary" name="summary" />
         </Column>
@@ -81,8 +81,10 @@ export function createIntroTab(ctx: Context, store: DetailStore) {
     const shown = collapsible && !introOpen ? `${chars.slice(0, INTRO_PREVIEW).join('').trimEnd()}…` : text;
     const introSource = active
       ? [
-          active.source ? `来源：${SOURCE_LABEL[active.source] || (active.source === 'curated' ? '鲲 Galgame 编辑' : active.source)}` : '',
-          active.is_machine ? '机器翻译' : '',
+          active.source ? ctx.i18n.t('tabs.source', {
+            name: SOURCE_LABEL[active.source] || (active.source === 'curated' ? ctx.i18n.t('tabs.editor') : active.source),
+          }) : '',
+          active.is_machine ? ctx.i18n.t('tabs.machine') : '',
         ]
           .filter(Boolean)
           .join(' · ')
@@ -97,7 +99,7 @@ export function createIntroTab(ctx: Context, store: DetailStore) {
         <Column k="intro-sec" gap="md" width="full">
           <SectionTitle
             k="intro-title"
-            title="游戏介绍"
+            title={ctx.i18n.t('tabs.details')}
             extra={
               intros.length > 1 ? (
                 <Segmented
@@ -117,7 +119,7 @@ export function createIntroTab(ctx: Context, store: DetailStore) {
               {introSource ? <Text text={introSource} size="xs" tone="faint" /> : null}
               <Text text={shown} size="sm" tone="default" selectable={true} />
               {collapsible ? (
-                <TextLink k="intro-toggle" text={introOpen ? '收起' : '展开全文'} onPress={() => setIntroOpen(!introOpen)} />
+                <TextLink k="intro-toggle" text={introOpen ? ctx.i18n.t('common.collapse') : ctx.i18n.t('common.expand')} onPress={() => setIntroOpen(!introOpen)} />
               ) : null}
             </Column>
           ) : (
@@ -128,7 +130,7 @@ export function createIntroTab(ctx: Context, store: DetailStore) {
         {/* 制作人员：一组一行，左侧职务、右侧署名（单个 Text 换行，避免上百个节点） */}
         {credits.length > 0 ? (
           <Column k="credits-sec" gap="md" width="full">
-            <SectionTitle k="credits-title" title="制作人员" />
+            <SectionTitle k="credits-title" title={ctx.i18n.t('tabs.staff')} />
             <Column gap={10} width="full">
               {shownCredits.map((g) => (
                 <Row key={`credit-${g.role_key}`} gap="md" align="start" width="full">
@@ -149,7 +151,7 @@ export function createIntroTab(ctx: Context, store: DetailStore) {
             {credits.length > CREDIT_PREVIEW ? (
               <TextLink
                 k="credits-toggle"
-                text={creditsOpen ? '收起' : `展开全部 ${credits.length} 组职务`}
+                text={creditsOpen ? ctx.i18n.t('common.collapse') : ctx.i18n.t('common.showRoles', { count: credits.length })}
                 onPress={() => setCreditsOpen(!creditsOpen)}
               />
             ) : null}
@@ -160,7 +162,7 @@ export function createIntroTab(ctx: Context, store: DetailStore) {
 
         {/* 本地标签：保留宿主原生的可编辑标签 */}
         <Column k="local-tags-sec" gap="md" width="full">
-          <SectionTitle k="local-tags-title" title="我的标签" />
+          <SectionTitle k="local-tags-title" title={ctx.i18n.t('tabs.myTags')} />
           <NativeSlot k="intro-native-tags" name="tags" />
         </Column>
       </Column>

@@ -1,4 +1,5 @@
 import { Button, Column, Grid, Image, Text, useEffect, useState } from 'lunabox';
+import type { Context } from 'lunabox';
 import type { NmImage, SlotRenderProps } from '../types';
 import { SOURCE_LABEL, isSensitive } from '../format';
 import type { DetailStore } from '../store';
@@ -24,13 +25,13 @@ function groupBySource(images: NmImage[]): Array<{ source: string; images: NmIma
   return [...groups.entries()].map(([source, list]) => ({ source, images: list }));
 }
 
-function sourceName(source: string): string {
-  if (source === 'other' || source === '') return '其他';
-  if (source === 'ai_redraw') return '鲲 Galgame 重绘';
+function sourceName(ctx: Context, source: string): string {
+  if (source === 'other' || source === '') return ctx.i18n.t('gallery.other');
+  if (source === 'ai_redraw') return ctx.i18n.t('gallery.redraw');
   return SOURCE_LABEL[source] || source;
 }
 
-export function createGalleryTab(store: DetailStore) {
+export function createGalleryTab(ctx: Context, store: DetailStore) {
   return function GalleryTab({ game, blurNsfw }: SlotRenderProps) {
     const state = store.useGameDetail(game);
     const work = state.detail;
@@ -45,7 +46,7 @@ export function createGalleryTab(store: DetailStore) {
     }, [gameId]);
 
     if (!work) {
-      return <StatusView k="gallery" state={state} store={store} game={game} what="画廊" />;
+      return <StatusView ctx={ctx} k="gallery" state={state} store={store} game={game} what={ctx.i18n.t('tabs.gallery')} />;
     }
 
     const shots = groupBySource(work.screenshots || []);
@@ -73,7 +74,7 @@ export function createGalleryTab(store: DetailStore) {
             hoverBorder={true}
             onPress={blurred ? () => setRevealed((prev) => ({ ...prev, [img.url]: true })) : undefined}
           />
-          {blurred ? <Text text="敏感画面，点击查看" size="xs" tone="warning" /> : null}
+          {blurred ? <Text text={ctx.i18n.t('gallery.reveal')} size="xs" tone="warning" /> : null}
         </Column>
       );
     };
@@ -82,12 +83,12 @@ export function createGalleryTab(store: DetailStore) {
       <Column k={`gallery-${gameId}`} gap={28} width="full">
         <SectionTitle
           k="gallery-title"
-          title="画廊"
+          title={ctx.i18n.t('tabs.gallery')}
           extra={
             canReveal ? (
               <Button
                 k="gallery-reveal"
-                label={revealAll ? '重新模糊敏感图片' : `显示 ${sensitiveCount} 张敏感图片`}
+                label={revealAll ? ctx.i18n.t('gallery.blur') : ctx.i18n.t('gallery.show', { count: sensitiveCount })}
                 icon={revealAll ? 'eye-off' : 'eye-outline'}
                 variant="ghost"
                 size="sm"
@@ -98,12 +99,12 @@ export function createGalleryTab(store: DetailStore) {
         />
 
         {total === 0 && covers.length === 0 ? (
-          <Text text="鲲 Galgame 暂未收录这部作品的截图。" size="sm" tone="muted" />
+          <Text text={ctx.i18n.t('gallery.empty')} size="sm" tone="muted" />
         ) : null}
 
         {shots.map((g) => (
           <Column key={`shots-${g.source}`} gap="sm" width="full">
-            <Text text={`${sourceName(g.source)}（${g.images.length}）`} size="sm" weight="semibold" tone="muted" />
+            <Text text={`${sourceName(ctx, g.source)}（${g.images.length}）`} size="sm" weight="semibold" tone="muted" />
             <Grid cols={SHOT_COLS} gap="md">
               {g.images.map((img, i) => tile(img, `shot-${g.source}-${i}`, SHOT_H, 'cover'))}
             </Grid>
@@ -112,7 +113,7 @@ export function createGalleryTab(store: DetailStore) {
 
         {covers.length > 0 ? (
           <Column k="covers-sec" gap="sm" width="full">
-            <Text text={`封面（${covers.length}）`} size="sm" weight="semibold" tone="muted" />
+            <Text text={ctx.i18n.t('gallery.covers', { count: covers.length })} size="sm" weight="semibold" tone="muted" />
             <Grid cols={COVER_COLS} gap="md">
               {covers.map((img, i) => tile(img, `cover-${i}`, COVER_H, 'cover'))}
             </Grid>

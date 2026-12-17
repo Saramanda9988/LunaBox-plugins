@@ -1,0 +1,19 @@
+{
+  "settings": {
+    "title": "鯤 Galgame 主題",
+    "description": "按 KunUI 設計語言重新配色宿主介面：淡紫調中性灰、無描邊的層級卡片、12px 圓角與鯤 Galgame 藍。",
+    "lock": "鎖定配色（停用自訂背景）",
+    "lockHint": "預設保留自訂背景與玻璃模式。開啟後，主題使用純色背景。",
+    "wordmark": "顯示鯤 Galgame 文字標誌",
+    "wordmarkHint": "側邊列與頂端列的 LunaBox 文字標誌替換為「鯤 Galgame」文字標誌；關閉後保留 LunaBox 文字標誌。",
+    "mascot": "側邊列顯示鯤 Galgame 看板娘",
+    "mascotHint": "把側邊列文字標誌前的月亮圖示換成鯤 Galgame 的看板娘頭像（圓角，同鯤 Galgame 側邊列的站點圖示）。",
+    "material": "側邊列材質",
+    "materialHint": "macOS 和 Windows 11 22H2 及更新版本支援半透明側邊欄。Windows 首次開啟後需重新啟動 LunaBox。Linux 使用純色背景。自訂背景優先。"
+  },
+  "material": {
+    "off": "關閉（不透明）",
+    "acrylic": "磨砂（Acrylic）",
+    "mica": "雲母（Mica，取壁紙色調）"
+  }
+}

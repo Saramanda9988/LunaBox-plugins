@@ -1,10 +1,11 @@
 // 左侧窄会话栏（仿 DeepSeek Harness：紧凑 30px 会话行，默认显示标题+时间，hover 出现 ··· 更多下拉菜单）。
 import { Box, Column, DropdownMenu, Icon, IconButton, Input, Row, ScrollArea, Text, useState } from 'lunabox';
+import type { Context } from 'lunabox';
 import type { ChatStore } from '../chat';
 import { DS, formatRelativeTime } from '../style';
 import { useChat } from './hooks';
 
-export function SessionList({ store, safeTop = 0 }: { store: ChatStore; safeTop?: number }) {
+export function SessionList({ ctx, store, safeTop = 0 }: { ctx: Context; store: ChatStore; safeTop?: number }) {
   const snap = useChat(store);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameText, setRenameText] = useState('');
@@ -45,15 +46,15 @@ export function SessionList({ store, safeTop = 0 }: { store: ChatStore; safeTop?
         justify="center"
         gap={6}
         disabled={snap.running}
-        label="新对话"
+        label={ctx.i18n.t('chat.new')}
         onPress={() => store.newSession()}
       >
         <Icon name="plus-circle-outline" size={14} color={DS.inkPrimary} />
-        <Text text="新对话" size={13} weight="medium" color={DS.inkPrimary} wrap={false} />
+        <Text text={ctx.i18n.t('chat.new')} size={13} weight="medium" color={DS.inkPrimary} wrap={false} />
       </Row>
 
       <Row width="full" justify="between" align="center" paddingX={6} paddingTop={2}>
-        <Text text="会话" size={11} weight="medium" color={DS.inkCaption} />
+        <Text text={ctx.i18n.t('sessions.title')} size={11} weight="medium" color={DS.inkCaption} />
         <Text text={`${snap.sessions.length}`} size={11} color={DS.inkCaption} />
       </Row>
 
@@ -68,7 +69,7 @@ export function SessionList({ store, safeTop = 0 }: { store: ChatStore; safeTop?
                   <Input
                     k={`rename-input-${s.id}`}
                     value={renameText}
-                    placeholder="输入会话标题"
+                    placeholder={ctx.i18n.t('sessions.enterTitle')}
                     onChange={setRenameText}
                     onSubmit={(v) => commitRename(v)}
                   />
@@ -76,7 +77,7 @@ export function SessionList({ store, safeTop = 0 }: { store: ChatStore; safeTop?
                 <IconButton
                   k={`rename-ok-${s.id}`}
                   icon="check"
-                  label="确认重命名"
+                  label={ctx.i18n.t('sessions.confirm')}
                   size="sm"
                   onPress={() => commitRename()}
                 />
@@ -115,30 +116,30 @@ export function SessionList({ store, safeTop = 0 }: { store: ChatStore; safeTop?
                 k={`session-menu-${s.id}`}
                 showOnHover={true}
                 icon="dots-horizontal"
-                label="会话操作"
+                label={ctx.i18n.t('sessions.actions')}
                 size="sm"
                 align="start"
                 minWidth={152}
                 items={[
                   {
                     key: 'pin',
-                    label: s.pinned ? '取消置顶' : '置顶对话',
+                    label: s.pinned ? ctx.i18n.t('sessions.unpin') : ctx.i18n.t('sessions.pin'),
                     icon: s.pinned ? 'star' : 'star-outline',
                   },
                   {
                     key: 'rename',
-                    label: '重命名',
+                    label: ctx.i18n.t('sessions.rename'),
                     icon: 'pencil-outline',
                   },
                   {
                     key: 'duplicate',
-                    label: '复制会话',
+                    label: ctx.i18n.t('sessions.duplicate'),
                     icon: 'content-copy',
                     disabled: snap.running,
                   },
                   {
                     key: 'delete',
-                    label: '删除对话',
+                    label: ctx.i18n.t('sessions.delete'),
                     icon: 'delete-outline',
                     danger: true,
                     dividerBefore: true,

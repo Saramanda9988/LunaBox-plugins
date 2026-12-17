@@ -29,14 +29,14 @@ function formatCountdown(totalSec) {
   return `${pad2(m)}:${pad2(s)}`;
 }
 
-function formatHumanDuration(totalSec) {
+function formatHumanDuration(ctx, totalSec) {
   const sec = Math.max(0, Math.floor(totalSec));
   const h = Math.floor(sec / 3600);
   const m = Math.floor((sec % 3600) / 60);
   const s = sec % 60;
-  if (h > 0) return `${h} 小时 ${m} 分`;
-  if (m > 0) return `${m} 分 ${s} 秒`;
-  return `${s} 秒`;
+  if (h > 0) return ctx.i18n.t('time.hours', { hours: h, minutes: m });
+  if (m > 0) return ctx.i18n.t('time.minutes', { minutes: m, seconds: s });
+  return ctx.i18n.t('time.seconds', { seconds: s });
 }
 
 const EXPANDED_SIZE = { w: 296, h: 214 };
@@ -44,13 +44,13 @@ const COMPACT_SIZE = { w: 248, h: 46 };
 
 export function apply(ctx) {
   ctx.config.define({
-    title: '番茄钟悬浮窗设置',
+    title: ctx.i18n.t('settings.title'),
     icon: 'timer-outline',
     fields: [
       {
         key: 'focusMinutes',
         type: 'number',
-        label: '专注时长（分钟）',
+        label: ctx.i18n.t('settings.focus'),
         default: 25,
         min: 1,
         max: 180,
@@ -59,7 +59,7 @@ export function apply(ctx) {
       {
         key: 'breakMinutes',
         type: 'number',
-        label: '休息时长（分钟）',
+        label: ctx.i18n.t('settings.break'),
         default: 5,
         min: 1,
         max: 60,
@@ -68,13 +68,13 @@ export function apply(ctx) {
       {
         key: 'autoOpenOnLaunch',
         type: 'boolean',
-        label: '游戏启动时自动弹出悬浮窗',
+        label: ctx.i18n.t('settings.autoOpen'),
         default: true,
       },
       {
         key: 'autoCloseOnEnd',
         type: 'boolean',
-        label: '游戏结束时自动关闭悬浮窗',
+        label: ctx.i18n.t('settings.autoClose'),
         default: false,
       },
     ],
@@ -198,7 +198,7 @@ export function apply(ctx) {
             children: [
               Badge({
                 k: 'compact-badge',
-                label: state.playing ? '游玩' : state.phase === 'break' ? '休息' : '番茄',
+                label: state.playing ? ctx.i18n.t('timer.play') : state.phase === 'break' ? ctx.i18n.t('timer.break') : ctx.i18n.t('timer.pomodoro'),
                 tone: state.playing ? 'success' : state.phase === 'break' ? 'warning' : 'brand',
               }),
               Text({
@@ -220,14 +220,14 @@ export function apply(ctx) {
                 k: 'expand-btn',
                 icon: 'chevron-down',
                 size: 'sm',
-                label: '展开',
+                label: ctx.i18n.t('actions.expand'),
                 onPress: toggleCompact,
               }),
               IconButton({
                 k: 'compact-close',
                 icon: 'close',
                 size: 'sm',
-                label: '关闭',
+                label: ctx.i18n.t('actions.close'),
                 onPress: closeOverlay,
               }),
             ],
@@ -237,12 +237,12 @@ export function apply(ctx) {
     }
 
     const statusLabel = state.playing
-      ? '游玩中'
+      ? ctx.i18n.t('timer.playing')
       : state.pomoRunning
       ? state.phase === 'break'
-        ? '休息中'
-        : '专注中'
-      : '待机';
+        ? ctx.i18n.t('timer.resting')
+        : ctx.i18n.t('timer.focusing')
+      : ctx.i18n.t('timer.idle');
     const statusTone = state.playing
       ? 'success'
       : state.pomoRunning
@@ -250,10 +250,10 @@ export function apply(ctx) {
         ? 'warning'
         : 'brand'
       : 'neutral';
-    const titleText = state.gameName || '未启动游戏';
+    const titleText = state.gameName || ctx.i18n.t('timer.noGame');
     const phaseLabel =
-      (state.phase === 'break' ? '休息倒计时' : '专注倒计时') +
-      (state.completedCount > 0 ? ` · 已完成 ${state.completedCount} 轮` : '');
+      (state.phase === 'break' ? ctx.i18n.t('timer.restCountdown') : ctx.i18n.t('timer.focusCountdown')) +
+      (state.completedCount > 0 ? ctx.i18n.t('timer.rounds', { count: state.completedCount }) : '');
 
     return Column({
       k: 'overlay-card',
@@ -300,14 +300,14 @@ export function apply(ctx) {
                   k: 'collapse-btn',
                   icon: 'minus',
                   size: 'sm',
-                  label: '收起为胶囊',
+                  label: ctx.i18n.t('actions.collapse'),
                   onPress: toggleCompact,
                 }),
                 IconButton({
                   k: 'close-btn',
                   icon: 'close',
                   size: 'sm',
-                  label: '关闭悬浮窗',
+                  label: ctx.i18n.t('actions.closeWindow'),
                   onPress: closeOverlay,
                 }),
               ],
@@ -328,7 +328,7 @@ export function apply(ctx) {
           children: [
             Text({
               k: 'playtime-label',
-              text: state.playing ? '本次已游玩' : '上次游玩时长',
+              text: state.playing ? ctx.i18n.t('timer.current') : ctx.i18n.t('timer.previous'),
               size: 'xs',
               tone: 'muted',
               wrap: false,
@@ -391,7 +391,7 @@ export function apply(ctx) {
                 Button({
                   k: 'toggle-pomo',
                   icon: state.pomoRunning ? 'pause' : 'play',
-                  label: state.pomoRunning ? '暂停' : '开始',
+                  label: state.pomoRunning ? ctx.i18n.t('actions.pause') : ctx.i18n.t('actions.start'),
                   variant: state.pomoRunning ? 'secondary' : 'primary',
                   size: 'sm',
                   onPress: () => {
@@ -401,7 +401,7 @@ export function apply(ctx) {
                 }),
                 Button({
                   k: 'switch-phase',
-                  label: state.phase === 'focus' ? '休息' : '专注',
+                  label: state.phase === 'focus' ? ctx.i18n.t('timer.break') : ctx.i18n.t('timer.focus'),
                   variant: 'ghost',
                   size: 'sm',
                   onPress: () => switchPhase(state.phase === 'focus' ? 'break' : 'focus', true),
@@ -412,7 +412,7 @@ export function apply(ctx) {
               k: 'reset-pomo',
               icon: 'restart',
               size: 'sm',
-              label: '重置番茄钟',
+              label: ctx.i18n.t('actions.reset'),
               onPress: resetPomodoro,
             }),
           ],
@@ -429,7 +429,7 @@ export function apply(ctx) {
     }
     const sz = state.compact ? COMPACT_SIZE : EXPANDED_SIZE;
     overlayWin = ctx.window.open('pomodoro', {
-      title: '番茄钟悬浮窗',
+      title: ctx.i18n.t('timer.title'),
       width: sz.w,
       height: sz.h,
       frameless: true,
@@ -465,14 +465,14 @@ export function apply(ctx) {
           state.pomoTotal = cfg.breakSec;
           state.pomoRemaining = cfg.breakSec;
           ctx.ui.toast(
-            `专注完成！休息 ${Math.round(cfg.breakSec / 60)} 分钟吧（已玩 ${formatPlayClock(state.playSeconds)}）`,
+            ctx.i18n.t('notice.focusEnd', { minutes: Math.round(cfg.breakSec / 60), time: formatPlayClock(state.playSeconds) }),
             'success'
           );
         } else {
           state.phase = 'focus';
           state.pomoTotal = cfg.focusSec;
           state.pomoRemaining = cfg.focusSec;
-          ctx.ui.toast('休息结束，开始新一轮番茄钟', 'info');
+          ctx.ui.toast(ctx.i18n.t('notice.breakEnd'), 'info');
         }
       }
     }
@@ -490,7 +490,7 @@ export function apply(ctx) {
     const game = payload && payload.game ? payload.game : null;
     const cfg = readCfg();
     state.playing = true;
-    state.gameName = (game && game.name) || '正在游玩';
+    state.gameName = (game && game.name) || ctx.i18n.t('timer.active');
     state.sessionId = (payload && payload.sessionId) || null;
     state.gameStartedAt = Date.now();
     state.playSeconds = 0;
@@ -522,7 +522,7 @@ export function apply(ctx) {
     state.pomoRunning = false;
 
     if (state.gameName) {
-      ctx.ui.toast(`本次游玩《${state.gameName}》共 ${formatHumanDuration(finalSec)}`, 'info');
+      ctx.ui.toast(ctx.i18n.t('notice.played', { game: state.gameName, time: formatHumanDuration(ctx, finalSec) }), 'info');
     }
     if (readCfg().autoCloseOnEnd) {
       closeOverlay();
@@ -534,7 +534,7 @@ export function apply(ctx) {
   // 顶栏时钟图标：可随时一键开关悬浮窗进行预览或手动使用番茄钟
   ctx.ui.slot('topbar.item', {
     id: 'toggle-pomodoro',
-    title: '番茄钟悬浮窗',
+    title: ctx.i18n.t('timer.title'),
     icon: 'timer-outline',
     onPress: () => {
       if (overlayWin) {

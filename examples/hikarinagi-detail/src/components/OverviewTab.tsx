@@ -1,4 +1,5 @@
 import { Box, Column, Divider, NativeSlot, Row, Skeleton, Text, useEffect, useState } from 'lunabox';
+import type { Context } from 'lunabox';
 import type { DetailStore } from '../store';
 import type { SlotRenderProps } from '../types';
 
@@ -46,7 +47,7 @@ function Segmented<T extends string>({
   );
 }
 
-export function createOverviewTab(store: DetailStore) {
+export function createOverviewTab(ctx: Context, store: DetailStore) {
   return function OverviewTab({ game }: SlotRenderProps) {
     const state = store.useGameDetail(game);
     const detail = state.detail;
@@ -78,14 +79,14 @@ export function createOverviewTab(store: DetailStore) {
         {loading || activeIntro ? (
           <Column k="ov-intro-sec" gap="md" width="full">
             <Row justify="between" align="center" width="full">
-              <Text text="简介" size="lg" weight="semibold" tone="strong" />
+              <Text text={ctx.i18n.t('overview.intro')} size="lg" weight="semibold" tone="strong" />
               {hasBothIntros ? (
                 <Segmented
                   k="ov-lang"
                   value={introLang}
                   items={[
-                    { key: 'zh', label: '中文' },
-                    { key: 'origin', label: '原文' },
+                    { key: 'zh', label: ctx.i18n.t('overview.chinese') },
+                    { key: 'origin', label: ctx.i18n.t('overview.original') },
                   ]}
                   onChange={(v) => {
                     setIntroLang(v);
@@ -104,10 +105,10 @@ export function createOverviewTab(store: DetailStore) {
                   <Box
                     k="ov-intro-toggle"
                     alignSelf="start"
-                    label={introOpen ? '收起' : '展开'}
+                    label={introOpen ? ctx.i18n.t('overview.collapse') : ctx.i18n.t('overview.expand')}
                     onPress={() => setIntroOpen(!introOpen)}
                   >
-                    <Text text={introOpen ? '收起' : '展开'} size="sm" tone="accent" />
+                    <Text text={introOpen ? ctx.i18n.t('overview.collapse') : ctx.i18n.t('overview.expand')} size="sm" tone="accent" />
                   </Box>
                 ) : null}
               </Column>
@@ -121,7 +122,7 @@ export function createOverviewTab(store: DetailStore) {
 
         {/* 游戏标签区（无缝保留原生可点击筛选与可编辑标签） */}
         <Column k="ov-tags-sec" gap="md" width="full">
-          <Text text="标签" size="lg" weight="semibold" tone="strong" />
+          <Text text={ctx.i18n.t('overview.tags')} size="lg" weight="semibold" tone="strong" />
           <NativeSlot k="ov-native-tags" name="tags" />
         </Column>
       </Column>

@@ -213,41 +213,41 @@ function sidebarOnMaterial(isDark) {
 }
 function apply(ctx) {
   ctx.config.define({
-    title: "\u9CB2 Galgame \u4E3B\u9898",
-    description: "\u6309 KunUI \u8BBE\u8BA1\u8BED\u8A00\u91CD\u65B0\u914D\u8272\u5BBF\u4E3B\u754C\u9762\uFF1A\u6DE1\u7D2B\u8C03\u4E2D\u6027\u7070\u3001\u65E0\u63CF\u8FB9\u7684\u5C42\u7EA7\u5361\u7247\u300112px \u5706\u89D2\u4E0E\u9CB2 Galgame \u84DD\u3002",
+    title: ctx.i18n.t("settings.title"),
+    description: ctx.i18n.t("settings.description"),
     icon: "palette",
     fields: [
       {
         key: "lockBackground",
         type: "boolean",
-        label: "\u9501\u5B9A\u914D\u8272\uFF08\u505C\u7528\u81EA\u5B9A\u4E49\u80CC\u666F\uFF09",
-        description: "\u9CB2 Galgame \u672C\u8EAB\u5C31\u662F\u300C\u80CC\u666F\u56FE + \u534A\u900F\u660E\u5361\u7247\u300D\u7684\u98CE\u683C\uFF0C\u6240\u4EE5\u9ED8\u8BA4\u4FDD\u7559\u4F60\u7684\u81EA\u5B9A\u4E49\u80CC\u666F\u4E0E\u73BB\u7483\u6A21\u5F0F\uFF1B\u5F00\u542F\u540E\u672C\u63D2\u4EF6\u542F\u7528\u671F\u95F4\u6539\u7528\u7EAF\u8272\u80CC\u666F\u3002",
+        label: ctx.i18n.t("settings.lock"),
+        description: ctx.i18n.t("settings.lockHint"),
         default: false
       },
       {
         key: "showWordmark",
         type: "boolean",
-        label: "\u663E\u793A\u9CB2 Galgame \u5B57\u6807",
-        description: "\u4FA7\u8FB9\u680F\u4E0E\u9876\u680F\u7684 LunaBox \u5B57\u6807\u66FF\u6362\u4E3A\u300C\u9CB2 Galgame\u300D\u5B57\u6807\uFF1B\u5173\u95ED\u540E\u4FDD\u7559 LunaBox \u5B57\u6807\u3002",
+        label: ctx.i18n.t("settings.wordmark"),
+        description: ctx.i18n.t("settings.wordmarkHint"),
         default: true
       },
       {
         key: "showMascot",
         type: "boolean",
-        label: "\u4FA7\u8FB9\u680F\u663E\u793A\u9CB2 Galgame \u770B\u677F\u5A18",
-        description: "\u628A\u4FA7\u8FB9\u680F\u5B57\u6807\u524D\u7684\u6708\u4EAE\u56FE\u6807\u6362\u6210\u9CB2 Galgame \u7684\u770B\u677F\u5A18\u5934\u50CF\uFF08\u5706\u89D2\uFF0C\u540C\u9CB2 Galgame \u4FA7\u8FB9\u680F\u7684\u7AD9\u70B9\u56FE\u6807\uFF09\u3002",
+        label: ctx.i18n.t("settings.mascot"),
+        description: ctx.i18n.t("settings.mascotHint"),
         default: true
       },
       {
         key: "sidebarMaterial",
         type: "enum",
-        label: "\u4FA7\u8FB9\u680F\u6750\u8D28",
-        description: "\u4FA7\u8FB9\u680F\u900F\u51FA\u7CFB\u7EDF\u7684\u534A\u900F\u660E\u78E8\u7802\u6750\u8D28\uFF08Windows 11 22H2 \u53CA\u4EE5\u4E0A\u3001macOS\uFF1BLinux \u4FDD\u6301\u4E0D\u900F\u660E\uFF09\u3002Windows \u4E0A\u7B2C\u4E00\u6B21\u5F00\u542F\u9700\u91CD\u542F LunaBox \u540E\u751F\u6548\uFF1B\u5F00\u542F\u81EA\u5B9A\u4E49\u80CC\u666F\u65F6\u4E0D\u751F\u6548\u3002",
+        label: ctx.i18n.t("settings.material"),
+        description: ctx.i18n.t("settings.materialHint"),
         default: "off",
         options: [
-          { value: "off", label: "\u5173\u95ED\uFF08\u4E0D\u900F\u660E\uFF09" },
-          { value: "acrylic", label: "\u78E8\u7802\uFF08Acrylic\uFF09" },
-          { value: "mica", label: "\u4E91\u6BCD\uFF08Mica\uFF0C\u53D6\u58C1\u7EB8\u8272\u8C03\uFF09" }
+          { value: "off", label: ctx.i18n.t("material.off") },
+          { value: "acrylic", label: ctx.i18n.t("material.acrylic") },
+          { value: "mica", label: ctx.i18n.t("material.mica") }
         ]
       }
     ]

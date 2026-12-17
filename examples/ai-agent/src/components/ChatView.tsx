@@ -95,7 +95,7 @@ export function ChatView({
               <Row justify="center" width="full">
                 <Box background={DS.loadEarlierBg} radius={8} paddingX={12} paddingY={4}>
                   <Text
-                    text={`更早的 ${hidden} 条消息已折叠（对话较长，可开新对话继续）`}
+                    text={ctx.i18n.t('chat.folded', { count: hidden })}
                     size={12}
                     color={DS.inkTertiary}
                   />
@@ -110,11 +110,11 @@ export function ChatView({
                   radius={8}
                   paddingX={12}
                   paddingY={5}
-                  label="加载更早消息"
+                  label={ctx.i18n.t('chat.older')}
                   onPress={() => setVisible(visible + PAGE)}
                 >
                   <Text
-                    text={`加载更早的 ${Math.min(hidden, PAGE)} 条消息`}
+                    text={ctx.i18n.t('chat.load', { count: Math.min(hidden, PAGE) })}
                     size={12}
                     color={DS.inkSecondary}
                     wrap={false}
@@ -127,6 +127,7 @@ export function ChatView({
 
             {shown.map((m, i) => (
               <MessageView
+                ctx={ctx}
                 store={store}
                 msg={m}
                 isLast={i === shown.length - 1}
@@ -140,7 +141,7 @@ export function ChatView({
         </Box>
       </ScrollArea>
 
-      {menu ? <Box k="dismiss-menu" position="absolute" inset={0} label="关闭菜单" onPress={() => setMenu(null)} /> : null}
+      {menu ? <Box k="dismiss-menu" position="absolute" inset={0} label={ctx.i18n.t('chat.closeMenu')} onPress={() => setMenu(null)} /> : null}
       <Composer ctx={ctx} store={store} snap={snap} compact={compact} menu={menu} setMenu={setMenu} />
     </Column>
   );

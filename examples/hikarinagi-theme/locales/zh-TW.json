@@ -1,0 +1,19 @@
+{
+  "settings": {
+    "title": "Hikarinagi 主題",
+    "description": "按 Hina UI 設計語言重新配色宿主介面：純淨中性灰、發絲線分隔與 Hikarinagi 青色強調色。",
+    "lock": "鎖定配色（停用自訂背景）",
+    "lockHint": "開啟後，主題會停用自訂背景與玻璃模式，以保留 Hina 的原始配色。",
+    "wordmark": "顯示 Hikarinagi 文字標誌",
+    "wordmarkHint": "側邊列與頂端列的 LunaBox 文字標誌替換為 Hikarinagi 文字標誌；關閉後不顯示文字標誌。",
+    "icon": "顯示應用圖示",
+    "iconHint": "側邊列文字標誌前的月亮圖示；Hikarinagi 文字標誌自帶識別度，預設隱藏。",
+    "material": "側邊列材質",
+    "materialHint": "macOS 和 Windows 11 22H2 及更新版本支援半透明側邊欄。Windows 首次開啟後需重新啟動 LunaBox。Linux 使用純色背景。自訂背景優先。"
+  },
+  "material": {
+    "off": "關閉（不透明）",
+    "acrylic": "磨砂（Acrylic）",
+    "mica": "雲母（Mica，取壁紙色調）"
+  }
+}

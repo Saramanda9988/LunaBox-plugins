@@ -26,7 +26,7 @@ const PAGE_PAD_X = 32;
 const ALIAS_LIMIT = 8;
 
 /** 评分格：来源 / 分数 + 刻度 / 人数；鲲 Galgame 自己的评分用 flat 主色突出 */
-function RatingTile({ k, rating }: { k: string; rating: NmRating }) {
+function RatingTile({ ctx, k, rating }: { ctx: Context; k: string; rating: NmRating }) {
   const scale = ratingScale(rating.source);
   const own = rating.source === 'nextmoe';
   return (
@@ -50,7 +50,7 @@ function RatingTile({ k, rating }: { k: string; rating: NmRating }) {
         />
         <Text text={`/${scale}`} size="xs" tone="faint" wrap={false} />
       </Row>
-      <Text text={`${formatCount(rating.vote_count)} 人`} size="xs" tone="faint" wrap={false} />
+      <Text text={ctx.i18n.t('header.votes', { count: formatCount(rating.vote_count) })} size="xs" tone="faint" wrap={false} />
     </Column>
   );
 }
@@ -103,7 +103,7 @@ export function createHeaderCard(ctx: Context, store: DetailStore) {
           {ratings.length > 0 ? (
             <Row k="kg-hero-ratings" gap={8} wrap={true} width="full">
               {ratings.map((r) => (
-                <RatingTile k={`rt-${r.source}`} rating={r} />
+                <RatingTile ctx={ctx} k={`rt-${r.source}`} rating={r} />
               ))}
             </Row>
           ) : null}
@@ -111,12 +111,12 @@ export function createHeaderCard(ctx: Context, store: DetailStore) {
           {playtimes.length > 0 ? (
             <Row k="kg-hero-playtime" gap={6} wrap={true} align="center" width="full">
               <Icon name="timer-outline" size={15} tone="muted" />
-              <Text text="游玩时长" size="xs" tone="muted" wrap={false} />
+              <Text text={ctx.i18n.t('header.playTime')} size="xs" tone="muted" wrap={false} />
               {playtimes.map((p) => (
                 <Chip
                   k={`pt-${p.source}`}
                   text={`${SOURCE_LABEL[p.source] || p.source} ${formatMinutes(p.minutes)}`}
-                  count={Number(p.vote_count) > 0 ? `${formatCount(p.vote_count)} 人` : undefined}
+                  count={Number(p.vote_count) > 0 ? ctx.i18n.t('header.votes', { count: formatCount(p.vote_count) }) : undefined}
                 />
               ))}
             </Row>
@@ -138,7 +138,7 @@ export function createHeaderCard(ctx: Context, store: DetailStore) {
             text={
               state.status === 'error'
                 ? state.error
-                : '没有匹配到鲲 Galgame 条目，请在「编辑 → 元数据来源」中添加「鲲 Galgame」来源 ID'
+                : ctx.i18n.t('sync.missing')
             }
             size="sm"
             tone="muted"
@@ -178,9 +178,9 @@ export function createHeaderCard(ctx: Context, store: DetailStore) {
                 <Column grow={1} basis={0} minWidth={0} gap={4}>
                   <Row gap="sm" align="center" wrap={true}>
                     <Text text={title} size="2xl" weight="bold" tone="strong" selectable={true} />
-                    {work?.content_rating === 'r18' ? <Badge label="R18" tone="danger" /> : null}
+                    {work?.content_rating === 'r18' ? <Badge label={ctx.i18n.t('header.adult')} tone="danger" /> : null}
                     {work && work.release_status && work.release_status !== 'released' ? (
-                      <Badge label="未发售" tone="warning" />
+                      <Badge label={ctx.i18n.t('header.upcoming')} tone="warning" />
                     ) : null}
                   </Row>
                   {subtitle ? <Text text={subtitle} size="sm" tone="muted" selectable={true} /> : null}
@@ -191,7 +191,7 @@ export function createHeaderCard(ctx: Context, store: DetailStore) {
                       k="kg-hero-open"
                       icon="open-in-new"
                       size="sm"
-                      label="在鲲 Galgame 打开"
+                      label={ctx.i18n.t('header.open')}
                       onPress={() => ctx.shell.openURL(pageUrl)}
                     />
                   ) : null}
@@ -199,7 +199,7 @@ export function createHeaderCard(ctx: Context, store: DetailStore) {
                     k="kg-hero-refresh"
                     icon="refresh"
                     size="sm"
-                    label={state.refreshing ? '同步中…' : '从鲲 Galgame 刷新'}
+                    label={state.refreshing ? ctx.i18n.t('sync.busy') : ctx.i18n.t('header.refresh')}
                     disabled={state.refreshing}
                     onPress={() => store.loadGame(game, { force: true })}
                   />

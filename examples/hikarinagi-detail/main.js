@@ -349,8 +349,8 @@ function createDetailAside(ctx, store) {
     if (state.status === "loading" && !detail) {
       return /* @__PURE__ */ jsxs(Column, { k: "aside-loading", gap: "md", width: "full", children: [
         /* @__PURE__ */ jsxs(Row, { justify: "between", align: "center", width: "full", children: [
-          /* @__PURE__ */ jsx(Text, { text: "\u6E38\u620F\u8BE6\u60C5", size: "base", weight: "semibold", tone: "strong" }),
-          /* @__PURE__ */ jsx(Text, { text: "\u540C\u6B65\u4E2D\u2026", size: "xs", tone: "muted" })
+          /* @__PURE__ */ jsx(Text, { text: ctx.i18n.t("details.title"), size: "base", weight: "semibold", tone: "strong" }),
+          /* @__PURE__ */ jsx(Text, { text: ctx.i18n.t("sync.busy"), size: "xs", tone: "muted" })
         ] }),
         /* @__PURE__ */ jsx(Skeleton, { lines: 7, height: 14 })
       ] });
@@ -384,7 +384,7 @@ function createDetailAside(ctx, store) {
       detail.external_links.forEach((el) => {
         if (el?.url) {
           links.push({
-            label: String(el.label || el.name || "\u5916\u90E8\u94FE\u63A5"),
+            label: String(el.label || el.name || ctx.i18n.t("details.external")),
             url: String(el.url),
             icon: "link-variant"
           });
@@ -410,8 +410,8 @@ function createDetailAside(ctx, store) {
       /* @__PURE__ */ jsxs(Column, { k: "aside-info-sec", gap: "md", width: "full", children: [
         /* @__PURE__ */ jsxs(Row, { justify: "between", align: "center", width: "full", children: [
           /* @__PURE__ */ jsxs(Row, { gap: "xs", align: "center", children: [
-            /* @__PURE__ */ jsx(Text, { text: "\u6E38\u620F\u4FE1\u606F", size: "sm", weight: "semibold", tone: "strong" }),
-            detail?.nsfw ? /* @__PURE__ */ jsx(Badge, { label: "R-18", tone: "danger" }) : null
+            /* @__PURE__ */ jsx(Text, { text: ctx.i18n.t("details.info"), size: "sm", weight: "semibold", tone: "strong" }),
+            detail?.nsfw ? /* @__PURE__ */ jsx(Badge, { label: ctx.i18n.t("details.adult"), tone: "danger" }) : null
           ] }),
           detail ? /* @__PURE__ */ jsxs(Row, { gap: "xs", align: "center", children: [
             /* @__PURE__ */ jsx(
@@ -420,7 +420,7 @@ function createDetailAside(ctx, store) {
                 k: "aside-refresh-btn",
                 icon: "refresh",
                 size: "sm",
-                label: "\u5237\u65B0 Hikarinagi \u8BE6\u60C5",
+                label: ctx.i18n.t("sync.refresh"),
                 disabled: state.refreshing,
                 onPress: () => store.loadGame(game, { force: true })
               }
@@ -431,7 +431,7 @@ function createDetailAside(ctx, store) {
                 k: "aside-open-hn",
                 icon: "open-in-new",
                 size: "sm",
-                label: "\u5728\u6D4F\u89C8\u5668\u6253\u5F00 Hikarinagi",
+                label: ctx.i18n.t("details.open"),
                 onPress: () => ctx.shell.openURL(`${SITE_GALGAME_BASE}${detail.id}`)
               }
             )
@@ -439,7 +439,7 @@ function createDetailAside(ctx, store) {
             /* @__PURE__ */ jsx(
               Text,
               {
-                text: state.status === "error" ? "\u540C\u6B65\u5931\u8D25" : "\u672A\u5339\u914D",
+                text: state.status === "error" ? ctx.i18n.t("sync.failed") : ctx.i18n.t("sync.unmatched"),
                 size: "xs",
                 tone: "warning"
               }
@@ -450,7 +450,7 @@ function createDetailAside(ctx, store) {
                 k: "aside-retry-btn",
                 icon: "refresh",
                 size: "sm",
-                label: "\u91CD\u8BD5\u5339\u914D",
+                label: ctx.i18n.t("sync.retry"),
                 disabled: state.refreshing,
                 onPress: () => store.loadGame(game, { force: true })
               }
@@ -458,17 +458,17 @@ function createDetailAside(ctx, store) {
           ] })
         ] }),
         detail ? /* @__PURE__ */ jsxs(Column, { k: "aside-kv-list", gap: 12, width: "full", children: [
-          /* @__PURE__ */ jsx(InfoRow, { label: "\u5F00\u53D1", value: detail.developer }),
-          /* @__PURE__ */ jsx(InfoRow, { label: "\u53D1\u884C", value: detail.publisher }),
-          /* @__PURE__ */ jsx(InfoRow, { label: "\u9996\u53D1", value: formatReleaseDate(detail) }),
-          /* @__PURE__ */ jsx(InfoRow, { label: "\u7C7B\u578B", value: detail.adv_type }),
-          /* @__PURE__ */ jsx(InfoRow, { label: "\u5E73\u53F0", value: platforms.join("\u3001") }),
-          /* @__PURE__ */ jsx(InfoRow, { label: "\u8BED\u8A00", value: langs.join("\u3001") }),
-          /* @__PURE__ */ jsx(InfoRow, { label: "\u5F15\u64CE", value: detail.engine }),
-          /* @__PURE__ */ jsx(InfoRow, { label: "\u72B6\u6001", value: formatStatusLabel(detail) }),
-          /* @__PURE__ */ jsx(InfoRow, { label: "\u5206\u7EA7", value: detail.nsfw ? "R-18 / \u6210\u4EBA\u5411" : "\u5168\u5E74\u9F84" }),
-          prices.length > 0 ? /* @__PURE__ */ jsx(InfoRow, { label: "\u5B9A\u4EF7", value: prices.slice(0, 3).join("\n") }) : null,
-          homepage ? /* @__PURE__ */ jsx(InfoRow, { label: "\u5B98\u7F51", children: /* @__PURE__ */ jsx(
+          /* @__PURE__ */ jsx(InfoRow, { label: ctx.i18n.t("details.developer"), value: detail.developer }),
+          /* @__PURE__ */ jsx(InfoRow, { label: ctx.i18n.t("details.publisher"), value: detail.publisher }),
+          /* @__PURE__ */ jsx(InfoRow, { label: ctx.i18n.t("details.release"), value: formatReleaseDate(detail) }),
+          /* @__PURE__ */ jsx(InfoRow, { label: ctx.i18n.t("details.type"), value: detail.adv_type }),
+          /* @__PURE__ */ jsx(InfoRow, { label: ctx.i18n.t("details.platform"), value: platforms.join("\u3001") }),
+          /* @__PURE__ */ jsx(InfoRow, { label: ctx.i18n.t("details.language"), value: langs.join("\u3001") }),
+          /* @__PURE__ */ jsx(InfoRow, { label: ctx.i18n.t("details.engine"), value: detail.engine }),
+          /* @__PURE__ */ jsx(InfoRow, { label: ctx.i18n.t("details.status"), value: formatStatusLabel(detail) }),
+          /* @__PURE__ */ jsx(InfoRow, { label: ctx.i18n.t("details.rating"), value: detail.nsfw ? ctx.i18n.t("details.restricted") : ctx.i18n.t("details.everyone") }),
+          prices.length > 0 ? /* @__PURE__ */ jsx(InfoRow, { label: ctx.i18n.t("details.price"), value: prices.slice(0, 3).join("\n") }) : null,
+          homepage ? /* @__PURE__ */ jsx(InfoRow, { label: ctx.i18n.t("details.website"), children: /* @__PURE__ */ jsx(
             AccentLink,
             {
               k: "aside-homepage",
@@ -476,10 +476,10 @@ function createDetailAside(ctx, store) {
               onPress: () => ctx.shell.openURL(homepage)
             }
           ) }) : null,
-          /* @__PURE__ */ jsx(InfoRow, { label: "\u539F\u540D", value: detail.origin_title }),
-          /* @__PURE__ */ jsx(InfoRow, { label: "\u8BD1\u540D", value: detail.trans_title }),
-          /* @__PURE__ */ jsx(InfoRow, { label: "\u82F1\u6587", value: detail.en_title }),
-          aliases.length > 0 ? /* @__PURE__ */ jsxs(InfoRow, { label: "\u522B\u540D", children: [
+          /* @__PURE__ */ jsx(InfoRow, { label: ctx.i18n.t("details.original"), value: detail.origin_title }),
+          /* @__PURE__ */ jsx(InfoRow, { label: ctx.i18n.t("details.translation"), value: detail.trans_title }),
+          /* @__PURE__ */ jsx(InfoRow, { label: ctx.i18n.t("details.english"), value: detail.en_title }),
+          aliases.length > 0 ? /* @__PURE__ */ jsxs(InfoRow, { label: ctx.i18n.t("details.aliases"), children: [
             shownAliases.map((al, idx) => /* @__PURE__ */ jsx(
               Text,
               {
@@ -494,7 +494,7 @@ function createDetailAside(ctx, store) {
               AccentLink,
               {
                 k: "aside-alias-toggle",
-                text: aliasesOpen ? "\u6536\u8D77" : `\u5C55\u5F00\uFF08\u5171 ${aliases.length} \u4E2A\uFF09`,
+                text: aliasesOpen ? ctx.i18n.t("overview.collapse") : ctx.i18n.t("details.expand", { count: aliases.length }),
                 onPress: () => setAliasesOpen(!aliasesOpen)
               }
             ) : null
@@ -503,19 +503,19 @@ function createDetailAside(ctx, store) {
           /* @__PURE__ */ jsx(
             Text,
             {
-              text: state.error || "\u6CA1\u6709\u5339\u914D\u5230 Hikarinagi \u6761\u76EE\uFF0C\u8BF7\u5728\u300C\u7F16\u8F91 \u2192 \u5143\u6570\u636E\u6765\u6E90\u300D\u4E2D\u6DFB\u52A0\u300CHikarinagi\u300D\u6765\u6E90 ID \u540E\u91CD\u65B0\u5339\u914D\u3002",
+              text: state.error || ctx.i18n.t("sync.addId"),
               size: "xs",
               tone: state.status === "error" ? "danger" : "muted"
             }
           ),
-          game?.company ? /* @__PURE__ */ jsx(InfoRow, { label: "\u5F00\u53D1", value: game.company }) : null,
-          game?.release_date ? /* @__PURE__ */ jsx(InfoRow, { label: "\u9996\u53D1", value: game.release_date }) : null
+          game?.company ? /* @__PURE__ */ jsx(InfoRow, { label: ctx.i18n.t("details.developer"), value: game.company }) : null,
+          game?.release_date ? /* @__PURE__ */ jsx(InfoRow, { label: ctx.i18n.t("details.release"), value: game.release_date }) : null
         ] })
       ] }),
       links.length > 0 ? /* @__PURE__ */ jsxs(Fragment, { children: [
         /* @__PURE__ */ jsx(Divider, { subtle: true }),
         /* @__PURE__ */ jsxs(Column, { k: "aside-links-sec", gap: "sm", width: "full", children: [
-          /* @__PURE__ */ jsx(Text, { text: "\u76F8\u5173\u94FE\u63A5", size: "sm", weight: "semibold", tone: "strong" }),
+          /* @__PURE__ */ jsx(Text, { text: ctx.i18n.t("details.links"), size: "sm", weight: "semibold", tone: "strong" }),
           /* @__PURE__ */ jsx(Row, { gap: 6, wrap: true, width: "full", children: links.map((lk, idx) => /* @__PURE__ */ jsxs(
             Row,
             {
@@ -680,7 +680,7 @@ function Segmented({
     );
   }) });
 }
-function createOverviewTab(store) {
+function createOverviewTab(ctx, store) {
   return function OverviewTab({ game }) {
     const state = store.useGameDetail(game);
     const detail = state.detail;
@@ -702,15 +702,15 @@ function createOverviewTab(store) {
     return /* @__PURE__ */ jsxs2(Column2, { k: `overview-${gameId}`, gap: 24, width: "full", children: [
       loading || activeIntro ? /* @__PURE__ */ jsxs2(Column2, { k: "ov-intro-sec", gap: "md", width: "full", children: [
         /* @__PURE__ */ jsxs2(Row2, { justify: "between", align: "center", width: "full", children: [
-          /* @__PURE__ */ jsx3(Text2, { text: "\u7B80\u4ECB", size: "lg", weight: "semibold", tone: "strong" }),
+          /* @__PURE__ */ jsx3(Text2, { text: ctx.i18n.t("overview.intro"), size: "lg", weight: "semibold", tone: "strong" }),
           hasBothIntros ? /* @__PURE__ */ jsx3(
             Segmented,
             {
               k: "ov-lang",
               value: introLang,
               items: [
-                { key: "zh", label: "\u4E2D\u6587" },
-                { key: "origin", label: "\u539F\u6587" }
+                { key: "zh", label: ctx.i18n.t("overview.chinese") },
+                { key: "origin", label: ctx.i18n.t("overview.original") }
               ],
               onChange: (v) => {
                 setIntroLang(v);
@@ -726,16 +726,16 @@ function createOverviewTab(store) {
             {
               k: "ov-intro-toggle",
               alignSelf: "start",
-              label: introOpen ? "\u6536\u8D77" : "\u5C55\u5F00",
+              label: introOpen ? ctx.i18n.t("overview.collapse") : ctx.i18n.t("overview.expand"),
               onPress: () => setIntroOpen(!introOpen),
-              children: /* @__PURE__ */ jsx3(Text2, { text: introOpen ? "\u6536\u8D77" : "\u5C55\u5F00", size: "sm", tone: "accent" })
+              children: /* @__PURE__ */ jsx3(Text2, { text: introOpen ? ctx.i18n.t("overview.collapse") : ctx.i18n.t("overview.expand"), size: "sm", tone: "accent" })
             }
           ) : null
         ] })
       ] }) : /* @__PURE__ */ jsx3(NativeSlot, { k: "ov-native-summary", name: "summary" }),
       /* @__PURE__ */ jsx3(Divider2, { subtle: true }),
       /* @__PURE__ */ jsxs2(Column2, { k: "ov-tags-sec", gap: "md", width: "full", children: [
-        /* @__PURE__ */ jsx3(Text2, { text: "\u6807\u7B7E", size: "lg", weight: "semibold", tone: "strong" }),
+        /* @__PURE__ */ jsx3(Text2, { text: ctx.i18n.t("overview.tags"), size: "lg", weight: "semibold", tone: "strong" }),
         /* @__PURE__ */ jsx3(NativeSlot, { k: "ov-native-tags", name: "tags" })
       ] })
     ] });
@@ -756,7 +756,7 @@ import {
   useState as useState4
 } from "lunabox";
 import { jsx as jsx4, jsxs as jsxs3 } from "lunabox/jsx-runtime";
-function createScreenshotsTab(store) {
+function createScreenshotsTab(ctx, store) {
   return function ScreenshotsTab({ game, blurNsfw }) {
     const state = store.useGameDetail(game);
     const detail = state.detail;
@@ -770,7 +770,7 @@ function createScreenshotsTab(store) {
     }, [gameId]);
     if (state.status === "loading" && !detail) {
       return /* @__PURE__ */ jsxs3(Column3, { k: "ss-loading", gap: "md", width: "full", children: [
-        /* @__PURE__ */ jsx4(Text3, { text: "\u6B63\u5728\u52A0\u8F7D\u6E38\u620F\u622A\u56FE\u2026", size: "sm", tone: "muted" }),
+        /* @__PURE__ */ jsx4(Text3, { text: ctx.i18n.t("shots.loading"), size: "sm", tone: "muted" }),
         /* @__PURE__ */ jsx4(Skeleton3, { lines: 5, height: 18 })
       ] });
     }
@@ -780,15 +780,15 @@ function createScreenshotsTab(store) {
           Empty,
           {
             icon: "image-off",
-            title: state.status === "error" ? "\u83B7\u53D6 Hikarinagi \u622A\u56FE\u5931\u8D25" : "\u6CA1\u6709\u5339\u914D\u5230 Hikarinagi \u6761\u76EE",
-            description: state.error || "\u672A\u80FD\u6309\u6E38\u620F\u73B0\u6709\u7684 Hikarinagi ID \u6216\u540D\u79F0\u627E\u5230\u5BF9\u5E94\u6761\u76EE\u3002\u8BF7\u524D\u5F80\u300C\u7F16\u8F91 \u2192 \u5143\u6570\u636E\u6765\u6E90\u300D\u6DFB\u52A0\u300CHikarinagi\u300D\u7684\u6E38\u620F ID \u540E\u91CD\u65B0\u5339\u914D\u3002"
+            title: state.status === "error" ? ctx.i18n.t("shots.failed") : ctx.i18n.t("shots.unmatched"),
+            description: state.error || ctx.i18n.t("sync.noResult")
           }
         ),
         /* @__PURE__ */ jsx4(
           Button,
           {
             k: "ss-retry",
-            label: "\u91CD\u65B0\u5339\u914D",
+            label: ctx.i18n.t("shots.rematch"),
             icon: "refresh",
             variant: "secondary",
             size: "sm",
@@ -802,15 +802,15 @@ function createScreenshotsTab(store) {
     return /* @__PURE__ */ jsxs3(Column3, { k: `ss-root-${gameId}`, gap: 24, width: "full", children: [
       /* @__PURE__ */ jsxs3(Row3, { justify: "between", align: "center", width: "full", children: [
         /* @__PURE__ */ jsxs3(Row3, { gap: "sm", align: "center", children: [
-          /* @__PURE__ */ jsx4(Text3, { text: "\u6E38\u620F\u622A\u56FE", size: "lg", weight: "semibold", tone: "strong" }),
-          /* @__PURE__ */ jsx4(Text3, { text: `\u5171 ${images.length} \u5F20`, size: "xs", tone: "muted" })
+          /* @__PURE__ */ jsx4(Text3, { text: ctx.i18n.t("shots.title"), size: "lg", weight: "semibold", tone: "strong" }),
+          /* @__PURE__ */ jsx4(Text3, { text: ctx.i18n.t("shots.count", { count: images.length }), size: "xs", tone: "muted" })
         ] }),
         /* @__PURE__ */ jsxs3(Row3, { gap: "xs", align: "center", children: [
           shouldBlurNsfw && sensitiveCount > 0 ? /* @__PURE__ */ jsx4(
             Button,
             {
               k: "ss-toggle-nsfw",
-              label: revealNsfw ? "\u9690\u85CF\u654F\u611F\u622A\u56FE" : "\u663E\u793A\u654F\u611F\u622A\u56FE",
+              label: revealNsfw ? ctx.i18n.t("shots.hide") : ctx.i18n.t("shots.show"),
               icon: "eye-outline",
               variant: "ghost",
               size: "sm",
@@ -821,7 +821,7 @@ function createScreenshotsTab(store) {
             Button,
             {
               k: "ss-refresh",
-              label: state.refreshing ? "\u5237\u65B0\u4E2D\u2026" : "\u5237\u65B0",
+              label: state.refreshing ? ctx.i18n.t("shots.refreshing") : ctx.i18n.t("shots.refresh"),
               icon: "refresh",
               variant: "ghost",
               size: "sm",
@@ -835,8 +835,8 @@ function createScreenshotsTab(store) {
         Empty,
         {
           icon: "image-off",
-          title: "\u6682\u65E0\u6E38\u620F\u622A\u56FE",
-          description: "\u8BE5\u6761\u76EE\u5728 Hikarinagi \u4E0A\u6682\u672A\u6536\u5F55\u622A\u56FE\u3002"
+          title: ctx.i18n.t("shots.empty"),
+          description: ctx.i18n.t("shots.emptyHint")
         }
       ) : /* @__PURE__ */ jsx4(Grid, { k: "ss-grid", cols: 2, gap: "md", children: images.map((img, idx) => {
         const sensitive = isMediaSensitive(img);
@@ -860,7 +860,7 @@ function createScreenshotsTab(store) {
             /* @__PURE__ */ jsx4(
               Text3,
               {
-                text: blurred ? "\u654F\u611F\u753B\u9762\uFF08\u70B9\u51FB\u89E3\u9664\u6A21\u7CCA\uFF09" : `\u622A\u56FE ${idx + 1}`,
+                text: blurred ? ctx.i18n.t("shots.reveal") : ctx.i18n.t("shots.image", { index: idx + 1 }),
                 size: "xs",
                 tone: blurred ? "warning" : "faint"
               }
@@ -1134,7 +1134,7 @@ function createDetailStore(ctx, db, api) {
           error: ""
         });
         if (force) {
-          ctx.ui.toast("\u5DF2\u4ECE Hikarinagi \u540C\u6B65\u6700\u65B0\u6E38\u620F\u8BE6\u60C5", "success");
+          ctx.ui.toast(ctx.i18n.t("sync.updated"), "success");
         }
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
@@ -1185,14 +1185,14 @@ function createDetailStore(ctx, db, api) {
 // LunaBox-plugins/examples/hikarinagi-detail/src/index.tsx
 function apply(ctx) {
   ctx.config.define({
-    title: "Hikarinagi \u8BE6\u60C5\u9875\u91CD\u6784",
+    title: ctx.i18n.t("settings.title"),
     icon: "image-search-outline",
     fields: [
       {
         key: "cacheTtlHours",
         type: "number",
-        label: "\u7F13\u5B58\u6709\u6548\u671F\uFF08\u5C0F\u65F6\uFF09",
-        description: "\u8D85\u8FC7\u8BE5\u65F6\u957F\u540E\u6253\u5F00\u8BE6\u60C5\u9875\u4F1A\u81EA\u52A8\u5728\u540E\u53F0\u9759\u9ED8\u66F4\u65B0\u7F13\u5B58\u3002",
+        label: ctx.i18n.t("settings.cache"),
+        description: ctx.i18n.t("settings.cacheHint"),
         default: 24,
         min: 1,
         max: 720,
@@ -1201,15 +1201,15 @@ function apply(ctx) {
       {
         key: "autoSearch",
         type: "boolean",
-        label: "\u6CA1\u6709 Hikarinagi ID \u65F6\u6309\u540D\u79F0\u5339\u914D",
-        description: "\u5148\u4F7F\u7528\u6E38\u620F\u5143\u6570\u636E\u6765\u6E90\u4E2D\u5DF2\u6709\u7684 Hikarinagi ID\uFF1B\u6CA1\u6709\u65F6\u518D\u6309\u540D\u79F0\u641C\u7D22\uFF0C\u4E14\u8981\u6C42\u6807\u9898\u5B8C\u5168\u4E00\u81F4\u3002",
+        label: ctx.i18n.t("settings.search"),
+        description: ctx.i18n.t("settings.searchHint"),
         default: true
       },
       {
         key: "heroHeight",
         type: "number",
-        label: "\u5934\u56FE\u533A\u57DF\u9AD8\u5EA6\uFF08px\uFF09",
-        description: "\u63A7\u5236\u9876\u90E8\u5168\u51FA\u8840\u5934\u56FE\u6A2A\u5E45\u7684\u6700\u5C0F\u9AD8\u5EA6\uFF0C\u63A8\u8350 520\u2013620px\u3002",
+        label: ctx.i18n.t("settings.height"),
+        description: ctx.i18n.t("settings.heightHint"),
         default: 560,
         min: 360,
         max: 760,
@@ -1218,8 +1218,8 @@ function apply(ctx) {
       {
         key: "blurHeroBanner",
         type: "boolean",
-        label: "\u6A21\u7CCA\u5934\u56FE\u80CC\u666F",
-        description: "\u9ED8\u8BA4\u6E05\u6670\u5C55\u793A\u539F\u59CB\u9AD8\u6E05\u5934\u56FE\uFF1B\u5F00\u542F\u540E\u5BF9\u6240\u6709\u5934\u56FE\u65BD\u52A0\u9AD8\u65AF\u6A21\u7CCA\u3002",
+        label: ctx.i18n.t("settings.blur"),
+        description: ctx.i18n.t("settings.blurHint"),
         default: false
       }
     ]
@@ -1234,17 +1234,17 @@ function apply(ctx) {
   });
   ctx.ui.slot("game.detail.tab", {
     id: "overview",
-    title: "\u6982\u89C8",
+    title: ctx.i18n.t("overview.title"),
     icon: "file-document-outline",
     order: -10,
-    render: createOverviewTab(store)
+    render: createOverviewTab(ctx, store)
   });
   ctx.ui.slot("game.detail.tab", {
     id: "screenshots",
-    title: "\u6E38\u620F\u622A\u56FE",
+    title: ctx.i18n.t("shots.title"),
     icon: "image-multiple-outline",
     order: 1,
-    render: createScreenshotsTab(store)
+    render: createScreenshotsTab(ctx, store)
   });
   ctx.ui.slot("game.detail.aside", {
     id: "detail-info",

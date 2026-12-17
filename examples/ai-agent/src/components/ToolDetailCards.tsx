@@ -1,5 +1,6 @@
 // 工具调用展开后的详情卡片（终端命令 / 网页抓取 / 通用 IN-OUT）与状态胶囊。
 import { Box, CodeBlock, Column, Icon, Progress, Row, Text } from 'lunabox';
+import type { Context } from 'lunabox';
 import type { UIToolCall } from '../chat';
 import { DS, formatDuration, safeParseJson } from '../style';
 import { clip } from '../tools';
@@ -25,7 +26,7 @@ export function StatusCapsule({ label, tone = 'error' }: { label: string; tone?:
 }
 
 /** 终端类工具展开卡片（复刻 DeepSeek Harness TerminalBlock） */
-export function TerminalDetailCard({ k, call }: { k: string; call: UIToolCall }) {
+export function TerminalDetailCard({ ctx, k, call }: { ctx: Context; k: string; call: UIToolCall }) {
   const args = safeParseJson(call.args);
   const res = safeParseJson(call.result);
   const command = typeof args?.command === 'string' ? args.command : call.args || '';
@@ -76,27 +77,27 @@ export function TerminalDetailCard({ k, call }: { k: string; call: UIToolCall })
       ) : null}
       <Column width="full" padding={10} gap={8}>
         {call.status === 'waiting' ? (
-          <Text text="等待批准" size={12} color={DS.inkTertiary} />
+          <Text text={ctx.i18n.t('chat.waiting')} size={12} color={DS.inkTertiary} />
         ) : running ? (
           <Row gap={6} align="center">
             <Progress k={`${k}-run`} indeterminate={true} />
-            <Text text={call.status === 'streaming' ? '正在生成命令…' : '命令执行中…'} size={12} color={DS.inkTertiary} />
+            <Text text={call.status === 'streaming' ? ctx.i18n.t('tools.generatingCommand') : ctx.i18n.t('tools.runningCommand')} size={12} color={DS.inkTertiary} />
           </Row>
         ) : hasStructured ? (
           <>
             {stdout ? <CodeBlock k={`${k}-out`} code={stdout} copyable={true} /> : null}
             {stderr ? (
               <Column width="full" gap={4}>
-                <Text text="stderr" size={11} weight="medium" color={DS.error} />
+                <Text text={ctx.i18n.t('tools.stderr')} size={11} weight="medium" color={DS.error} />
                 <CodeBlock k={`${k}-err`} code={stderr} copyable={true} />
               </Column>
             ) : null}
-            {!stdout && !stderr ? <Text text="（无终端输出）" size={12} color={DS.inkCaption} /> : null}
+            {!stdout && !stderr ? <Text text={ctx.i18n.t('tools.noTerminalOutput')} size={12} color={DS.inkCaption} /> : null}
           </>
         ) : fallbackResult ? (
           <CodeBlock k={`${k}-raw`} code={fallbackResult} copyable={true} />
         ) : (
-          <Text text="（无输出）" size={12} color={DS.inkCaption} />
+          <Text text={ctx.i18n.t('tools.noOutput')} size={12} color={DS.inkCaption} />
         )}
       </Column>
     </Column>
@@ -104,7 +105,7 @@ export function TerminalDetailCard({ k, call }: { k: string; call: UIToolCall })
 }
 
 /** 网页抓取工具展开卡片（复刻 DeepSeek Harness WebBlock） */
-export function WebDetailCard({ k, call }: { k: string; call: UIToolCall }) {
+export function WebDetailCard({ ctx, k, call }: { ctx: Context; k: string; call: UIToolCall }) {
   const args = safeParseJson(call.args);
   const res = safeParseJson(call.result);
   const url = (typeof res?.url === 'string' && res.url) || (typeof args?.url === 'string' ? args.url : '');
@@ -135,7 +136,7 @@ export function WebDetailCard({ k, call }: { k: string; call: UIToolCall }) {
       >
         <Icon name="web" size={14} color={DS.inkTertiary} />
         <Box grow={1} basis={0} minWidth={0}>
-          <Text text={url || '读取网页'} size={12} color={DS.inkPrimary} maxLines={1} selectable={true} />
+          <Text text={url || ctx.i18n.t('tools.readPage')} size={12} color={DS.inkPrimary} maxLines={1} selectable={true} />
         </Box>
         {status !== undefined ? (
           <StatusCapsule label={`HTTP ${status}`} tone={status >= 200 && status < 400 ? 'success' : 'error'} />
@@ -147,12 +148,12 @@ export function WebDetailCard({ k, call }: { k: string; call: UIToolCall }) {
         {running ? (
           <Row gap={6} align="center">
             <Progress k={`${k}-run`} indeterminate={true} />
-            <Text text="正在抓取网页内容…" size={12} color={DS.inkTertiary} />
+            <Text text={ctx.i18n.t('tools.fetching')} size={12} color={DS.inkTertiary} />
           </Row>
         ) : body ? (
           <CodeBlock k={`${k}-web`} code={clip(body, 3000)} copyable={true} />
         ) : (
-          <Text text="（无正文内容）" size={12} color={DS.inkCaption} />
+          <Text text={ctx.i18n.t('tools.noBody')} size={12} color={DS.inkCaption} />
         )}
       </Column>
     </Column>
@@ -160,7 +161,7 @@ export function WebDetailCard({ k, call }: { k: string; call: UIToolCall }) {
 }
 
 /** 通用工具 IN / OUT 展开卡片（复刻 DeepSeek Harness ToolDetails） */
-export function GenericToolDetailCard({ k, call }: { k: string; call: UIToolCall }) {
+export function GenericToolDetailCard({ ctx, k, call }: { ctx: Context; k: string; call: UIToolCall }) {
   const running = call.status === 'running' || call.status === 'streaming';
   const isError = call.status === 'error';
 
@@ -184,7 +185,7 @@ export function GenericToolDetailCard({ k, call }: { k: string; call: UIToolCall
       >
         <Row width="full" justify="between" align="center" gap={8}>
           <Row gap={6} align="center">
-            <Text text="输入" size={11} weight="medium" color={DS.inkCaption} />
+            <Text text={ctx.i18n.t('tools.input')} size={11} weight="medium" color={DS.inkCaption} />
             <Text text={call.name || 'tool'} size={11} color={DS.inkTertiary} />
           </Row>
           {call.durationMs ? <Text text={formatDuration(call.durationMs)} size={11} color={DS.inkCaption} /> : null}
@@ -192,18 +193,18 @@ export function GenericToolDetailCard({ k, call }: { k: string; call: UIToolCall
         <CodeBlock k={`${k}-args`} code={call.args || (call.status === 'streaming' ? '…' : '{}')} language="json" />
       </Column>
       <Column width="full" paddingX={12} paddingY={8} gap={6}>
-        <Text text={isError ? '错误' : '输出'} size={11} weight="medium" color={isError ? DS.error : DS.inkCaption} />
+        <Text text={isError ? ctx.i18n.t('tools.error') : ctx.i18n.t('tools.output')} size={11} weight="medium" color={isError ? DS.error : DS.inkCaption} />
         {call.result !== undefined ? (
           <CodeBlock k={`${k}-res`} code={call.result} copyable={true} />
         ) : call.status === 'waiting' ? (
-          <Text text="等待批准" size={12} color={DS.inkTertiary} />
+          <Text text={ctx.i18n.t('chat.waiting')} size={12} color={DS.inkTertiary} />
         ) : running ? (
           <Row gap={6} align="center">
             <Progress k={`${k}-run`} indeterminate={true} />
-            <Text text={call.status === 'streaming' ? '正在生成参数…' : '执行中…'} size={12} color={DS.inkTertiary} />
+            <Text text={call.status === 'streaming' ? ctx.i18n.t('tools.generatingArguments') : ctx.i18n.t('tools.running')} size={12} color={DS.inkTertiary} />
           </Row>
         ) : (
-          <Text text="（无输出）" size={12} color={DS.inkCaption} />
+          <Text text={ctx.i18n.t('tools.noOutput')} size={12} color={DS.inkCaption} />
         )}
       </Column>
     </Column>

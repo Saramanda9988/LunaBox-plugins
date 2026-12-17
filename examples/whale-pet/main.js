@@ -13,22 +13,22 @@ const SOUND_SETS = {
 
 export function apply(ctx) {
   ctx.config.define({
-    title: '哦鲸鲸设置',
+    title: ctx.i18n.t('settings.title'),
     fields: [
       {
         key: 'anchor',
         type: 'enum',
-        label: '停靠位置',
+        label: ctx.i18n.t('settings.anchor'),
         default: 'bottom-right',
         options: [
-          { value: 'bottom-left', label: '左下角' },
-          { value: 'bottom-right', label: '右下角' },
+          { value: 'bottom-left', label: ctx.i18n.t('settings.left') },
+          { value: 'bottom-right', label: ctx.i18n.t('settings.right') },
         ],
       },
       {
         key: 'size',
         type: 'number',
-        label: '挂件大小（px）',
+        label: ctx.i18n.t('settings.size'),
         default: 136,
         min: 72,
         max: 240,
@@ -37,18 +37,18 @@ export function apply(ctx) {
       {
         key: 'soundSet',
         type: 'enum',
-        label: '点击音效',
+        label: ctx.i18n.t('settings.sound'),
         default: 'duck',
         options: [
-          { value: 'duck', label: '小黄鸭' },
-          { value: 'fx1', label: '音效 2' },
-          { value: 'off', label: '静音' },
+          { value: 'duck', label: ctx.i18n.t('settings.duck') },
+          { value: 'fx1', label: ctx.i18n.t('settings.effect') },
+          { value: 'off', label: ctx.i18n.t('settings.mute') },
         ],
       },
       {
         key: 'volume',
         type: 'number',
-        label: '音量（%）',
+        label: ctx.i18n.t('settings.volume'),
         default: 90,
         min: 0,
         max: 100,

@@ -12,14 +12,14 @@ import { createDetailStore } from './store';
 
 export function apply(ctx: Context) {
   ctx.config.define({
-    title: '鲲 Galgame 详情页',
+    title: ctx.i18n.t('settings.title'),
     icon: 'information-outline',
     fields: [
       {
         key: 'cacheTtlHours',
         type: 'number',
-        label: '缓存有效期（小时）',
-        description: '超过这个时长后打开详情页，会先显示缓存，再在后台静默更新。',
+        label: ctx.i18n.t('settings.cache'),
+        description: ctx.i18n.t('settings.cacheHint'),
         default: 24,
         min: 1,
         max: 720,
@@ -28,36 +28,36 @@ export function apply(ctx: Context) {
       {
         key: 'autoSearch',
         type: 'boolean',
-        label: '没有外部 id 时按名称匹配',
+        label: ctx.i18n.t('settings.search'),
         description:
-          '先用游戏已有的 VNDB / Bangumi / Steam / DLsite / 批评空间 id 精确反查；都没有时再按名称搜索，且要求标题完全一致。',
+          ctx.i18n.t('settings.searchHint'),
         default: true,
       },
       {
         key: 'spoiler',
         type: 'enum',
-        label: '剧透',
-        description: '标签与角色的剧透上限。',
+        label: ctx.i18n.t('settings.spoilers'),
+        description: ctx.i18n.t('settings.spoilersHint'),
         default: 'none',
         options: [
-          { value: 'none', label: '不显示剧透' },
-          { value: 'minor', label: '显示轻微剧透' },
-          { value: 'major', label: '显示全部剧透' },
+          { value: 'none', label: ctx.i18n.t('settings.none') },
+          { value: 'minor', label: ctx.i18n.t('settings.minor') },
+          { value: 'major', label: ctx.i18n.t('settings.major') },
         ],
       },
       {
         key: 'blurSuggestive',
         type: 'boolean',
-        label: '轻度擦边图也模糊',
-        description: '开启 NSFW 模糊时，露骨图片总会模糊；开启这项后，标为「擦边」的截图、角色图和封面也一并模糊。',
+        label: ctx.i18n.t('settings.blur'),
+        description: ctx.i18n.t('settings.blurHint'),
         default: false,
       },
       {
         key: 'apiKey',
         type: 'secret',
-        label: 'NextMoe 应用密钥（可选）',
+        label: ctx.i18n.t('settings.key'),
         description:
-          '留空时：已在 LunaBox 登录鲲 Galgame 则按账号计额度，否则匿名调用（每个 IP 每分钟 30 次、每天 1000 次）。密钥以 nmk_ 开头，可在 developer.nextmoe.dev 自助创建。',
+          ctx.i18n.t('settings.keyHint'),
         default: '',
       },
     ],
@@ -78,35 +78,35 @@ export function apply(ctx: Context) {
   // 2. 标签页：order < 0 排在宿主标签前面，最小的「介绍」作为默认页
   ctx.ui.slot('game.detail.tab', {
     id: 'intro',
-    title: '介绍',
+    title: ctx.i18n.t('tabs.intro'),
     icon: 'file-document-outline',
     order: -40,
     render: createIntroTab(ctx, store),
   });
   ctx.ui.slot('game.detail.tab', {
     id: 'characters',
-    title: '角色',
+    title: ctx.i18n.t('tabs.characters'),
     icon: 'account',
     order: -30,
     render: createCharactersTab(ctx, store),
   });
   ctx.ui.slot('game.detail.tab', {
     id: 'gallery',
-    title: '画廊',
+    title: ctx.i18n.t('tabs.gallery'),
     icon: 'image-multiple-outline',
     order: -20,
-    render: createGalleryTab(store),
+    render: createGalleryTab(ctx, store),
   });
   ctx.ui.slot('game.detail.tab', {
     id: 'relations',
-    title: '关联',
+    title: ctx.i18n.t('tabs.relations'),
     icon: 'file-tree-outline',
     order: -10,
     render: createRelationsTab(ctx, store),
   });
   ctx.ui.slot('game.detail.tab', {
     id: 'walkthrough',
-    title: '攻略',
+    title: ctx.i18n.t('tabs.guide'),
     icon: 'format-list-numbered',
     order: -5,
     render: createWalkthroughTab(ctx, store),

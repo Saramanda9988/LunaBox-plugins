@@ -33,21 +33,21 @@ const STEP_PAGE_SIZE = 60;
 const FLOW_CHAR_CARD_W = 108;
 const FLOW_CHAR_AVATAR_H = 96;
 
-function walkthroughOptionLabel(item: NmWalkthroughSummary, idx: number): string {
+function walkthroughOptionLabel(ctx: Context, item: NmWalkthroughSummary, idx: number): string {
   const parts: string[] = [];
   if (item.release?.display_name) parts.push(item.release.display_name);
   else parts.push(walkthroughSourceLabel(item.source, item.source_url));
   if (item.lang) parts.push(languageLabel(item.lang));
-  if (Number(item.ending_count) > 0) parts.push(`${item.ending_count} 结局`);
-  return parts.length > 0 ? parts.join(' · ') : `攻略 ${idx + 1}`;
+  if (Number(item.ending_count) > 0) parts.push(ctx.i18n.t('guide.endingCount', { count: item.ending_count }));
+  return parts.length > 0 ? parts.join(' · ') : ctx.i18n.t('guide.guideNumber', { number: idx + 1 });
 }
 
-function segmentCountLabel(steps: NmWalkthroughStep[]): string {
+function segmentCountLabel(ctx: Context, steps: NmWalkthroughStep[]): string {
   const choiceCount = steps.filter((s) => s.step_type === 'choice').length;
   const actionCount = steps.filter((s) => s.step_type === 'action').length;
-  if (choiceCount > 0) return `${choiceCount} 个选项`;
-  if (actionCount > 0) return `${actionCount} 项行动`;
-  return `${steps.length} 步`;
+  if (choiceCount > 0) return ctx.i18n.t('guide.choices', { count: choiceCount });
+  if (actionCount > 0) return ctx.i18n.t('guide.actions', { count: actionCount });
+  return ctx.i18n.t('guide.steps', { count: steps.length });
 }
 
 export function createWalkthroughTab(ctx: Context, store: DetailStore) {
@@ -98,7 +98,7 @@ export function createWalkthroughTab(ctx: Context, store: DetailStore) {
     }, [activeWtId]);
 
     if (!work) {
-      return <StatusView k="wt" state={state} store={store} game={game} what="攻略" />;
+      return <StatusView ctx={ctx} k="wt" state={state} store={store} game={game} what={ctx.i18n.t('tabs.guide')} />;
     }
 
     const handleRefresh = () => {
@@ -110,8 +110,8 @@ export function createWalkthroughTab(ctx: Context, store: DetailStore) {
     if (listState.status === 'loading' || listState.status === 'idle') {
       return (
         <Column k={`wt-loading-${workId}`} gap="md" width="full">
-          <SectionTitle k="wt-title-loading" title="游戏攻略" />
-          <Text text="正在从鲲 Galgame 加载攻略…" size="sm" tone="muted" />
+          <SectionTitle k="wt-title-loading" title={ctx.i18n.t('tabs.guideTitle')} />
+          <Text text={ctx.i18n.t('guide.loading')} size="sm" tone="muted" />
           <Skeleton lines={6} height={16} />
         </Column>
       );
@@ -122,12 +122,12 @@ export function createWalkthroughTab(ctx: Context, store: DetailStore) {
         <Column k={`wt-err-${workId}`} gap="md" width="full" align="center">
           <Empty
             icon="cloud-alert-outline"
-            title="获取鲲 Galgame 攻略失败"
+            title={ctx.i18n.t('guide.error')}
             description={listState.error}
           />
           <Button
             k="wt-list-retry"
-            label="重试"
+            label={ctx.i18n.t('common.retry')}
             icon="refresh"
             variant="secondary"
             size="sm"
@@ -142,13 +142,13 @@ export function createWalkthroughTab(ctx: Context, store: DetailStore) {
         <Column k={`wt-empty-${workId}`} gap="md" width="full">
           <SectionTitle
             k="wt-title-empty"
-            title="游戏攻略"
+            title={ctx.i18n.t('tabs.guideTitle')}
             extra={
               <IconButton
                 k="wt-empty-refresh"
                 icon="refresh"
                 size="sm"
-                label="重新检查攻略"
+                label={ctx.i18n.t('guide.recheck')}
                 disabled={listState.refreshing}
                 onPress={handleRefresh}
               />
@@ -156,8 +156,8 @@ export function createWalkthroughTab(ctx: Context, store: DetailStore) {
           />
           <Empty
             icon="text-box-search-outline"
-            title="暂无攻略"
-            description="鲲 Galgame 暂未收录这部作品的分支攻略。"
+            title={ctx.i18n.t('guide.empty')}
+            description={ctx.i18n.t('guide.emptyHint')}
           />
         </Column>
       );
@@ -170,12 +170,12 @@ export function createWalkthroughTab(ctx: Context, store: DetailStore) {
           <Column k={`wt-detail-err-${activeWtId}`} gap="md" width="full" align="center">
             <Empty
               icon="cloud-alert-outline"
-              title="获取攻略详情失败"
+              title={ctx.i18n.t('guide.detailError')}
               description={wtState.error}
             />
             <Button
               k="wt-detail-retry"
-              label="重试"
+              label={ctx.i18n.t('common.retry')}
               icon="refresh"
               variant="secondary"
               size="sm"
@@ -186,8 +186,8 @@ export function createWalkthroughTab(ctx: Context, store: DetailStore) {
       }
       return (
         <Column k={`wt-detail-loading-${activeWtId}`} gap="md" width="full">
-          <SectionTitle k="wt-title-detail-loading" title="游戏攻略" />
-          <Text text="正在加载选项与路线结构…" size="sm" tone="muted" />
+          <SectionTitle k="wt-title-detail-loading" title={ctx.i18n.t('tabs.guideTitle')} />
+          <Text text={ctx.i18n.t('guide.routesLoading')} size="sm" tone="muted" />
           <Skeleton lines={8} height={16} />
         </Column>
       );
@@ -262,7 +262,7 @@ export function createWalkthroughTab(ctx: Context, store: DetailStore) {
         const sv = step.save_key ? index.saveMap.get(step.save_key) : undefined;
         const t = sv
           ? resolveText(sv.label, sv.localized, effectiveLang)
-          : resolveText(step.text || step.save_key || '存档点', step.localized, effectiveLang);
+          : resolveText(step.text || step.save_key || ctx.i18n.t('guide.save'), step.localized, effectiveLang);
         return (
           <Row
             key={k}
@@ -277,7 +277,7 @@ export function createWalkthroughTab(ctx: Context, store: DetailStore) {
             <Icon name="content-save-outline" size={14} color="accentSoftText" />
             <Row gap={6} align="center" wrap={true} grow={1} basis={0} minWidth={0}>
               <Text
-                text={`在此存档：${t.primary}`}
+                text={ctx.i18n.t('guide.saveHere', { name: t.primary })}
                 size="xs"
                 weight="semibold"
                 color="accentSoftText"
@@ -296,8 +296,8 @@ export function createWalkthroughTab(ctx: Context, store: DetailStore) {
           .map((a) => formatInlineBilingual(resolveText(a.text, a.localized, effectiveLang)))
           .filter(Boolean);
         const extraLine = [
-          alts.length > 0 ? `可选替代：${alts.join(' / ')}` : '',
-          remark?.primary ? `备注：${formatInlineBilingual(remark)}` : '',
+          alts.length > 0 ? ctx.i18n.t('guide.alternatives', { options: alts.join(' / ') }) : '',
+          remark?.primary ? ctx.i18n.t('guide.remark', { note: formatInlineBilingual(remark) }) : '',
         ]
           .filter(Boolean)
           .join(' · ');
@@ -320,7 +320,7 @@ export function createWalkthroughTab(ctx: Context, store: DetailStore) {
               <Row gap={6} align="center" wrap={true}>
                 <Text text={t.primary} size="sm" weight="medium" tone="strong" selectable={true} />
                 {t.secondary ? <Text text={`(${t.secondary})`} size="xs" tone="muted" selectable={true} /> : null}
-                {step.achievement ? <Badge label="成就" tone="warning" icon="trophy" /> : null}
+                {step.achievement ? <Badge label={ctx.i18n.t('guide.achievement')} tone="warning" icon="trophy" /> : null}
               </Row>
               {extraLine ? <Text text={extraLine} size="xs" tone="faint" selectable={true} /> : null}
             </Column>
@@ -407,7 +407,7 @@ export function createWalkthroughTab(ctx: Context, store: DetailStore) {
         : '';
 
       const fromLabel =
-        fromType === 'save' ? `读取「${fromText.primary}」` : fromText.primary;
+        fromType === 'save' ? ctx.i18n.t('guide.load', { save: fromText.primary }) : fromText.primary;
 
       let choiceSeq = 0;
 
@@ -470,7 +470,7 @@ export function createWalkthroughTab(ctx: Context, store: DetailStore) {
               </Row>
 
               {endTag ? <Badge label={endTag} tone={endingTone(targetEnding)} /> : null}
-              <Text text={segmentCountLabel(rawSteps)} size="xs" tone="faint" wrap={false} />
+              <Text text={segmentCountLabel(ctx, rawSteps)} size="xs" tone="faint" wrap={false} />
               {showSectionName && secTitle ? (
                 <Text text={`· ${secTitle}`} size="xs" tone="faint" />
               ) : null}
@@ -488,7 +488,7 @@ export function createWalkthroughTab(ctx: Context, store: DetailStore) {
                 border={1}
                 borderColor={{ light: '#f59e0b@0.25', dark: '#f59e0b@0.3' }}
               >
-                <Text text="前置条件" size="xs" weight="bold" tone="warning" />
+                <Text text={ctx.i18n.t('guide.requirements')} size="xs" weight="bold" tone="warning" />
                 {condResolved?.primary ? (
                   <Row gap={6} align="center" wrap={true}>
                     <Text text={condResolved.primary} size="xs" tone="strong" selectable={true} />
@@ -499,7 +499,7 @@ export function createWalkthroughTab(ctx: Context, store: DetailStore) {
                 ) : null}
                 {reqEndings.length > 0 ? (
                   <Row gap={6} align="center" wrap={true}>
-                    <Text text="需先看过" size="xs" tone="muted" wrap={false} />
+                    <Text text={ctx.i18n.t('guide.viewFirst')} size="xs" tone="muted" wrap={false} />
                     {reqEndings.map((re) => (
                       <Badge key={`req-${re.key}`} label={re.label} tone="warning" />
                     ))}
@@ -510,7 +510,7 @@ export function createWalkthroughTab(ctx: Context, store: DetailStore) {
 
             {saveOriginTitle && saveOriginKey !== seg.section_key ? (
               <Text
-                text={`存档来源：「${fromText.primary}」位于「${saveOriginTitle}」分支中`}
+                text={ctx.i18n.t('guide.source', { name: fromText.primary, branch: saveOriginTitle })}
                 size="xs"
                 tone="faint"
               />
@@ -521,8 +521,8 @@ export function createWalkthroughTab(ctx: Context, store: DetailStore) {
               <Text
                 text={
                   hiddenCount > 0
-                    ? `本段没有选项或存档点（已隐藏 ${hiddenCount} 条行动/备注）。`
-                    : '本段无额外选项，直接推进即可。'
+                    ? ctx.i18n.t('guide.hidden', { count: hiddenCount })
+                    : ctx.i18n.t('guide.continue')
                 }
                 size="xs"
                 tone="muted"
@@ -540,7 +540,7 @@ export function createWalkthroughTab(ctx: Context, store: DetailStore) {
             {remainingSteps > 0 ? (
               <TextLink
                 k={`seg-more-${seg.key}`}
-                text={`展开后续步骤（还有 ${remainingSteps} 项）`}
+                text={ctx.i18n.t('guide.more', { count: remainingSteps })}
                 onPress={() =>
                   setStepLimits((prev) => ({
                     ...prev,
@@ -603,11 +603,11 @@ export function createWalkthroughTab(ctx: Context, store: DetailStore) {
 
     const sourceName = walkthroughSourceLabel(wt.source, wt.source_url);
     const metaNotice = [
-      `整理自 ${sourceName}`,
-      wt.source_author ? `作者 ${wt.source_author}` : '',
-      wt.source_updated_on ? `原页更新于 ${wt.source_updated_on}` : '',
-      wt.lang ? `原文语言：${languageLabel(wt.lang)}` : '',
-      hasTranslations ? '中文选项为机器翻译，游戏内以原文为准' : '',
+      ctx.i18n.t('guide.sourceName', { name: sourceName }),
+      wt.source_author ? ctx.i18n.t('guide.author', { name: wt.source_author }) : '',
+      wt.source_updated_on ? ctx.i18n.t('guide.updated', { date: wt.source_updated_on }) : '',
+      wt.lang ? ctx.i18n.t('guide.language', { language: languageLabel(wt.lang) }) : '',
+      hasTranslations ? ctx.i18n.t('guide.machine') : '',
     ]
       .filter(Boolean)
       .join(' · ');
@@ -616,13 +616,13 @@ export function createWalkthroughTab(ctx: Context, store: DetailStore) {
 
     const viewItems: Array<{ key: ViewMode; label: string }> = hasChars
       ? [
-          { key: 'character', label: '按角色' },
-          { key: 'order', label: '按顺序' },
-          { key: 'flowchart', label: '流程图' },
+          { key: 'character', label: ctx.i18n.t('guide.byCharacter') },
+          { key: 'order', label: ctx.i18n.t('guide.inOrder') },
+          { key: 'flowchart', label: ctx.i18n.t('guide.flow') },
         ]
       : [
-          { key: 'order', label: '按顺序' },
-          { key: 'flowchart', label: '流程图' },
+          { key: 'order', label: ctx.i18n.t('guide.inOrder') },
+          { key: 'flowchart', label: ctx.i18n.t('guide.flow') },
         ];
 
     // 按角色视图：当前选中角色的段落集合与聚焦段落
@@ -639,7 +639,7 @@ export function createWalkthroughTab(ctx: Context, store: DetailStore) {
         {/* 顶栏：标题 + 语言切换 + 刷新 */}
         <SectionTitle
           k="wt-title"
-          title="游戏攻略"
+          title={ctx.i18n.t('tabs.guideTitle')}
           extra={
             <Row gap={8} align="center">
               {hasTranslations ? (
@@ -647,9 +647,9 @@ export function createWalkthroughTab(ctx: Context, store: DetailStore) {
                   k="wt-lang"
                   value={effectiveLang}
                   items={[
-                    { key: 'bilingual', label: '双语' },
-                    { key: 'original', label: '原文' },
-                    { key: 'zh', label: '中文' },
+                    { key: 'bilingual', label: ctx.i18n.t('guide.bilingual') },
+                    { key: 'original', label: ctx.i18n.t('guide.original') },
+                    { key: 'zh', label: ctx.i18n.t('guide.chinese') },
                   ]}
                   onChange={setLangMode}
                 />
@@ -658,7 +658,7 @@ export function createWalkthroughTab(ctx: Context, store: DetailStore) {
                 k="wt-refresh"
                 icon="refresh"
                 size="sm"
-                label={wtState.refreshing ? '同步中…' : '刷新攻略'}
+                label={wtState.refreshing ? ctx.i18n.t('sync.busy') : ctx.i18n.t('guide.refresh')}
                 disabled={wtState.refreshing}
                 onPress={handleRefresh}
               />
@@ -669,11 +669,11 @@ export function createWalkthroughTab(ctx: Context, store: DetailStore) {
         {/* 多篇攻略切换 */}
         {listState.items.length > 1 ? (
           <Row k="wt-picker" gap={6} wrap={true} align="center" width="full">
-            <Text text="切换攻略" size="xs" tone="muted" wrap={false} />
+            <Text text={ctx.i18n.t('guide.switch')} size="xs" tone="muted" wrap={false} />
             {listState.items.map((it, i) => (
               <Chip
                 k={`wt-pick-${it.id}`}
-                text={walkthroughOptionLabel(it, i)}
+                text={walkthroughOptionLabel(ctx, it, i)}
                 tone={it.id === activeWtId ? 'accent' : 'neutral'}
                 onPress={() => setSelectedWtId(it.id)}
               />
@@ -696,28 +696,28 @@ export function createWalkthroughTab(ctx: Context, store: DetailStore) {
             <Row gap={12} align="center" wrap={true}>
               <Row gap={4} align="center">
                 <Icon name="trophy-outline" size={14} tone="muted" />
-                <Text text={`${wt.ending_count ?? (chart.endings?.length || 0)} 个结局`} size="xs" tone="muted" wrap={false} />
+                <Text text={ctx.i18n.t('guide.endings', { count: wt.ending_count ?? (chart.endings?.length || 0) })} size="xs" tone="muted" wrap={false} />
               </Row>
               <Row gap={4} align="center">
                 <Icon name="content-save-outline" size={14} tone="muted" />
-                <Text text={`${wt.save_count ?? (chart.saves?.length || 0)} 个存档点`} size="xs" tone="muted" wrap={false} />
+                <Text text={ctx.i18n.t('guide.saves', { count: wt.save_count ?? (chart.saves?.length || 0) })} size="xs" tone="muted" wrap={false} />
               </Row>
               {hasChars ? (
                 <Row gap={4} align="center">
                   <Icon name="account" size={14} tone="muted" />
-                  <Text text={`${wt.characters!.length} 名角色`} size="xs" tone="muted" wrap={false} />
+                  <Text text={ctx.i18n.t('guide.characters', { count: wt.characters!.length })} size="xs" tone="muted" wrap={false} />
                 </Row>
               ) : null}
               <Row gap={4} align="center">
                 <Icon name="file-tree-outline" size={14} tone="muted" />
-                <Text text={`${wt.segment_count ?? allSegments.length} 段分支`} size="xs" tone="muted" wrap={false} />
+                <Text text={ctx.i18n.t('guide.branches', { count: wt.segment_count ?? allSegments.length })} size="xs" tone="muted" wrap={false} />
               </Row>
             </Row>
 
             {wt.source_url ? (
               <Button
                 k="wt-open-source"
-                label="查看原攻略页面"
+                label={ctx.i18n.t('guide.open')}
                 icon="open-in-new"
                 variant="ghost"
                 size="sm"
@@ -759,12 +759,12 @@ export function createWalkthroughTab(ctx: Context, store: DetailStore) {
             {effectiveView === 'flowchart' && hasChars ? (
               <Row gap={6} align="center">
                 <Switch checked={showAllRoutes} onChange={setShowAllRoutes} />
-                <Text text="显示全部路线" size="xs" tone="muted" wrap={false} />
+                <Text text={ctx.i18n.t('guide.all')} size="xs" tone="muted" wrap={false} />
               </Row>
             ) : effectiveView !== 'flowchart' ? (
               <Chip
                 k="wt-choices-only"
-                text={choicesOnly ? '仅看选项与存档（已开启）' : '仅看选项与存档'}
+                text={choicesOnly ? ctx.i18n.t('guide.onlyOn') : ctx.i18n.t('guide.only')}
                 tone={choicesOnly ? 'accent' : 'neutral'}
                 onPress={() => setChoicesOnly(!choicesOnly)}
               />
@@ -827,7 +827,7 @@ export function createWalkthroughTab(ctx: Context, store: DetailStore) {
                   borderColor="cardBorder"
                 >
                   <Text
-                    text={`本路线分 ${routeSegments.length} 段，点击切换到对应段落`}
+                    text={ctx.i18n.t('guide.sections', { count: routeSegments.length })}
                     size="xs"
                     tone="muted"
                     marginBottom={4}
@@ -868,7 +868,7 @@ export function createWalkthroughTab(ctx: Context, store: DetailStore) {
                           />
                         </Row>
                         <Text
-                          text={segmentCountLabel(seg.steps || [])}
+                          text={segmentCountLabel(ctx, seg.steps || [])}
                           size="xs"
                           color={active ? 'accentSoftText' : 'textFaint'}
                           wrap={false}
@@ -883,7 +883,7 @@ export function createWalkthroughTab(ctx: Context, store: DetailStore) {
               {activeCharSeg ? (
                 renderSegmentDetail(activeCharSeg, activeRoute?.color || '#64748b', true)
               ) : (
-                <Text text="该角色路线下暂无攻略分支。" size="sm" tone="muted" />
+                <Text text={ctx.i18n.t('guide.noCharacter')} size="sm" tone="muted" />
               )}
             </Column>
           </Row>
@@ -897,7 +897,7 @@ export function createWalkthroughTab(ctx: Context, store: DetailStore) {
                 {allSegments.length <= 8 ? (
                   <Chip
                     k="wt-sec-all"
-                    text="全部章节"
+                    text={ctx.i18n.t('guide.allChapters')}
                     count={String(allSegments.length)}
                     tone={effectiveSectionKey === ALL_SECTIONS_KEY ? 'accent' : 'neutral'}
                     onPress={() => setSelectedSection(ALL_SECTIONS_KEY)}
@@ -920,7 +920,7 @@ export function createWalkthroughTab(ctx: Context, store: DetailStore) {
             ) : null}
 
             {orderSegments.length === 0 ? (
-              <Text text="该章节下暂无攻略分支。" size="sm" tone="muted" />
+              <Text text={ctx.i18n.t('guide.noChapter')} size="sm" tone="muted" />
             ) : (
               <Column k="wt-order-segs" gap={12} width="full">
                 {orderSegments.map((seg, i) => {
@@ -935,7 +935,7 @@ export function createWalkthroughTab(ctx: Context, store: DetailStore) {
                     <Collapsible
                       key={segKey}
                       k={segKey}
-                      title={`${fromT.primary} → ${toT.primary}  ·  ${segmentCountLabel(seg.steps || [])}`}
+                      title={`${fromT.primary} → ${toT.primary}  ·  ${segmentCountLabel(ctx, seg.steps || [])}`}
                       icon={isEnding ? 'trophy-outline' : 'file-tree-outline'}
                       defaultOpen={focused || orderAutoExpand || i === 0}
                     >
@@ -984,7 +984,7 @@ export function createWalkthroughTab(ctx: Context, store: DetailStore) {
                         </Column>
                       </Row>
                       <Text
-                        text={`${route.endings.length} 个结局 · ${route.segments.length} 段`}
+                        text={ctx.i18n.t('guide.summary', { endings: route.endings.length, sections: route.segments.length })}
                         size="xs"
                         tone="muted"
                         maxLines={1}
@@ -996,6 +996,7 @@ export function createWalkthroughTab(ctx: Context, store: DetailStore) {
             ) : null}
 
             <WalkthroughFlowchart
+              ctx={ctx}
               k={`wt-fc-${activeWtId}-${showAllRoutes ? 'all' : activeRoute?.key || ''}`}
               wt={wt}
               index={index}

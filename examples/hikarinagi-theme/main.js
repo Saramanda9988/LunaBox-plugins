@@ -198,41 +198,41 @@ function sidebarOnMaterial(isDark) {
 }
 function apply(ctx) {
   ctx.config.define({
-    title: "Hikarinagi \u4E3B\u9898",
-    description: "\u6309 Hina UI \u8BBE\u8BA1\u8BED\u8A00\u91CD\u65B0\u914D\u8272\u5BBF\u4E3B\u754C\u9762\uFF1A\u7EAF\u51C0\u4E2D\u6027\u7070\u3001\u53D1\u4E1D\u7EBF\u5206\u9694\u4E0E Hikarinagi \u9752\u8272\u5F3A\u8C03\u8272\u3002",
-    icon: "palette-outline",
+    title: ctx.i18n.t("settings.title"),
+    description: ctx.i18n.t("settings.description"),
+    icon: "palette",
     fields: [
       {
         key: "lockBackground",
         type: "boolean",
-        label: "\u9501\u5B9A\u914D\u8272\uFF08\u505C\u7528\u81EA\u5B9A\u4E49\u80CC\u666F\uFF09",
-        description: "\u5F00\u542F\u540E\u672C\u63D2\u4EF6\u542F\u7528\u671F\u95F4\u4E0D\u4F7F\u7528\u81EA\u5B9A\u4E49\u80CC\u666F\u56FE\u4E0E\u73BB\u7483\u6A21\u5F0F\uFF0C\u907F\u514D\u80CC\u666F\u7834\u574F Hina \u7684\u914D\u8272\u5C42\u7EA7\uFF1B\u5173\u95ED\u540E\u4E24\u8005\u53E0\u52A0\uFF0C\u6548\u679C\u4E0D\u4F5C\u4FDD\u8BC1\u3002",
+        label: ctx.i18n.t("settings.lock"),
+        description: ctx.i18n.t("settings.lockHint"),
         default: true
       },
       {
         key: "showWordmark",
         type: "boolean",
-        label: "\u663E\u793A Hikarinagi \u5B57\u6807",
-        description: "\u4FA7\u8FB9\u680F\u4E0E\u9876\u680F\u7684 LunaBox \u5B57\u6807\u66FF\u6362\u4E3A Hikarinagi \u5B57\u6807\uFF1B\u5173\u95ED\u540E\u4E0D\u663E\u793A\u5B57\u6807\u3002",
+        label: ctx.i18n.t("settings.wordmark"),
+        description: ctx.i18n.t("settings.wordmarkHint"),
         default: true
       },
       {
         key: "showIcon",
         type: "boolean",
-        label: "\u663E\u793A\u5E94\u7528\u56FE\u6807",
-        description: "\u4FA7\u8FB9\u680F\u5B57\u6807\u524D\u7684\u6708\u4EAE\u56FE\u6807\uFF1BHikarinagi \u5B57\u6807\u81EA\u5E26\u8BC6\u522B\u5EA6\uFF0C\u9ED8\u8BA4\u9690\u85CF\u3002",
+        label: ctx.i18n.t("settings.icon"),
+        description: ctx.i18n.t("settings.iconHint"),
         default: false
       },
       {
         key: "sidebarMaterial",
         type: "enum",
-        label: "\u4FA7\u8FB9\u680F\u6750\u8D28",
-        description: "\u4FA7\u8FB9\u680F\u900F\u51FA\u7CFB\u7EDF\u7684\u534A\u900F\u660E\u78E8\u7802\u6750\u8D28\uFF0C\u4FDD\u6301 Hina \u7684\u9ED1\u767D\u914D\u8272\uFF08Windows 11 22H2 \u53CA\u4EE5\u4E0A\u3001macOS\uFF1BLinux \u4FDD\u6301\u4E0D\u900F\u660E\uFF09\u3002Windows \u4E0A\u7B2C\u4E00\u6B21\u5F00\u542F\u9700\u91CD\u542F LunaBox \u540E\u751F\u6548\uFF1B\u5F00\u542F\u81EA\u5B9A\u4E49\u80CC\u666F\u65F6\u4E0D\u751F\u6548\u3002",
+        label: ctx.i18n.t("settings.material"),
+        description: ctx.i18n.t("settings.materialHint"),
         default: "acrylic",
         options: [
-          { value: "acrylic", label: "\u78E8\u7802\uFF08Acrylic\uFF09" },
-          { value: "mica", label: "\u4E91\u6BCD\uFF08Mica\uFF0C\u53D6\u58C1\u7EB8\u8272\u8C03\uFF09" },
-          { value: "off", label: "\u5173\u95ED\uFF08\u4E0D\u900F\u660E\uFF09" }
+          { value: "acrylic", label: ctx.i18n.t("material.acrylic") },
+          { value: "mica", label: ctx.i18n.t("material.mica") },
+          { value: "off", label: ctx.i18n.t("material.off") }
         ]
       }
     ]

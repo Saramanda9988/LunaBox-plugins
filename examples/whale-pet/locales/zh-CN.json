@@ -1,0 +1,14 @@
+{
+  "settings": {
+    "title": "哦鲸鲸设置",
+    "anchor": "停靠位置",
+    "left": "左下角",
+    "right": "右下角",
+    "size": "挂件大小（px）",
+    "sound": "点击音效",
+    "duck": "小黄鸭",
+    "effect": "音效 2",
+    "mute": "静音",
+    "volume": "音量（%）"
+  }
+}

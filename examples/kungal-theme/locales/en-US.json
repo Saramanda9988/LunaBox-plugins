@@ -1,0 +1,19 @@
+{
+  "settings": {
+    "title": "KunGal Theme",
+    "description": "Apply KunUI colors with lavender grays, borderless cards, 12 px corners and KunGal blue.",
+    "lock": "Use solid backgrounds",
+    "lockHint": "Keep custom backgrounds and glass effects by default. Enable to use a solid background while the theme is active.",
+    "wordmark": "Show the KunGal wordmark",
+    "wordmarkHint": "Replace the LunaBox wordmark in the sidebar and top bar with KunGal.",
+    "mascot": "Show the KunGal mascot in the sidebar",
+    "mascotHint": "Replace the moon before the wordmark with the rounded KunGal mascot icon.",
+    "material": "Sidebar material",
+    "materialHint": "Use a translucent sidebar on macOS and Windows 11 22H2 or later. Restart LunaBox the first time on Windows. Linux uses a solid background. Custom backgrounds take precedence."
+  },
+  "material": {
+    "off": "Off (opaque)",
+    "acrylic": "Acrylic",
+    "mica": "Mica (wallpaper tint)"
+  }
+}

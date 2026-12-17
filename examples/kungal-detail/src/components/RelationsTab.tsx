@@ -5,20 +5,19 @@ import type { DetailStore } from '../store';
 import type { NmWorkBasic, SlotRenderProps } from '../types';
 import { SectionTitle, StatusView } from './common';
 
-const MEDIUM_LABEL: Record<string, string> = {
-  galgame: 'Galgame',
-  anime: '动画',
-  manga: '漫画',
-  novel: '小说',
-  music: '音乐',
-};
-
 /** 宿主 Grid 按整个主区宽度估列数，标签页只占左栏，所以固定列数（见 CharactersTab） */
 const WORK_COLS = 4;
 const WORK_COVER_H = 260;
 
 export function createRelationsTab(ctx: Context, store: DetailStore) {
   return function RelationsTab({ game, blurNsfw }: SlotRenderProps) {
+    const mediumLabels: Record<string, string> = {
+      galgame: 'Galgame',
+      anime: ctx.i18n.t('relations.anime'),
+      manga: ctx.i18n.t('relations.manga'),
+      novel: ctx.i18n.t('relations.novel'),
+      music: ctx.i18n.t('relations.music'),
+    };
     const state = store.useGameDetail(game);
     const work = state.detail;
     const gameId = game?.id ? String(game.id) : '';
@@ -30,7 +29,7 @@ export function createRelationsTab(ctx: Context, store: DetailStore) {
     const seriesState = store.useSeries(firstSeries?.id || '');
 
     if (!work) {
-      return <StatusView k="rel" state={state} store={store} game={game} what="关联作品" />;
+      return <StatusView ctx={ctx} k="rel" state={state} store={store} game={game} what={ctx.i18n.t('tabs.related')} />;
     }
 
     /** 作品卡：封面 + 关系 / 类型 + 名称 + 日期；被鲲 Galgame 认领的作品可点开网页 */
@@ -57,7 +56,7 @@ export function createRelationsTab(ctx: Context, store: DetailStore) {
             <Image k={`${key}-cover`} src={cover.url} width="full" height={WORK_COVER_H} radius={10} fit="cover" blur={blurred} />
           ) : (
             <Column k={`${key}-nocover`} width="full" height={WORK_COVER_H} radius={10} background="chipBg" align="center" justify="center">
-              <Text text={MEDIUM_LABEL[w.medium || ''] || '暂无封面'} size="xs" tone="faint" />
+              <Text text={mediumLabels[w.medium || ''] || ctx.i18n.t('relations.noCover')} size="xs" tone="faint" />
             </Column>
           )}
           <Text text={badge} size="xs" weight="medium" color="accentSoftText" maxLines={1} />
@@ -65,7 +64,7 @@ export function createRelationsTab(ctx: Context, store: DetailStore) {
           {/* 标题换行数不同时，把日期压到卡片底部，同一行的卡片底边对齐 */}
           <Spacer />
           <Text
-            text={[formatDate(w.release_date, w.release_date_precision), w.content_rating === 'r18' ? 'R18' : '']
+            text={[formatDate(w.release_date, w.release_date_precision), w.content_rating === 'r18' ? ctx.i18n.t('header.adult') : '']
               .filter(Boolean)
               .join(' · ') || ' '}
             size="xs"
@@ -86,21 +85,21 @@ export function createRelationsTab(ctx: Context, store: DetailStore) {
       <Column k={`rel-${gameId}`} gap={28} width="full">
         {firstSeries ? (
           <Column k="series-sec" gap="md" width="full">
-            <SectionTitle k="series-title" title={`Galgame 系列 · ${firstSeries.display_name}`} />
+            <SectionTitle k="series-title" title={ctx.i18n.t('relations.series', { name: firstSeries.display_name })} />
             {seriesState.loading && members.length === 0 ? (
-              <Text text="正在加载系列作品…" size="sm" tone="muted" />
+              <Text text={ctx.i18n.t('relations.loading')} size="sm" tone="muted" />
             ) : seriesState.error && members.length === 0 ? (
               <Text text={seriesState.error} size="sm" tone="danger" />
             ) : (
               <Grid k="series-grid" cols={WORK_COLS} gap="md">
                 {members.map((w) =>
-                  card(w, `series-${w.id}`, MEDIUM_LABEL[w.medium || ''] || 'Galgame', w.id === work.id),
+                  card(w, `series-${w.id}`, mediumLabels[w.medium || ''] || 'Galgame', w.id === work.id),
                 )}
               </Grid>
             )}
             {otherSeries.length > 0 ? (
               <Text
-                text={`同时属于：${otherSeries.map((s) => s.display_name).join('、')}`}
+                text={ctx.i18n.t('relations.also', { series: otherSeries.map((s) => s.display_name).join('、') })}
                 size="xs"
                 tone="muted"
               />
@@ -110,13 +109,13 @@ export function createRelationsTab(ctx: Context, store: DetailStore) {
 
         {relations.length > 0 ? (
           <Column k="relations-sec" gap="md" width="full">
-            <SectionTitle k="relations-title" title="关联作品" />
+            <SectionTitle k="relations-title" title={ctx.i18n.t('tabs.related')} />
             <Grid k="relations-grid" cols={WORK_COLS} gap="md">
               {relations.map((r, i) =>
                 card(
                   r.work,
                   `relation-${r.work.id}-${i}`,
-                  [r.phrase || r.relation_type, MEDIUM_LABEL[r.work.medium || ''] || ''].filter(Boolean).join(' · '),
+                  [r.phrase || r.relation_type, mediumLabels[r.work.medium || ''] || ''].filter(Boolean).join(' · '),
                   false,
                 ),
               )}
@@ -125,7 +124,7 @@ export function createRelationsTab(ctx: Context, store: DetailStore) {
         ) : null}
 
         {!firstSeries && relations.length === 0 ? (
-          <Text text="鲲 Galgame 暂未收录这部作品的系列与关联作品。" size="sm" tone="muted" />
+          <Text text={ctx.i18n.t('relations.empty')} size="sm" tone="muted" />
         ) : null}
       </Column>
     );

@@ -75,8 +75,8 @@ export function createDetailAside(ctx: Context, store: DetailStore) {
       return (
         <Column k="aside-loading" gap="md" width="full">
           <Row justify="between" align="center" width="full">
-            <Text text="游戏详情" size="base" weight="semibold" tone="strong" />
-            <Text text="同步中…" size="xs" tone="muted" />
+            <Text text={ctx.i18n.t('details.title')} size="base" weight="semibold" tone="strong" />
+            <Text text={ctx.i18n.t('sync.busy')} size="xs" tone="muted" />
           </Row>
           <Skeleton lines={7} height={14} />
         </Column>
@@ -112,7 +112,7 @@ export function createDetailAside(ctx: Context, store: DetailStore) {
       detail!.external_links.forEach((el) => {
         if (el?.url) {
           links.push({
-            label: String(el.label || el.name || '外部链接'),
+            label: String(el.label || el.name || ctx.i18n.t('details.external')),
             url: String(el.url),
             icon: 'link-variant',
           });
@@ -149,8 +149,8 @@ export function createDetailAside(ctx: Context, store: DetailStore) {
         <Column k="aside-info-sec" gap="md" width="full">
           <Row justify="between" align="center" width="full">
             <Row gap="xs" align="center">
-              <Text text="游戏信息" size="sm" weight="semibold" tone="strong" />
-              {detail?.nsfw ? <Badge label="R-18" tone="danger" /> : null}
+              <Text text={ctx.i18n.t('details.info')} size="sm" weight="semibold" tone="strong" />
+              {detail?.nsfw ? <Badge label={ctx.i18n.t('details.adult')} tone="danger" /> : null}
             </Row>
             {detail ? (
               <Row gap="xs" align="center">
@@ -158,7 +158,7 @@ export function createDetailAside(ctx: Context, store: DetailStore) {
                   k="aside-refresh-btn"
                   icon="refresh"
                   size="sm"
-                  label="刷新 Hikarinagi 详情"
+                  label={ctx.i18n.t('sync.refresh')}
                   disabled={state.refreshing}
                   onPress={() => store.loadGame(game, { force: true })}
                 />
@@ -166,14 +166,14 @@ export function createDetailAside(ctx: Context, store: DetailStore) {
                   k="aside-open-hn"
                   icon="open-in-new"
                   size="sm"
-                  label="在浏览器打开 Hikarinagi"
+                  label={ctx.i18n.t('details.open')}
                   onPress={() => ctx.shell.openURL(`${SITE_GALGAME_BASE}${detail.id}`)}
                 />
               </Row>
             ) : (
               <Row gap="xs" align="center">
                 <Text
-                  text={state.status === 'error' ? '同步失败' : '未匹配'}
+                  text={state.status === 'error' ? ctx.i18n.t('sync.failed') : ctx.i18n.t('sync.unmatched')}
                   size="xs"
                   tone="warning"
                 />
@@ -181,7 +181,7 @@ export function createDetailAside(ctx: Context, store: DetailStore) {
                   k="aside-retry-btn"
                   icon="refresh"
                   size="sm"
-                  label="重试匹配"
+                  label={ctx.i18n.t('sync.retry')}
                   disabled={state.refreshing}
                   onPress={() => store.loadGame(game, { force: true })}
                 />
@@ -191,20 +191,20 @@ export function createDetailAside(ctx: Context, store: DetailStore) {
 
           {detail ? (
             <Column k="aside-kv-list" gap={12} width="full">
-              <InfoRow label="开发" value={detail.developer} />
-              <InfoRow label="发行" value={detail.publisher} />
-              <InfoRow label="首发" value={formatReleaseDate(detail)} />
-              <InfoRow label="类型" value={detail.adv_type} />
-              <InfoRow label="平台" value={platforms.join('、')} />
-              <InfoRow label="语言" value={langs.join('、')} />
-              <InfoRow label="引擎" value={detail.engine} />
-              <InfoRow label="状态" value={formatStatusLabel(detail)} />
-              <InfoRow label="分级" value={detail.nsfw ? 'R-18 / 成人向' : '全年龄'} />
+              <InfoRow label={ctx.i18n.t('details.developer')} value={detail.developer} />
+              <InfoRow label={ctx.i18n.t('details.publisher')} value={detail.publisher} />
+              <InfoRow label={ctx.i18n.t('details.release')} value={formatReleaseDate(detail)} />
+              <InfoRow label={ctx.i18n.t('details.type')} value={detail.adv_type} />
+              <InfoRow label={ctx.i18n.t('details.platform')} value={platforms.join('、')} />
+              <InfoRow label={ctx.i18n.t('details.language')} value={langs.join('、')} />
+              <InfoRow label={ctx.i18n.t('details.engine')} value={detail.engine} />
+              <InfoRow label={ctx.i18n.t('details.status')} value={formatStatusLabel(detail)} />
+              <InfoRow label={ctx.i18n.t('details.rating')} value={detail.nsfw ? ctx.i18n.t('details.restricted') : ctx.i18n.t('details.everyone')} />
               {prices.length > 0 ? (
-                <InfoRow label="定价" value={prices.slice(0, 3).join('\n')} />
+                <InfoRow label={ctx.i18n.t('details.price')} value={prices.slice(0, 3).join('\n')} />
               ) : null}
               {homepage ? (
-                <InfoRow label="官网">
+                <InfoRow label={ctx.i18n.t('details.website')}>
                   <AccentLink
                     k="aside-homepage"
                     text={homepage}
@@ -212,11 +212,11 @@ export function createDetailAside(ctx: Context, store: DetailStore) {
                   />
                 </InfoRow>
               ) : null}
-              <InfoRow label="原名" value={detail.origin_title} />
-              <InfoRow label="译名" value={detail.trans_title} />
-              <InfoRow label="英文" value={detail.en_title} />
+              <InfoRow label={ctx.i18n.t('details.original')} value={detail.origin_title} />
+              <InfoRow label={ctx.i18n.t('details.translation')} value={detail.trans_title} />
+              <InfoRow label={ctx.i18n.t('details.english')} value={detail.en_title} />
               {aliases.length > 0 ? (
-                <InfoRow label="别名">
+                <InfoRow label={ctx.i18n.t('details.aliases')}>
                   {shownAliases.map((al, idx) => (
                     <Text
                       key={`aside-alias-${idx}`}
@@ -229,7 +229,7 @@ export function createDetailAside(ctx: Context, store: DetailStore) {
                   {aliases.length > ALIAS_PREVIEW ? (
                     <AccentLink
                       k="aside-alias-toggle"
-                      text={aliasesOpen ? '收起' : `展开（共 ${aliases.length} 个）`}
+                      text={aliasesOpen ? ctx.i18n.t('overview.collapse') : ctx.i18n.t('details.expand', { count: aliases.length })}
                       onPress={() => setAliasesOpen(!aliasesOpen)}
                     />
                   ) : null}
@@ -241,13 +241,13 @@ export function createDetailAside(ctx: Context, store: DetailStore) {
               <Text
                 text={
                   state.error ||
-                  '没有匹配到 Hikarinagi 条目，请在「编辑 → 元数据来源」中添加「Hikarinagi」来源 ID 后重新匹配。'
+                  ctx.i18n.t('sync.addId')
                 }
                 size="xs"
                 tone={state.status === 'error' ? 'danger' : 'muted'}
               />
-              {game?.company ? <InfoRow label="开发" value={game.company} /> : null}
-              {game?.release_date ? <InfoRow label="首发" value={game.release_date} /> : null}
+              {game?.company ? <InfoRow label={ctx.i18n.t('details.developer')} value={game.company} /> : null}
+              {game?.release_date ? <InfoRow label={ctx.i18n.t('details.release')} value={game.release_date} /> : null}
             </Column>
           )}
         </Column>
@@ -257,7 +257,7 @@ export function createDetailAside(ctx: Context, store: DetailStore) {
           <>
             <Divider subtle={true} />
             <Column k="aside-links-sec" gap="sm" width="full">
-              <Text text="相关链接" size="sm" weight="semibold" tone="strong" />
+              <Text text={ctx.i18n.t('details.links')} size="sm" weight="semibold" tone="strong" />
               <Row gap={6} wrap={true} width="full">
                 {links.map((lk, idx) => (
                   <Row

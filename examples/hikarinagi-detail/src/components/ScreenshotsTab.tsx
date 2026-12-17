@@ -10,11 +10,12 @@ import {
   useEffect,
   useState,
 } from 'lunabox';
+import type { Context } from 'lunabox';
 import { isMediaSensitive } from '../format';
 import type { DetailStore } from '../store';
 import type { SlotRenderProps } from '../types';
 
-export function createScreenshotsTab(store: DetailStore) {
+export function createScreenshotsTab(ctx: Context, store: DetailStore) {
   return function ScreenshotsTab({ game, blurNsfw }: SlotRenderProps) {
     const state = store.useGameDetail(game);
     const detail = state.detail;
@@ -32,7 +33,7 @@ export function createScreenshotsTab(store: DetailStore) {
     if (state.status === 'loading' && !detail) {
       return (
         <Column k="ss-loading" gap="md" width="full">
-          <Text text="正在加载游戏截图…" size="sm" tone="muted" />
+          <Text text={ctx.i18n.t('shots.loading')} size="sm" tone="muted" />
           <Skeleton lines={5} height={18} />
         </Column>
       );
@@ -43,15 +44,15 @@ export function createScreenshotsTab(store: DetailStore) {
         <Column k="ss-unmatched" width="full" align="center" gap="sm">
           <Empty
             icon="image-off"
-            title={state.status === 'error' ? '获取 Hikarinagi 截图失败' : '没有匹配到 Hikarinagi 条目'}
+            title={state.status === 'error' ? ctx.i18n.t('shots.failed') : ctx.i18n.t('shots.unmatched')}
             description={
               state.error ||
-              '未能按游戏现有的 Hikarinagi ID 或名称找到对应条目。请前往「编辑 → 元数据来源」添加「Hikarinagi」的游戏 ID 后重新匹配。'
+              ctx.i18n.t('sync.noResult')
             }
           />
           <Button
             k="ss-retry"
-            label="重新匹配"
+            label={ctx.i18n.t('shots.rematch')}
             icon="refresh"
             variant="secondary"
             size="sm"
@@ -69,14 +70,14 @@ export function createScreenshotsTab(store: DetailStore) {
         {/* 顶栏（无外框，清爽标题 + 操作） */}
         <Row justify="between" align="center" width="full">
           <Row gap="sm" align="center">
-            <Text text="游戏截图" size="lg" weight="semibold" tone="strong" />
-            <Text text={`共 ${images.length} 张`} size="xs" tone="muted" />
+            <Text text={ctx.i18n.t('shots.title')} size="lg" weight="semibold" tone="strong" />
+            <Text text={ctx.i18n.t('shots.count', { count: images.length })} size="xs" tone="muted" />
           </Row>
           <Row gap="xs" align="center">
             {shouldBlurNsfw && sensitiveCount > 0 ? (
               <Button
                 k="ss-toggle-nsfw"
-                label={revealNsfw ? '隐藏敏感截图' : '显示敏感截图'}
+                label={revealNsfw ? ctx.i18n.t('shots.hide') : ctx.i18n.t('shots.show')}
                 icon="eye-outline"
                 variant="ghost"
                 size="sm"
@@ -85,7 +86,7 @@ export function createScreenshotsTab(store: DetailStore) {
             ) : null}
             <Button
               k="ss-refresh"
-              label={state.refreshing ? '刷新中…' : '刷新'}
+              label={state.refreshing ? ctx.i18n.t('shots.refreshing') : ctx.i18n.t('shots.refresh')}
               icon="refresh"
               variant="ghost"
               size="sm"
@@ -98,8 +99,8 @@ export function createScreenshotsTab(store: DetailStore) {
         {images.length === 0 ? (
           <Empty
             icon="image-off"
-            title="暂无游戏截图"
-            description="该条目在 Hikarinagi 上暂未收录截图。"
+            title={ctx.i18n.t('shots.empty')}
+            description={ctx.i18n.t('shots.emptyHint')}
           />
         ) : (
           <Grid k="ss-grid" cols={2} gap="md">
@@ -126,7 +127,7 @@ export function createScreenshotsTab(store: DetailStore) {
                   />
                   <Row justify="between" align="center" width="full">
                     <Text
-                      text={blurred ? '敏感画面（点击解除模糊）' : `截图 ${idx + 1}`}
+                      text={blurred ? ctx.i18n.t('shots.reveal') : ctx.i18n.t('shots.image', { index: idx + 1 })}
                       size="xs"
                       tone={blurred ? 'warning' : 'faint'}
                     />

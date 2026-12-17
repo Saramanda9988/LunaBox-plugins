@@ -1,0 +1,19 @@
+{
+  "settings": {
+    "title": "Hikarinagi Theme",
+    "description": "Apply the Hina UI palette with neutral grays, fine borders and teal accents.",
+    "lock": "Use solid backgrounds",
+    "lockHint": "Disable custom backgrounds and glass effects while this theme is active to preserve the Hina palette.",
+    "wordmark": "Show the Hikarinagi wordmark",
+    "wordmarkHint": "Replace the LunaBox wordmark in the sidebar and top bar with Hikarinagi.",
+    "icon": "Show application icon",
+    "iconHint": "Show the moon before the wordmark. It is hidden by default.",
+    "material": "Sidebar material",
+    "materialHint": "Use a translucent sidebar with the Hina palette on macOS and Windows 11 22H2 or later. Restart LunaBox the first time on Windows. Linux uses a solid background. Custom backgrounds take precedence."
+  },
+  "material": {
+    "off": "Off (opaque)",
+    "acrylic": "Acrylic",
+    "mica": "Mica (wallpaper tint)"
+  }
+}

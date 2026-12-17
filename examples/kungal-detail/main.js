@@ -523,6 +523,7 @@ function Segmented({
   }) });
 }
 function StatusView({
+  ctx,
   k,
   state,
   store,
@@ -531,7 +532,7 @@ function StatusView({
 }) {
   if (state.status === "loading" || state.status === "idle") {
     return /* @__PURE__ */ jsxs(Column, { k: `${k}-loading`, gap: "md", width: "full", children: [
-      /* @__PURE__ */ jsx(Text, { text: `\u6B63\u5728\u4ECE\u9CB2 Galgame \u52A0\u8F7D${what}\u2026`, size: "sm", tone: "muted" }),
+      /* @__PURE__ */ jsx(Text, { text: ctx.i18n.t("sync.loading", { what }), size: "sm", tone: "muted" }),
       /* @__PURE__ */ jsx(Skeleton, { lines: 5, height: 16 })
     ] });
   }
@@ -541,15 +542,15 @@ function StatusView({
       Empty,
       {
         icon: failed ? "cloud-alert-outline" : "link-variant-off",
-        title: failed ? `\u83B7\u53D6\u9CB2 Galgame ${what}\u5931\u8D25` : "\u6CA1\u6709\u5339\u914D\u5230\u9CB2 Galgame \u6761\u76EE",
-        description: failed ? state.error : "\u672A\u80FD\u6309\u6E38\u620F\u73B0\u6709\u7684\u5916\u90E8 ID \u6216\u540D\u79F0\u627E\u5230\u5BF9\u5E94\u6761\u76EE\u3002\u8BF7\u524D\u5F80\u300C\u7F16\u8F91 \u2192 \u5143\u6570\u636E\u6765\u6E90\u300D\u6DFB\u52A0\u300C\u9CB2 Galgame\u300D\u7684\u6E38\u620F ID\uFF08\u6216\u8865\u5145 VNDB / Bangumi / Steam \u7B49\u6765\u6E90 ID\uFF09\u540E\u91CD\u65B0\u5339\u914D\u3002"
+        title: failed ? ctx.i18n.t("sync.failed", { what }) : ctx.i18n.t("sync.noMatch"),
+        description: failed ? state.error : ctx.i18n.t("sync.matchHint")
       }
     ),
     /* @__PURE__ */ jsx(Row, { gap: "sm", align: "center", children: /* @__PURE__ */ jsx(
       Button,
       {
         k: `${k}-retry`,
-        label: "\u91CD\u65B0\u5339\u914D",
+        label: ctx.i18n.t("sync.retry"),
         icon: "refresh",
         variant: "secondary",
         size: "sm",
@@ -578,7 +579,7 @@ function createCharactersTab(ctx, store) {
       setRevealed({});
     }, [gameId]);
     if (!work) {
-      return /* @__PURE__ */ jsx2(StatusView, { k: "chars", state, store, game, what: "\u89D2\u8272" });
+      return /* @__PURE__ */ jsx2(StatusView, { ctx, k: "chars", state, store, game, what: ctx.i18n.t("tabs.characters") });
     }
     const ceiling = SPOILER_RANK[cfg.spoiler || "none"] ?? 0;
     const all = (work.characters || []).filter((c) => (SPOILER_RANK[c.spoiler || "none"] ?? 0) <= ceiling).sort((a, b) => rosterRank(a.roster_role) - rosterRank(b.roster_role));
@@ -625,7 +626,7 @@ function createCharactersTab(ctx, store) {
                 background: "chipBg",
                 align: "center",
                 justify: "center",
-                children: /* @__PURE__ */ jsx2(Text2, { text: "\u6682\u65E0\u56FE\u7247", size: "xs", tone: "faint" })
+                children: /* @__PURE__ */ jsx2(Text2, { text: ctx.i18n.t("characters.noImage"), size: "xs", tone: "faint" })
               }
             ),
             /* @__PURE__ */ jsxs2(Row2, { gap: 6, align: "center", width: "full", children: [
@@ -633,7 +634,7 @@ function createCharactersTab(ctx, store) {
               /* @__PURE__ */ jsx2(Column2, { grow: 1, basis: 0, minWidth: 0, children: /* @__PURE__ */ jsx2(Text2, { text: name, size: "sm", weight: "semibold", tone: "strong", maxLines: 1, selectable: true }) })
             ] }),
             name !== c.display_name ? /* @__PURE__ */ jsx2(Text2, { text: c.display_name, size: "xs", tone: "muted", maxLines: 1 }) : null,
-            cv ? /* @__PURE__ */ jsx2(Text2, { text: `CV ${cv}`, size: "xs", tone: "muted", maxLines: 1 }) : null
+            cv ? /* @__PURE__ */ jsx2(Text2, { text: ctx.i18n.t("characters.voice", { actor: cv }), size: "xs", tone: "muted", maxLines: 1 }) : null
           ]
         },
         `char-${c.id}`
@@ -644,22 +645,22 @@ function createCharactersTab(ctx, store) {
         SectionTitle,
         {
           k: "chars-title",
-          title: "\u767B\u573A\u89D2\u8272",
+          title: ctx.i18n.t("tabs.cast"),
           extra: hasFigures ? /* @__PURE__ */ jsx2(
             Segmented,
             {
               k: "chars-view",
               value: view,
               items: [
-                { key: "avatar", label: "\u5934\u50CF" },
-                { key: "figure", label: "\u7ACB\u7ED8" }
+                { key: "avatar", label: ctx.i18n.t("characters.avatar") },
+                { key: "figure", label: ctx.i18n.t("characters.figure") }
               ],
               onChange: setView
             }
           ) : null
         }
       ),
-      all.length === 0 ? /* @__PURE__ */ jsx2(Text2, { text: "\u9CB2 Galgame \u6682\u672A\u6536\u5F55\u8FD9\u90E8\u4F5C\u54C1\u7684\u89D2\u8272\u3002", size: "sm", tone: "muted" }) : /* @__PURE__ */ jsx2(Grid, { k: "chars-grid", cols: CHAR_COLS, gap: "md", children: all.map(renderCard) })
+      all.length === 0 ? /* @__PURE__ */ jsx2(Text2, { text: ctx.i18n.t("characters.empty"), size: "sm", tone: "muted" }) : /* @__PURE__ */ jsx2(Grid, { k: "chars-grid", cols: CHAR_COLS, gap: "md", children: all.map(renderCard) })
     ] });
   };
 }
@@ -698,16 +699,16 @@ function createDetailAside(ctx, store) {
     if (!work) {
       if (state.status === "loading" || state.status === "idle") {
         return /* @__PURE__ */ jsxs3(Column3, { k: "aside-loading", gap: "md", width: "full", children: [
-          /* @__PURE__ */ jsx3(Text3, { text: "\u9CB2 Galgame \u4FE1\u606F\u540C\u6B65\u4E2D\u2026", size: "xs", tone: "muted" }),
+          /* @__PURE__ */ jsx3(Text3, { text: ctx.i18n.t("sync.syncing"), size: "xs", tone: "muted" }),
           /* @__PURE__ */ jsx3(Skeleton2, { lines: 8, height: 14 })
         ] });
       }
       return /* @__PURE__ */ jsxs3(Column3, { k: "aside-empty", gap: "sm", width: "full", children: [
-        /* @__PURE__ */ jsx3(Text3, { text: "\u9CB2 Galgame", size: "sm", weight: "semibold", tone: "strong" }),
+        /* @__PURE__ */ jsx3(Text3, { text: ctx.i18n.t("common.site"), size: "sm", weight: "semibold", tone: "strong" }),
         /* @__PURE__ */ jsx3(
           Text3,
           {
-            text: state.status === "error" ? state.error : "\u6CA1\u6709\u5339\u914D\u5230\u6761\u76EE\uFF0C\u53EF\u5728\u300C\u7F16\u8F91 \u2192 \u5143\u6570\u636E\u6765\u6E90\u300D\u4E2D\u6DFB\u52A0\u300C\u9CB2 Galgame\u300D\u6765\u6E90 ID\u3002",
+            text: state.status === "error" ? state.error : ctx.i18n.t("sync.addId"),
             size: "xs",
             tone: state.status === "error" ? "danger" : "muted"
           }
@@ -722,7 +723,7 @@ function createDetailAside(ctx, store) {
     const links = (work.links || []).filter((l) => l?.url);
     const pageUrl = workPageUrl(work) || `https://www.kungal.com/galgame/${work.id}`;
     return /* @__PURE__ */ jsxs3(Column3, { k: `aside-${gameId}`, gap: 18, width: "full", children: [
-      tags.length > 0 ? /* @__PURE__ */ jsx3(Block, { k: "aside-tags", title: `\u6807\u7B7E\uFF08${tags.length}\uFF09`, children: /* @__PURE__ */ jsxs3(Column3, { gap: 8, width: "full", children: [
+      tags.length > 0 ? /* @__PURE__ */ jsx3(Block, { k: "aside-tags", title: ctx.i18n.t("aside.tags", { count: tags.length }), children: /* @__PURE__ */ jsxs3(Column3, { gap: 8, width: "full", children: [
         /* @__PURE__ */ jsx3(Row3, { gap: 6, wrap: true, width: "full", children: shownTags.map((t, i) => /* @__PURE__ */ jsx3(
           Chip,
           {
@@ -736,19 +737,19 @@ function createDetailAside(ctx, store) {
           TextLink,
           {
             k: "aside-tags-toggle",
-            text: tagsOpen ? "\u6536\u8D77" : `\u5C55\u5F00\u5168\u90E8 ${tags.length} \u4E2A\u6807\u7B7E`,
+            text: tagsOpen ? ctx.i18n.t("common.collapse") : ctx.i18n.t("aside.showTags", { count: tags.length }),
             onPress: () => setTagsOpen(!tagsOpen)
           }
         ) : null
       ] }) }) : null,
-      companies.length > 0 ? /* @__PURE__ */ jsx3(Block, { k: "aside-companies", title: "\u5236\u4F5C\u65B9", children: /* @__PURE__ */ jsx3(Column3, { gap: 10, width: "full", children: companies.map((c) => /* @__PURE__ */ jsxs3(Row3, { gap: 10, align: "center", width: "full", children: [
+      companies.length > 0 ? /* @__PURE__ */ jsx3(Block, { k: "aside-companies", title: ctx.i18n.t("aside.companies"), children: /* @__PURE__ */ jsx3(Column3, { gap: 10, width: "full", children: companies.map((c) => /* @__PURE__ */ jsxs3(Row3, { gap: 10, align: "center", width: "full", children: [
         c.logo?.url ? /* @__PURE__ */ jsx3(Image2, { src: c.logo.url, width: 32, height: 32, radius: 8, fit: "contain", transparent: true }) : /* @__PURE__ */ jsx3(Column3, { width: 32, height: 32, radius: 8, background: "chipBg", align: "center", justify: "center", children: /* @__PURE__ */ jsx3(Icon, { name: "palette", size: 16, tone: "muted" }) }),
         /* @__PURE__ */ jsxs3(Column3, { grow: 1, basis: 0, minWidth: 0, gap: 1, children: [
           /* @__PURE__ */ jsx3(Text3, { text: nameOf(c, order), size: "sm", weight: "medium", tone: "default", maxLines: 1, selectable: true }),
           /* @__PURE__ */ jsx3(
             Text3,
             {
-              text: [companyRoleLabel(c.attribution_role), c.work_count ? `${c.work_count} \u90E8\u4F5C\u54C1` : ""].filter(Boolean).join(" \xB7 "),
+              text: [companyRoleLabel(c.attribution_role), c.work_count ? ctx.i18n.t("aside.works", { count: c.work_count }) : ""].filter(Boolean).join(" \xB7 "),
               size: "xs",
               tone: "muted"
             }
@@ -756,15 +757,15 @@ function createDetailAside(ctx, store) {
         ] })
       ] }, `co-${c.id}-${c.attribution_role}`)) }) }) : null,
       /* @__PURE__ */ jsxs3(Column3, { k: "aside-kv", gap: 10, width: "full", children: [
-        /* @__PURE__ */ jsx3(KV, { k: "kv-series", label: "\u6240\u5C5E\u7CFB\u5217", value: series.map((s) => s.display_name).join("\u3001") }),
-        /* @__PURE__ */ jsx3(KV, { k: "kv-engine", label: "\u6E38\u620F\u5F15\u64CE", value: engines.map((e) => e.display_name).join("\u3001") }),
-        /* @__PURE__ */ jsx3(KV, { k: "kv-date", label: "\u53D1\u552E\u65E5\u671F", value: formatDate(work.release_date, work.release_date_precision) }),
-        /* @__PURE__ */ jsx3(KV, { k: "kv-age", label: "\u5E74\u9F84\u9650\u5236", value: work.content_rating === "r18" ? "R18" : work.content_rating === "all_ages" ? "\u5168\u5E74\u9F84" : String(work.content_rating || "") })
+        /* @__PURE__ */ jsx3(KV, { k: "kv-series", label: ctx.i18n.t("aside.series"), value: series.map((s) => s.display_name).join("\u3001") }),
+        /* @__PURE__ */ jsx3(KV, { k: "kv-engine", label: ctx.i18n.t("aside.engine"), value: engines.map((e) => e.display_name).join("\u3001") }),
+        /* @__PURE__ */ jsx3(KV, { k: "kv-date", label: ctx.i18n.t("aside.release"), value: formatDate(work.release_date, work.release_date_precision) }),
+        /* @__PURE__ */ jsx3(KV, { k: "kv-age", label: ctx.i18n.t("aside.rating"), value: work.content_rating === "r18" ? ctx.i18n.t("header.adult") : work.content_rating === "all_ages" ? ctx.i18n.t("common.everyone") : String(work.content_rating || "") })
       ] }),
       links.length > 0 ? /* @__PURE__ */ jsxs3(Fragment, { children: [
         /* @__PURE__ */ jsx3(Divider, { subtle: true }),
-        /* @__PURE__ */ jsx3(Block, { k: "aside-links", title: "\u76F8\u5173\u94FE\u63A5", children: /* @__PURE__ */ jsxs3(Row3, { gap: 6, wrap: true, width: "full", children: [
-          /* @__PURE__ */ jsx3(Chip, { k: "link-kungal", text: "\u9CB2 Galgame", tone: "accent", onPress: () => ctx.shell.openURL(pageUrl) }),
+        /* @__PURE__ */ jsx3(Block, { k: "aside-links", title: ctx.i18n.t("aside.links"), children: /* @__PURE__ */ jsxs3(Row3, { gap: 6, wrap: true, width: "full", children: [
+          /* @__PURE__ */ jsx3(Chip, { k: "link-kungal", text: ctx.i18n.t("common.site"), tone: "accent", onPress: () => ctx.shell.openURL(pageUrl) }),
           links.map((l, i) => /* @__PURE__ */ jsx3(
             Chip,
             {
@@ -798,12 +799,12 @@ function groupBySource(images) {
   }
   return [...groups.entries()].map(([source, list]) => ({ source, images: list }));
 }
-function sourceName(source) {
-  if (source === "other" || source === "") return "\u5176\u4ED6";
-  if (source === "ai_redraw") return "\u9CB2 Galgame \u91CD\u7ED8";
+function sourceName(ctx, source) {
+  if (source === "other" || source === "") return ctx.i18n.t("gallery.other");
+  if (source === "ai_redraw") return ctx.i18n.t("gallery.redraw");
   return SOURCE_LABEL[source] || source;
 }
-function createGalleryTab(store) {
+function createGalleryTab(ctx, store) {
   return function GalleryTab({ game, blurNsfw }) {
     const state = store.useGameDetail(game);
     const work = state.detail;
@@ -816,7 +817,7 @@ function createGalleryTab(store) {
       setRevealed({});
     }, [gameId]);
     if (!work) {
-      return /* @__PURE__ */ jsx4(StatusView, { k: "gallery", state, store, game, what: "\u753B\u5ECA" });
+      return /* @__PURE__ */ jsx4(StatusView, { ctx, k: "gallery", state, store, game, what: ctx.i18n.t("tabs.gallery") });
     }
     const shots = groupBySource(work.screenshots || []);
     const covers = (work.covers || []).filter((c) => c?.url && c.url !== work.cover?.url);
@@ -843,7 +844,7 @@ function createGalleryTab(store) {
             onPress: blurred ? () => setRevealed((prev) => ({ ...prev, [img.url]: true })) : void 0
           }
         ),
-        blurred ? /* @__PURE__ */ jsx4(Text4, { text: "\u654F\u611F\u753B\u9762\uFF0C\u70B9\u51FB\u67E5\u770B", size: "xs", tone: "warning" }) : null
+        blurred ? /* @__PURE__ */ jsx4(Text4, { text: ctx.i18n.t("gallery.reveal"), size: "xs", tone: "warning" }) : null
       ] }, key);
     };
     return /* @__PURE__ */ jsxs4(Column4, { k: `gallery-${gameId}`, gap: 28, width: "full", children: [
@@ -851,12 +852,12 @@ function createGalleryTab(store) {
         SectionTitle,
         {
           k: "gallery-title",
-          title: "\u753B\u5ECA",
+          title: ctx.i18n.t("tabs.gallery"),
           extra: canReveal ? /* @__PURE__ */ jsx4(
             Button2,
             {
               k: "gallery-reveal",
-              label: revealAll ? "\u91CD\u65B0\u6A21\u7CCA\u654F\u611F\u56FE\u7247" : `\u663E\u793A ${sensitiveCount} \u5F20\u654F\u611F\u56FE\u7247`,
+              label: revealAll ? ctx.i18n.t("gallery.blur") : ctx.i18n.t("gallery.show", { count: sensitiveCount }),
               icon: revealAll ? "eye-off" : "eye-outline",
               variant: "ghost",
               size: "sm",
@@ -865,13 +866,13 @@ function createGalleryTab(store) {
           ) : null
         }
       ),
-      total === 0 && covers.length === 0 ? /* @__PURE__ */ jsx4(Text4, { text: "\u9CB2 Galgame \u6682\u672A\u6536\u5F55\u8FD9\u90E8\u4F5C\u54C1\u7684\u622A\u56FE\u3002", size: "sm", tone: "muted" }) : null,
+      total === 0 && covers.length === 0 ? /* @__PURE__ */ jsx4(Text4, { text: ctx.i18n.t("gallery.empty"), size: "sm", tone: "muted" }) : null,
       shots.map((g) => /* @__PURE__ */ jsxs4(Column4, { gap: "sm", width: "full", children: [
-        /* @__PURE__ */ jsx4(Text4, { text: `${sourceName(g.source)}\uFF08${g.images.length}\uFF09`, size: "sm", weight: "semibold", tone: "muted" }),
+        /* @__PURE__ */ jsx4(Text4, { text: `${sourceName(ctx, g.source)}\uFF08${g.images.length}\uFF09`, size: "sm", weight: "semibold", tone: "muted" }),
         /* @__PURE__ */ jsx4(Grid2, { cols: SHOT_COLS, gap: "md", children: g.images.map((img, i) => tile(img, `shot-${g.source}-${i}`, SHOT_H, "cover")) })
       ] }, `shots-${g.source}`)),
       covers.length > 0 ? /* @__PURE__ */ jsxs4(Column4, { k: "covers-sec", gap: "sm", width: "full", children: [
-        /* @__PURE__ */ jsx4(Text4, { text: `\u5C01\u9762\uFF08${covers.length}\uFF09`, size: "sm", weight: "semibold", tone: "muted" }),
+        /* @__PURE__ */ jsx4(Text4, { text: ctx.i18n.t("gallery.covers", { count: covers.length }), size: "sm", weight: "semibold", tone: "muted" }),
         /* @__PURE__ */ jsx4(Grid2, { cols: COVER_COLS, gap: "md", children: covers.map((img, i) => tile(img, `cover-${i}`, COVER_H, "cover")) })
       ] }) : null
     ] });
@@ -886,7 +887,7 @@ var CARD_PAD = 20;
 var CARD_GAP = 24;
 var PAGE_PAD_X = 32;
 var ALIAS_LIMIT = 8;
-function RatingTile({ k, rating }) {
+function RatingTile({ ctx, k, rating }) {
   const scale = ratingScale(rating.source);
   const own = rating.source === "nextmoe";
   return /* @__PURE__ */ jsxs5(
@@ -914,7 +915,7 @@ function RatingTile({ k, rating }) {
           ),
           /* @__PURE__ */ jsx5(Text5, { text: `/${scale}`, size: "xs", tone: "faint", wrap: false })
         ] }),
-        /* @__PURE__ */ jsx5(Text5, { text: `${formatCount(rating.vote_count)} \u4EBA`, size: "xs", tone: "faint", wrap: false })
+        /* @__PURE__ */ jsx5(Text5, { text: ctx.i18n.t("header.votes", { count: formatCount(rating.vote_count) }), size: "xs", tone: "faint", wrap: false })
       ]
     }
   );
@@ -943,16 +944,16 @@ function createHeaderCard(ctx, store) {
           platforms.map((p) => /* @__PURE__ */ jsx5(Chip, { k: `pf-${p}`, text: platformLabel(p), tone: "accent" })),
           languages.map((l) => /* @__PURE__ */ jsx5(Chip, { k: `lang-${l}`, text: languageLabel(l) }))
         ] }) : null,
-        ratings.length > 0 ? /* @__PURE__ */ jsx5(Row4, { k: "kg-hero-ratings", gap: 8, wrap: true, width: "full", children: ratings.map((r) => /* @__PURE__ */ jsx5(RatingTile, { k: `rt-${r.source}`, rating: r })) }) : null,
+        ratings.length > 0 ? /* @__PURE__ */ jsx5(Row4, { k: "kg-hero-ratings", gap: 8, wrap: true, width: "full", children: ratings.map((r) => /* @__PURE__ */ jsx5(RatingTile, { ctx, k: `rt-${r.source}`, rating: r })) }) : null,
         playtimes.length > 0 ? /* @__PURE__ */ jsxs5(Row4, { k: "kg-hero-playtime", gap: 6, wrap: true, align: "center", width: "full", children: [
           /* @__PURE__ */ jsx5(Icon2, { name: "timer-outline", size: 15, tone: "muted" }),
-          /* @__PURE__ */ jsx5(Text5, { text: "\u6E38\u73A9\u65F6\u957F", size: "xs", tone: "muted", wrap: false }),
+          /* @__PURE__ */ jsx5(Text5, { text: ctx.i18n.t("header.playTime"), size: "xs", tone: "muted", wrap: false }),
           playtimes.map((p) => /* @__PURE__ */ jsx5(
             Chip,
             {
               k: `pt-${p.source}`,
               text: `${SOURCE_LABEL[p.source] || p.source} ${formatMinutes(p.minutes)}`,
-              count: Number(p.vote_count) > 0 ? `${formatCount(p.vote_count)} \u4EBA` : void 0
+              count: Number(p.vote_count) > 0 ? ctx.i18n.t("header.votes", { count: formatCount(p.vote_count) }) : void 0
             }
           ))
         ] }) : null
@@ -965,7 +966,7 @@ function createHeaderCard(ctx, store) {
         /* @__PURE__ */ jsx5(
           Text5,
           {
-            text: state.status === "error" ? state.error : "\u6CA1\u6709\u5339\u914D\u5230\u9CB2 Galgame \u6761\u76EE\uFF0C\u8BF7\u5728\u300C\u7F16\u8F91 \u2192 \u5143\u6570\u636E\u6765\u6E90\u300D\u4E2D\u6DFB\u52A0\u300C\u9CB2 Galgame\u300D\u6765\u6E90 ID",
+            text: state.status === "error" ? state.error : ctx.i18n.t("sync.missing"),
             size: "sm",
             tone: "muted"
           }
@@ -1002,8 +1003,8 @@ function createHeaderCard(ctx, store) {
                     /* @__PURE__ */ jsxs5(Column5, { grow: 1, basis: 0, minWidth: 0, gap: 4, children: [
                       /* @__PURE__ */ jsxs5(Row4, { gap: "sm", align: "center", wrap: true, children: [
                         /* @__PURE__ */ jsx5(Text5, { text: title, size: "2xl", weight: "bold", tone: "strong", selectable: true }),
-                        work?.content_rating === "r18" ? /* @__PURE__ */ jsx5(Badge, { label: "R18", tone: "danger" }) : null,
-                        work && work.release_status && work.release_status !== "released" ? /* @__PURE__ */ jsx5(Badge, { label: "\u672A\u53D1\u552E", tone: "warning" }) : null
+                        work?.content_rating === "r18" ? /* @__PURE__ */ jsx5(Badge, { label: ctx.i18n.t("header.adult"), tone: "danger" }) : null,
+                        work && work.release_status && work.release_status !== "released" ? /* @__PURE__ */ jsx5(Badge, { label: ctx.i18n.t("header.upcoming"), tone: "warning" }) : null
                       ] }),
                       subtitle ? /* @__PURE__ */ jsx5(Text5, { text: subtitle, size: "sm", tone: "muted", selectable: true }) : null
                     ] }),
@@ -1014,7 +1015,7 @@ function createHeaderCard(ctx, store) {
                           k: "kg-hero-open",
                           icon: "open-in-new",
                           size: "sm",
-                          label: "\u5728\u9CB2 Galgame \u6253\u5F00",
+                          label: ctx.i18n.t("header.open"),
                           onPress: () => ctx.shell.openURL(pageUrl)
                         }
                       ) : null,
@@ -1024,7 +1025,7 @@ function createHeaderCard(ctx, store) {
                           k: "kg-hero-refresh",
                           icon: "refresh",
                           size: "sm",
-                          label: state.refreshing ? "\u540C\u6B65\u4E2D\u2026" : "\u4ECE\u9CB2 Galgame \u5237\u65B0",
+                          label: state.refreshing ? ctx.i18n.t("sync.busy") : ctx.i18n.t("header.refresh"),
                           disabled: state.refreshing,
                           onPress: () => store.loadGame(game, { force: true })
                         }
@@ -1091,7 +1092,7 @@ function createIntroTab(ctx, store) {
     }, [gameId]);
     if (!work) {
       return /* @__PURE__ */ jsxs6(Column6, { k: `intro-${gameId}`, gap: 24, width: "full", children: [
-        /* @__PURE__ */ jsx6(StatusView, { k: "intro", state, store, game, what: "\u7B80\u4ECB" }),
+        /* @__PURE__ */ jsx6(StatusView, { ctx, k: "intro", state, store, game, what: ctx.i18n.t("tabs.description") }),
         /* @__PURE__ */ jsx6(Divider2, { subtle: true }),
         /* @__PURE__ */ jsx6(NativeSlot2, { k: "intro-native-summary", name: "summary" })
       ] });
@@ -1103,8 +1104,10 @@ function createIntroTab(ctx, store) {
     const collapsible = chars.length > INTRO_PREVIEW;
     const shown = collapsible && !introOpen ? `${chars.slice(0, INTRO_PREVIEW).join("").trimEnd()}\u2026` : text;
     const introSource = active ? [
-      active.source ? `\u6765\u6E90\uFF1A${SOURCE_LABEL[active.source] || (active.source === "curated" ? "\u9CB2 Galgame \u7F16\u8F91" : active.source)}` : "",
-      active.is_machine ? "\u673A\u5668\u7FFB\u8BD1" : ""
+      active.source ? ctx.i18n.t("tabs.source", {
+        name: SOURCE_LABEL[active.source] || (active.source === "curated" ? ctx.i18n.t("tabs.editor") : active.source)
+      }) : "",
+      active.is_machine ? ctx.i18n.t("tabs.machine") : ""
     ].filter(Boolean).join(" \xB7 ") : "";
     const credits = (work.credits || []).filter((g) => g.credits?.length);
     const shownCredits = creditsOpen ? credits : credits.slice(0, CREDIT_PREVIEW);
@@ -1114,7 +1117,7 @@ function createIntroTab(ctx, store) {
           SectionTitle,
           {
             k: "intro-title",
-            title: "\u6E38\u620F\u4ECB\u7ECD",
+            title: ctx.i18n.t("tabs.details"),
             extra: intros.length > 1 ? /* @__PURE__ */ jsx6(
               Segmented,
               {
@@ -1132,11 +1135,11 @@ function createIntroTab(ctx, store) {
         text ? /* @__PURE__ */ jsxs6(Column6, { gap: "sm", width: "full", children: [
           introSource ? /* @__PURE__ */ jsx6(Text6, { text: introSource, size: "xs", tone: "faint" }) : null,
           /* @__PURE__ */ jsx6(Text6, { text: shown, size: "sm", tone: "default", selectable: true }),
-          collapsible ? /* @__PURE__ */ jsx6(TextLink, { k: "intro-toggle", text: introOpen ? "\u6536\u8D77" : "\u5C55\u5F00\u5168\u6587", onPress: () => setIntroOpen(!introOpen) }) : null
+          collapsible ? /* @__PURE__ */ jsx6(TextLink, { k: "intro-toggle", text: introOpen ? ctx.i18n.t("common.collapse") : ctx.i18n.t("common.expand"), onPress: () => setIntroOpen(!introOpen) }) : null
         ] }) : /* @__PURE__ */ jsx6(NativeSlot2, { k: "intro-native-summary", name: "summary" })
       ] }),
       credits.length > 0 ? /* @__PURE__ */ jsxs6(Column6, { k: "credits-sec", gap: "md", width: "full", children: [
-        /* @__PURE__ */ jsx6(SectionTitle, { k: "credits-title", title: "\u5236\u4F5C\u4EBA\u5458" }),
+        /* @__PURE__ */ jsx6(SectionTitle, { k: "credits-title", title: ctx.i18n.t("tabs.staff") }),
         /* @__PURE__ */ jsx6(Column6, { gap: 10, width: "full", children: shownCredits.map((g) => /* @__PURE__ */ jsxs6(Row5, { gap: "md", align: "start", width: "full", children: [
           /* @__PURE__ */ jsx6(Box4, { width: 72, shrink: 0, children: /* @__PURE__ */ jsx6(Text6, { text: g.role_name || g.role_key, size: "sm", tone: "muted" }) }),
           /* @__PURE__ */ jsx6(Column6, { grow: 1, basis: 0, minWidth: 0, children: /* @__PURE__ */ jsx6(
@@ -1153,14 +1156,14 @@ function createIntroTab(ctx, store) {
           TextLink,
           {
             k: "credits-toggle",
-            text: creditsOpen ? "\u6536\u8D77" : `\u5C55\u5F00\u5168\u90E8 ${credits.length} \u7EC4\u804C\u52A1`,
+            text: creditsOpen ? ctx.i18n.t("common.collapse") : ctx.i18n.t("common.showRoles", { count: credits.length }),
             onPress: () => setCreditsOpen(!creditsOpen)
           }
         ) : null
       ] }) : null,
       /* @__PURE__ */ jsx6(Divider2, { subtle: true }),
       /* @__PURE__ */ jsxs6(Column6, { k: "local-tags-sec", gap: "md", width: "full", children: [
-        /* @__PURE__ */ jsx6(SectionTitle, { k: "local-tags-title", title: "\u6211\u7684\u6807\u7B7E" }),
+        /* @__PURE__ */ jsx6(SectionTitle, { k: "local-tags-title", title: ctx.i18n.t("tabs.myTags") }),
         /* @__PURE__ */ jsx6(NativeSlot2, { k: "intro-native-tags", name: "tags" })
       ] })
     ] });
@@ -1170,17 +1173,17 @@ function createIntroTab(ctx, store) {
 // LunaBox-plugins/examples/kungal-detail/src/components/RelationsTab.tsx
 import { Column as Column7, Grid as Grid3, Image as Image4, Spacer, Text as Text7 } from "lunabox";
 import { jsx as jsx7, jsxs as jsxs7 } from "lunabox/jsx-runtime";
-var MEDIUM_LABEL = {
-  galgame: "Galgame",
-  anime: "\u52A8\u753B",
-  manga: "\u6F2B\u753B",
-  novel: "\u5C0F\u8BF4",
-  music: "\u97F3\u4E50"
-};
 var WORK_COLS = 4;
 var WORK_COVER_H = 260;
 function createRelationsTab(ctx, store) {
   return function RelationsTab({ game, blurNsfw }) {
+    const mediumLabels = {
+      galgame: "Galgame",
+      anime: ctx.i18n.t("relations.anime"),
+      manga: ctx.i18n.t("relations.manga"),
+      novel: ctx.i18n.t("relations.novel"),
+      music: ctx.i18n.t("relations.music")
+    };
     const state = store.useGameDetail(game);
     const work = state.detail;
     const gameId = game?.id ? String(game.id) : "";
@@ -1189,7 +1192,7 @@ function createRelationsTab(ctx, store) {
     const firstSeries = work?.series?.[0];
     const seriesState = store.useSeries(firstSeries?.id || "");
     if (!work) {
-      return /* @__PURE__ */ jsx7(StatusView, { k: "rel", state, store, game, what: "\u5173\u8054\u4F5C\u54C1" });
+      return /* @__PURE__ */ jsx7(StatusView, { ctx, k: "rel", state, store, game, what: ctx.i18n.t("tabs.related") });
     }
     const card = (w, key, badge, current) => {
       const url = workPageUrl(w);
@@ -1210,14 +1213,14 @@ function createRelationsTab(ctx, store) {
           label: nameOf(w, order),
           onPress: url && !current ? () => ctx.shell.openURL(url) : void 0,
           children: [
-            cover?.url ? /* @__PURE__ */ jsx7(Image4, { k: `${key}-cover`, src: cover.url, width: "full", height: WORK_COVER_H, radius: 10, fit: "cover", blur: blurred }) : /* @__PURE__ */ jsx7(Column7, { k: `${key}-nocover`, width: "full", height: WORK_COVER_H, radius: 10, background: "chipBg", align: "center", justify: "center", children: /* @__PURE__ */ jsx7(Text7, { text: MEDIUM_LABEL[w.medium || ""] || "\u6682\u65E0\u5C01\u9762", size: "xs", tone: "faint" }) }),
+            cover?.url ? /* @__PURE__ */ jsx7(Image4, { k: `${key}-cover`, src: cover.url, width: "full", height: WORK_COVER_H, radius: 10, fit: "cover", blur: blurred }) : /* @__PURE__ */ jsx7(Column7, { k: `${key}-nocover`, width: "full", height: WORK_COVER_H, radius: 10, background: "chipBg", align: "center", justify: "center", children: /* @__PURE__ */ jsx7(Text7, { text: mediumLabels[w.medium || ""] || ctx.i18n.t("relations.noCover"), size: "xs", tone: "faint" }) }),
             /* @__PURE__ */ jsx7(Text7, { text: badge, size: "xs", weight: "medium", color: "accentSoftText", maxLines: 1 }),
             /* @__PURE__ */ jsx7(Text7, { text: nameOf(w, order), size: "sm", weight: "semibold", tone: "strong" }),
             /* @__PURE__ */ jsx7(Spacer, {}),
             /* @__PURE__ */ jsx7(
               Text7,
               {
-                text: [formatDate(w.release_date, w.release_date_precision), w.content_rating === "r18" ? "R18" : ""].filter(Boolean).join(" \xB7 ") || " ",
+                text: [formatDate(w.release_date, w.release_date_precision), w.content_rating === "r18" ? ctx.i18n.t("header.adult") : ""].filter(Boolean).join(" \xB7 ") || " ",
                 size: "xs",
                 tone: "muted",
                 maxLines: 1
@@ -1233,31 +1236,31 @@ function createRelationsTab(ctx, store) {
     const otherSeries = (work.series || []).slice(1);
     return /* @__PURE__ */ jsxs7(Column7, { k: `rel-${gameId}`, gap: 28, width: "full", children: [
       firstSeries ? /* @__PURE__ */ jsxs7(Column7, { k: "series-sec", gap: "md", width: "full", children: [
-        /* @__PURE__ */ jsx7(SectionTitle, { k: "series-title", title: `Galgame \u7CFB\u5217 \xB7 ${firstSeries.display_name}` }),
-        seriesState.loading && members.length === 0 ? /* @__PURE__ */ jsx7(Text7, { text: "\u6B63\u5728\u52A0\u8F7D\u7CFB\u5217\u4F5C\u54C1\u2026", size: "sm", tone: "muted" }) : seriesState.error && members.length === 0 ? /* @__PURE__ */ jsx7(Text7, { text: seriesState.error, size: "sm", tone: "danger" }) : /* @__PURE__ */ jsx7(Grid3, { k: "series-grid", cols: WORK_COLS, gap: "md", children: members.map(
-          (w) => card(w, `series-${w.id}`, MEDIUM_LABEL[w.medium || ""] || "Galgame", w.id === work.id)
+        /* @__PURE__ */ jsx7(SectionTitle, { k: "series-title", title: ctx.i18n.t("relations.series", { name: firstSeries.display_name }) }),
+        seriesState.loading && members.length === 0 ? /* @__PURE__ */ jsx7(Text7, { text: ctx.i18n.t("relations.loading"), size: "sm", tone: "muted" }) : seriesState.error && members.length === 0 ? /* @__PURE__ */ jsx7(Text7, { text: seriesState.error, size: "sm", tone: "danger" }) : /* @__PURE__ */ jsx7(Grid3, { k: "series-grid", cols: WORK_COLS, gap: "md", children: members.map(
+          (w) => card(w, `series-${w.id}`, mediumLabels[w.medium || ""] || "Galgame", w.id === work.id)
         ) }),
         otherSeries.length > 0 ? /* @__PURE__ */ jsx7(
           Text7,
           {
-            text: `\u540C\u65F6\u5C5E\u4E8E\uFF1A${otherSeries.map((s) => s.display_name).join("\u3001")}`,
+            text: ctx.i18n.t("relations.also", { series: otherSeries.map((s) => s.display_name).join("\u3001") }),
             size: "xs",
             tone: "muted"
           }
         ) : null
       ] }) : null,
       relations.length > 0 ? /* @__PURE__ */ jsxs7(Column7, { k: "relations-sec", gap: "md", width: "full", children: [
-        /* @__PURE__ */ jsx7(SectionTitle, { k: "relations-title", title: "\u5173\u8054\u4F5C\u54C1" }),
+        /* @__PURE__ */ jsx7(SectionTitle, { k: "relations-title", title: ctx.i18n.t("tabs.related") }),
         /* @__PURE__ */ jsx7(Grid3, { k: "relations-grid", cols: WORK_COLS, gap: "md", children: relations.map(
           (r, i) => card(
             r.work,
             `relation-${r.work.id}-${i}`,
-            [r.phrase || r.relation_type, MEDIUM_LABEL[r.work.medium || ""] || ""].filter(Boolean).join(" \xB7 "),
+            [r.phrase || r.relation_type, mediumLabels[r.work.medium || ""] || ""].filter(Boolean).join(" \xB7 "),
             false
           )
         ) })
       ] }) : null,
-      !firstSeries && relations.length === 0 ? /* @__PURE__ */ jsx7(Text7, { text: "\u9CB2 Galgame \u6682\u672A\u6536\u5F55\u8FD9\u90E8\u4F5C\u54C1\u7684\u7CFB\u5217\u4E0E\u5173\u8054\u4F5C\u54C1\u3002", size: "sm", tone: "muted" }) : null
+      !firstSeries && relations.length === 0 ? /* @__PURE__ */ jsx7(Text7, { text: ctx.i18n.t("relations.empty"), size: "sm", tone: "muted" }) : null
     ] });
   };
 }
@@ -1688,6 +1691,7 @@ function clampZoom(v) {
   return Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, Number(v.toFixed(3))));
 }
 function WalkthroughFlowchart({
+  ctx,
   k,
   wt,
   index,
@@ -1726,7 +1730,7 @@ function WalkthroughFlowchart({
         border: 1,
         borderColor: "cardBorder",
         align: "center",
-        children: /* @__PURE__ */ jsx8(Text8, { text: "\u5F53\u524D\u8DEF\u7EBF\u6682\u65E0\u53EF\u7ED8\u5236\u7684\u5206\u652F\u6D41\u7A0B\u3002", size: "sm", tone: "muted" })
+        children: /* @__PURE__ */ jsx8(Text8, { text: ctx.i18n.t("chart.empty"), size: "sm", tone: "muted" })
       }
     );
   }
@@ -2003,13 +2007,13 @@ function WalkthroughFlowchart({
             radius: 10,
             background: { light: "#fef3c7", dark: "#78350f@0.32" },
             children: [
-              /* @__PURE__ */ jsx8(Text8, { text: "\u524D\u7F6E\u6761\u4EF6", size: "xs", weight: "semibold", tone: "warning" }),
+              /* @__PURE__ */ jsx8(Text8, { text: ctx.i18n.t("guide.requirements"), size: "xs", weight: "semibold", tone: "warning" }),
               condText ? /* @__PURE__ */ jsx8(Text8, { text: condText, size: "xs", tone: "default" }) : null,
-              reqNames.length > 0 ? /* @__PURE__ */ jsx8(Text8, { text: `\u9700\u5148\u770B\u8FC7\uFF1A${reqNames.join("\u3001")}`, size: "xs", tone: "muted" }) : null
+              reqNames.length > 0 ? /* @__PURE__ */ jsx8(Text8, { text: ctx.i18n.t("chart.requires", { names: reqNames.join("\u3001") }), size: "xs", tone: "muted" }) : null
             ]
           }
         ) : null,
-        shown.length === 0 ? /* @__PURE__ */ jsx8(Text8, { text: "\u8FD9\u4E00\u6BB5\u6CA1\u6709\u989D\u5916\u9009\u9879\uFF0C\u76F4\u63A5\u63A8\u8FDB\u5373\u53EF\u3002", size: "xs", tone: "muted" }) : /* @__PURE__ */ jsx8(Column8, { gap: 8, width: "full", children: shown.map((st, i) => {
+        shown.length === 0 ? /* @__PURE__ */ jsx8(Text8, { text: ctx.i18n.t("chart.continue"), size: "xs", tone: "muted" }) : /* @__PURE__ */ jsx8(Column8, { gap: 8, width: "full", children: shown.map((st, i) => {
           if (st.step_type === "heading") choiceSeq = 0;
           if (st.step_type === "choice") choiceSeq += 1;
           return renderInspectorStep(st, i, choiceSeq);
@@ -2018,7 +2022,7 @@ function WalkthroughFlowchart({
           TextLink,
           {
             k: "ins-more",
-            text: `\u5C55\u5F00\u66F4\u591A\uFF08\u8FD8\u6709 ${remaining} \u9879\uFF09`,
+            text: ctx.i18n.t("chart.more", { count: remaining }),
             onPress: () => setStepLimit((n) => n + INSPECTOR_STEP_CHUNK)
           }
         ) : null,
@@ -2026,7 +2030,7 @@ function WalkthroughFlowchart({
           Button3,
           {
             k: "ins-jump",
-            label: "\u5728\u8DEF\u7EBF\u5217\u8868\u4E2D\u67E5\u770B",
+            label: ctx.i18n.t("chart.openRoute"),
             icon: "format-list-bulleted",
             variant: "secondary",
             size: "sm",
@@ -2049,7 +2053,7 @@ function WalkthroughFlowchart({
         ] }),
         /* @__PURE__ */ jsx8(Divider3, { subtle: true }),
         incoming.length > 0 ? /* @__PURE__ */ jsxs8(Column8, { gap: 8, width: "full", children: [
-          /* @__PURE__ */ jsx8(Text8, { text: `\u5230\u8FBE\u6B64\u8282\u70B9\uFF08${incoming.length}\uFF09`, size: "xs", weight: "semibold", tone: "muted" }),
+          /* @__PURE__ */ jsx8(Text8, { text: ctx.i18n.t("chart.incoming", { count: incoming.length }), size: "xs", weight: "semibold", tone: "muted" }),
           incoming.map((e) => {
             const from = graph.nodeMap.get(e.fromId);
             return /* @__PURE__ */ jsxs8(
@@ -2066,7 +2070,7 @@ function WalkthroughFlowchart({
                 hoverBackground: "accentSoft",
                 onPress: () => setSelection({ kind: "edge", id: e.id }),
                 children: [
-                  /* @__PURE__ */ jsx8(Text8, { text: `\u6765\u81EA ${from?.label || ""}`, size: "xs", tone: "default", maxLines: 1 }),
+                  /* @__PURE__ */ jsx8(Text8, { text: ctx.i18n.t("chart.from", { name: from?.label || "" }), size: "xs", tone: "default", maxLines: 1 }),
                   /* @__PURE__ */ jsx8(Text8, { text: e.pillLabel, size: "xs", tone: "accent", wrap: false })
                 ]
               },
@@ -2075,7 +2079,7 @@ function WalkthroughFlowchart({
           })
         ] }) : null,
         outgoing.length > 0 ? /* @__PURE__ */ jsxs8(Column8, { gap: 8, width: "full", children: [
-          /* @__PURE__ */ jsx8(Text8, { text: `\u63A5\u4E0B\u6765\u7684\u53BB\u5411\uFF08${outgoing.length}\uFF09`, size: "xs", weight: "semibold", tone: "muted" }),
+          /* @__PURE__ */ jsx8(Text8, { text: ctx.i18n.t("chart.outgoing", { count: outgoing.length }), size: "xs", weight: "semibold", tone: "muted" }),
           outgoing.map((e) => {
             const to = graph.nodeMap.get(e.toId);
             return /* @__PURE__ */ jsxs8(
@@ -2092,7 +2096,7 @@ function WalkthroughFlowchart({
                 hoverBackground: "accentSoft",
                 onPress: () => setSelection({ kind: "edge", id: e.id }),
                 children: [
-                  /* @__PURE__ */ jsx8(Text8, { text: `\u524D\u5F80 ${to?.label || ""}`, size: "xs", tone: "default", maxLines: 1 }),
+                  /* @__PURE__ */ jsx8(Text8, { text: ctx.i18n.t("chart.to", { name: to?.label || "" }), size: "xs", tone: "default", maxLines: 1 }),
                   /* @__PURE__ */ jsx8(Text8, { text: e.pillLabel, size: "xs", tone: "accent", wrap: false })
                 ]
               },
@@ -2114,11 +2118,11 @@ function WalkthroughFlowchart({
         paddingX: 8,
         children: [
           /* @__PURE__ */ jsx8(Icon3, { name: "file-tree-outline", size: 28, tone: "faint" }),
-          /* @__PURE__ */ jsx8(Text8, { text: "\u9009\u62E9\u8FDE\u7EBF\u6216\u8282\u70B9", size: "sm", weight: "medium", tone: "muted" }),
+          /* @__PURE__ */ jsx8(Text8, { text: ctx.i18n.t("chart.select"), size: "sm", weight: "medium", tone: "muted" }),
           /* @__PURE__ */ jsx8(
             Text8,
             {
-              text: "\u70B9\u51FB\u8FDE\u7EBF\u4E0A\u7684\u300CN \u4E2A\u9009\u9879\u300D\u67E5\u770B\u8BE5\u6BB5\u8981\u9009\u7684\u9009\u9879\uFF1B\u70B9\u51FB\u5B58\u6863\u6216\u7ED3\u5C40\uFF0C\u67E5\u770B\u5230\u8FBE\u65B9\u5F0F\u4E0E\u540E\u7EED\u53BB\u5411\u3002",
+              text: ctx.i18n.t("chart.selectHint"),
               size: "xs",
               tone: "faint"
             }
@@ -2126,7 +2130,7 @@ function WalkthroughFlowchart({
           truncated ? /* @__PURE__ */ jsx8(
             Text8,
             {
-              text: `\u63D0\u793A\uFF1A\u5168\u8DEF\u7EBF\u56FE\u5206\u652F\u8F83\u591A\uFF0C\u5F53\u524D\u4EC5\u5C55\u793A\u524D ${MAX_FLOW_EDGES} \u6761\u5206\u652F\uFF1B\u5173\u95ED\u300C\u663E\u793A\u5168\u90E8\u8DEF\u7EBF\u300D\u53EF\u67E5\u770B\u5355\u89D2\u8272\u5B8C\u6574\u6D41\u7A0B\u3002`,
+              text: ctx.i18n.t("chart.limit", { limit: MAX_FLOW_EDGES }),
               size: "xs",
               tone: "warning"
             }
@@ -2198,7 +2202,7 @@ function WalkthroughFlowchart({
                         k: `${k}-zoom-in`,
                         icon: "magnify-plus-outline",
                         size: "sm",
-                        label: "\u653E\u5927",
+                        label: ctx.i18n.t("chart.zoomIn"),
                         disabled: zoom >= MAX_ZOOM,
                         onPress: () => setZoom((z) => clampZoom(z + 0.15))
                       }
@@ -2209,7 +2213,7 @@ function WalkthroughFlowchart({
                         k: `${k}-zoom-out`,
                         icon: "magnify-minus-outline",
                         size: "sm",
-                        label: "\u7F29\u5C0F",
+                        label: ctx.i18n.t("chart.zoomOut"),
                         disabled: zoom <= MIN_ZOOM,
                         onPress: () => setZoom((z) => clampZoom(z - 0.15))
                       }
@@ -2220,7 +2224,7 @@ function WalkthroughFlowchart({
                         k: `${k}-reset`,
                         icon: "refresh",
                         size: "sm",
-                        label: "\u91CD\u7F6E\u89C6\u56FE",
+                        label: ctx.i18n.t("chart.reset"),
                         onPress: resetView
                       }
                     )
@@ -2239,7 +2243,7 @@ function WalkthroughFlowchart({
                   children: /* @__PURE__ */ jsx8(
                     Text8,
                     {
-                      text: "\u6EDA\u8F6E\u7F29\u653E \xB7 \u62D6\u62FD\u7A7A\u767D\u5E73\u79FB \xB7 \u70B9\u51FB\u300CN \u4E2A\u9009\u9879\u300D\u6216\u5B58\u6863\u3001\u7ED3\u5C40\u67E5\u770B\u8BE6\u60C5",
+                      text: ctx.i18n.t("chart.controls"),
                       size: "xs",
                       tone: "faint"
                     }
@@ -2272,20 +2276,20 @@ import { jsx as jsx9, jsxs as jsxs9 } from "lunabox/jsx-runtime";
 var STEP_PAGE_SIZE = 60;
 var FLOW_CHAR_CARD_W = 108;
 var FLOW_CHAR_AVATAR_H = 96;
-function walkthroughOptionLabel(item, idx) {
+function walkthroughOptionLabel(ctx, item, idx) {
   const parts = [];
   if (item.release?.display_name) parts.push(item.release.display_name);
   else parts.push(walkthroughSourceLabel(item.source, item.source_url));
   if (item.lang) parts.push(languageLabel(item.lang));
-  if (Number(item.ending_count) > 0) parts.push(`${item.ending_count} \u7ED3\u5C40`);
-  return parts.length > 0 ? parts.join(" \xB7 ") : `\u653B\u7565 ${idx + 1}`;
+  if (Number(item.ending_count) > 0) parts.push(ctx.i18n.t("guide.endingCount", { count: item.ending_count }));
+  return parts.length > 0 ? parts.join(" \xB7 ") : ctx.i18n.t("guide.guideNumber", { number: idx + 1 });
 }
-function segmentCountLabel(steps) {
+function segmentCountLabel(ctx, steps) {
   const choiceCount = steps.filter((s) => s.step_type === "choice").length;
   const actionCount = steps.filter((s) => s.step_type === "action").length;
-  if (choiceCount > 0) return `${choiceCount} \u4E2A\u9009\u9879`;
-  if (actionCount > 0) return `${actionCount} \u9879\u884C\u52A8`;
-  return `${steps.length} \u6B65`;
+  if (choiceCount > 0) return ctx.i18n.t("guide.choices", { count: choiceCount });
+  if (actionCount > 0) return ctx.i18n.t("guide.actions", { count: actionCount });
+  return ctx.i18n.t("guide.steps", { count: steps.length });
 }
 function createWalkthroughTab(ctx, store) {
   return function WalkthroughTab({ game, blurNsfw }) {
@@ -2329,7 +2333,7 @@ function createWalkthroughTab(ctx, store) {
       setStepLimits({});
     }, [activeWtId]);
     if (!work) {
-      return /* @__PURE__ */ jsx9(StatusView, { k: "wt", state, store, game, what: "\u653B\u7565" });
+      return /* @__PURE__ */ jsx9(StatusView, { ctx, k: "wt", state, store, game, what: ctx.i18n.t("tabs.guide") });
     }
     const handleRefresh = () => {
       if (!workId) return;
@@ -2338,8 +2342,8 @@ function createWalkthroughTab(ctx, store) {
     };
     if (listState.status === "loading" || listState.status === "idle") {
       return /* @__PURE__ */ jsxs9(Column9, { k: `wt-loading-${workId}`, gap: "md", width: "full", children: [
-        /* @__PURE__ */ jsx9(SectionTitle, { k: "wt-title-loading", title: "\u6E38\u620F\u653B\u7565" }),
-        /* @__PURE__ */ jsx9(Text9, { text: "\u6B63\u5728\u4ECE\u9CB2 Galgame \u52A0\u8F7D\u653B\u7565\u2026", size: "sm", tone: "muted" }),
+        /* @__PURE__ */ jsx9(SectionTitle, { k: "wt-title-loading", title: ctx.i18n.t("tabs.guideTitle") }),
+        /* @__PURE__ */ jsx9(Text9, { text: ctx.i18n.t("guide.loading"), size: "sm", tone: "muted" }),
         /* @__PURE__ */ jsx9(Skeleton4, { lines: 6, height: 16 })
       ] });
     }
@@ -2349,7 +2353,7 @@ function createWalkthroughTab(ctx, store) {
           Empty2,
           {
             icon: "cloud-alert-outline",
-            title: "\u83B7\u53D6\u9CB2 Galgame \u653B\u7565\u5931\u8D25",
+            title: ctx.i18n.t("guide.error"),
             description: listState.error
           }
         ),
@@ -2357,7 +2361,7 @@ function createWalkthroughTab(ctx, store) {
           Button4,
           {
             k: "wt-list-retry",
-            label: "\u91CD\u8BD5",
+            label: ctx.i18n.t("common.retry"),
             icon: "refresh",
             variant: "secondary",
             size: "sm",
@@ -2372,14 +2376,14 @@ function createWalkthroughTab(ctx, store) {
           SectionTitle,
           {
             k: "wt-title-empty",
-            title: "\u6E38\u620F\u653B\u7565",
+            title: ctx.i18n.t("tabs.guideTitle"),
             extra: /* @__PURE__ */ jsx9(
               IconButton3,
               {
                 k: "wt-empty-refresh",
                 icon: "refresh",
                 size: "sm",
-                label: "\u91CD\u65B0\u68C0\u67E5\u653B\u7565",
+                label: ctx.i18n.t("guide.recheck"),
                 disabled: listState.refreshing,
                 onPress: handleRefresh
               }
@@ -2390,8 +2394,8 @@ function createWalkthroughTab(ctx, store) {
           Empty2,
           {
             icon: "text-box-search-outline",
-            title: "\u6682\u65E0\u653B\u7565",
-            description: "\u9CB2 Galgame \u6682\u672A\u6536\u5F55\u8FD9\u90E8\u4F5C\u54C1\u7684\u5206\u652F\u653B\u7565\u3002"
+            title: ctx.i18n.t("guide.empty"),
+            description: ctx.i18n.t("guide.emptyHint")
           }
         )
       ] });
@@ -2404,7 +2408,7 @@ function createWalkthroughTab(ctx, store) {
             Empty2,
             {
               icon: "cloud-alert-outline",
-              title: "\u83B7\u53D6\u653B\u7565\u8BE6\u60C5\u5931\u8D25",
+              title: ctx.i18n.t("guide.detailError"),
               description: wtState.error
             }
           ),
@@ -2412,7 +2416,7 @@ function createWalkthroughTab(ctx, store) {
             Button4,
             {
               k: "wt-detail-retry",
-              label: "\u91CD\u8BD5",
+              label: ctx.i18n.t("common.retry"),
               icon: "refresh",
               variant: "secondary",
               size: "sm",
@@ -2422,8 +2426,8 @@ function createWalkthroughTab(ctx, store) {
         ] });
       }
       return /* @__PURE__ */ jsxs9(Column9, { k: `wt-detail-loading-${activeWtId}`, gap: "md", width: "full", children: [
-        /* @__PURE__ */ jsx9(SectionTitle, { k: "wt-title-detail-loading", title: "\u6E38\u620F\u653B\u7565" }),
-        /* @__PURE__ */ jsx9(Text9, { text: "\u6B63\u5728\u52A0\u8F7D\u9009\u9879\u4E0E\u8DEF\u7EBF\u7ED3\u6784\u2026", size: "sm", tone: "muted" }),
+        /* @__PURE__ */ jsx9(SectionTitle, { k: "wt-title-detail-loading", title: ctx.i18n.t("tabs.guideTitle") }),
+        /* @__PURE__ */ jsx9(Text9, { text: ctx.i18n.t("guide.routesLoading"), size: "sm", tone: "muted" }),
         /* @__PURE__ */ jsx9(Skeleton4, { lines: 8, height: 16 })
       ] });
     }
@@ -2470,7 +2474,7 @@ function createWalkthroughTab(ctx, store) {
       }
       if (step.step_type === "save") {
         const sv = step.save_key ? index.saveMap.get(step.save_key) : void 0;
-        const t2 = sv ? resolveText(sv.label, sv.localized, effectiveLang) : resolveText(step.text || step.save_key || "\u5B58\u6863\u70B9", step.localized, effectiveLang);
+        const t2 = sv ? resolveText(sv.label, sv.localized, effectiveLang) : resolveText(step.text || step.save_key || ctx.i18n.t("guide.save"), step.localized, effectiveLang);
         return /* @__PURE__ */ jsxs9(
           Row7,
           {
@@ -2487,7 +2491,7 @@ function createWalkthroughTab(ctx, store) {
                 /* @__PURE__ */ jsx9(
                   Text9,
                   {
-                    text: `\u5728\u6B64\u5B58\u6863\uFF1A${t2.primary}`,
+                    text: ctx.i18n.t("guide.saveHere", { name: t2.primary }),
                     size: "xs",
                     weight: "semibold",
                     color: "accentSoftText",
@@ -2506,8 +2510,8 @@ function createWalkthroughTab(ctx, store) {
         const remark = step.remark ? resolveText(step.remark, step.remark_localized, effectiveLang) : null;
         const alts = (step.alternatives || []).map((a) => formatInlineBilingual(resolveText(a.text, a.localized, effectiveLang))).filter(Boolean);
         const extraLine = [
-          alts.length > 0 ? `\u53EF\u9009\u66FF\u4EE3\uFF1A${alts.join(" / ")}` : "",
-          remark?.primary ? `\u5907\u6CE8\uFF1A${formatInlineBilingual(remark)}` : ""
+          alts.length > 0 ? ctx.i18n.t("guide.alternatives", { options: alts.join(" / ") }) : "",
+          remark?.primary ? ctx.i18n.t("guide.remark", { note: formatInlineBilingual(remark) }) : ""
         ].filter(Boolean).join(" \xB7 ");
         return /* @__PURE__ */ jsxs9(Row7, { gap: 8, align: "start", width: "full", paddingY: 2, children: [
           /* @__PURE__ */ jsx9(
@@ -2528,7 +2532,7 @@ function createWalkthroughTab(ctx, store) {
             /* @__PURE__ */ jsxs9(Row7, { gap: 6, align: "center", wrap: true, children: [
               /* @__PURE__ */ jsx9(Text9, { text: t2.primary, size: "sm", weight: "medium", tone: "strong", selectable: true }),
               t2.secondary ? /* @__PURE__ */ jsx9(Text9, { text: `(${t2.secondary})`, size: "xs", tone: "muted", selectable: true }) : null,
-              step.achievement ? /* @__PURE__ */ jsx9(Badge3, { label: "\u6210\u5C31", tone: "warning", icon: "trophy" }) : null
+              step.achievement ? /* @__PURE__ */ jsx9(Badge3, { label: ctx.i18n.t("guide.achievement"), tone: "warning", icon: "trophy" }) : null
             ] }),
             extraLine ? /* @__PURE__ */ jsx9(Text9, { text: extraLine, size: "xs", tone: "faint", selectable: true }) : null
           ] })
@@ -2590,7 +2594,7 @@ function createWalkthroughTab(ctx, store) {
       const saveOriginKey = fromType === "save" && seg.from_node?.key ? index.saveOriginSection.get(seg.from_node.key) || "" : "";
       const saveOriginSec = saveOriginKey ? index.sectionMap.get(saveOriginKey) : void 0;
       const saveOriginTitle = saveOriginSec ? resolveText(saveOriginSec.title, saveOriginSec.localized, effectiveLang).primary : "";
-      const fromLabel = fromType === "save" ? `\u8BFB\u53D6\u300C${fromText.primary}\u300D` : fromText.primary;
+      const fromLabel = fromType === "save" ? ctx.i18n.t("guide.load", { save: fromText.primary }) : fromText.primary;
       let choiceSeq = 0;
       return /* @__PURE__ */ jsxs9(Row7, { gap: 14, align: "stretch", width: "full", children: [
         /* @__PURE__ */ jsx9(Box6, { width: 3, radius: "full", background: routeColor, shrink: 0 }),
@@ -2660,7 +2664,7 @@ function createWalkthroughTab(ctx, store) {
               }
             ),
             endTag ? /* @__PURE__ */ jsx9(Badge3, { label: endTag, tone: endingTone(targetEnding) }) : null,
-            /* @__PURE__ */ jsx9(Text9, { text: segmentCountLabel(rawSteps), size: "xs", tone: "faint", wrap: false }),
+            /* @__PURE__ */ jsx9(Text9, { text: segmentCountLabel(ctx, rawSteps), size: "xs", tone: "faint", wrap: false }),
             showSectionName && secTitle ? /* @__PURE__ */ jsx9(Text9, { text: `\xB7 ${secTitle}`, size: "xs", tone: "faint" }) : null
           ] }),
           condResolved?.primary || reqEndings.length > 0 ? /* @__PURE__ */ jsxs9(
@@ -2675,13 +2679,13 @@ function createWalkthroughTab(ctx, store) {
               border: 1,
               borderColor: { light: "#f59e0b@0.25", dark: "#f59e0b@0.3" },
               children: [
-                /* @__PURE__ */ jsx9(Text9, { text: "\u524D\u7F6E\u6761\u4EF6", size: "xs", weight: "bold", tone: "warning" }),
+                /* @__PURE__ */ jsx9(Text9, { text: ctx.i18n.t("guide.requirements"), size: "xs", weight: "bold", tone: "warning" }),
                 condResolved?.primary ? /* @__PURE__ */ jsxs9(Row7, { gap: 6, align: "center", wrap: true, children: [
                   /* @__PURE__ */ jsx9(Text9, { text: condResolved.primary, size: "xs", tone: "strong", selectable: true }),
                   condResolved.secondary ? /* @__PURE__ */ jsx9(Text9, { text: `(${condResolved.secondary})`, size: "xs", tone: "muted", selectable: true }) : null
                 ] }) : null,
                 reqEndings.length > 0 ? /* @__PURE__ */ jsxs9(Row7, { gap: 6, align: "center", wrap: true, children: [
-                  /* @__PURE__ */ jsx9(Text9, { text: "\u9700\u5148\u770B\u8FC7", size: "xs", tone: "muted", wrap: false }),
+                  /* @__PURE__ */ jsx9(Text9, { text: ctx.i18n.t("guide.viewFirst"), size: "xs", tone: "muted", wrap: false }),
                   reqEndings.map((re) => /* @__PURE__ */ jsx9(Badge3, { label: re.label, tone: "warning" }, `req-${re.key}`))
                 ] }) : null
               ]
@@ -2690,7 +2694,7 @@ function createWalkthroughTab(ctx, store) {
           saveOriginTitle && saveOriginKey !== seg.section_key ? /* @__PURE__ */ jsx9(
             Text9,
             {
-              text: `\u5B58\u6863\u6765\u6E90\uFF1A\u300C${fromText.primary}\u300D\u4F4D\u4E8E\u300C${saveOriginTitle}\u300D\u5206\u652F\u4E2D`,
+              text: ctx.i18n.t("guide.source", { name: fromText.primary, branch: saveOriginTitle }),
               size: "xs",
               tone: "faint"
             }
@@ -2698,7 +2702,7 @@ function createWalkthroughTab(ctx, store) {
           shownSteps.length === 0 ? /* @__PURE__ */ jsx9(
             Text9,
             {
-              text: hiddenCount > 0 ? `\u672C\u6BB5\u6CA1\u6709\u9009\u9879\u6216\u5B58\u6863\u70B9\uFF08\u5DF2\u9690\u85CF ${hiddenCount} \u6761\u884C\u52A8/\u5907\u6CE8\uFF09\u3002` : "\u672C\u6BB5\u65E0\u989D\u5916\u9009\u9879\uFF0C\u76F4\u63A5\u63A8\u8FDB\u5373\u53EF\u3002",
+              text: hiddenCount > 0 ? ctx.i18n.t("guide.hidden", { count: hiddenCount }) : ctx.i18n.t("guide.continue"),
               size: "xs",
               tone: "muted"
             }
@@ -2711,7 +2715,7 @@ function createWalkthroughTab(ctx, store) {
             TextLink,
             {
               k: `seg-more-${seg.key}`,
-              text: `\u5C55\u5F00\u540E\u7EED\u6B65\u9AA4\uFF08\u8FD8\u6709 ${remainingSteps} \u9879\uFF09`,
+              text: ctx.i18n.t("guide.more", { count: remainingSteps }),
               onPress: () => setStepLimits((prev) => ({
                 ...prev,
                 [seg.key]: (prev[seg.key] || STEP_PAGE_SIZE) + STEP_PAGE_SIZE
@@ -2764,20 +2768,20 @@ function createWalkthroughTab(ctx, store) {
     };
     const sourceName2 = walkthroughSourceLabel(wt.source, wt.source_url);
     const metaNotice = [
-      `\u6574\u7406\u81EA ${sourceName2}`,
-      wt.source_author ? `\u4F5C\u8005 ${wt.source_author}` : "",
-      wt.source_updated_on ? `\u539F\u9875\u66F4\u65B0\u4E8E ${wt.source_updated_on}` : "",
-      wt.lang ? `\u539F\u6587\u8BED\u8A00\uFF1A${languageLabel(wt.lang)}` : "",
-      hasTranslations ? "\u4E2D\u6587\u9009\u9879\u4E3A\u673A\u5668\u7FFB\u8BD1\uFF0C\u6E38\u620F\u5185\u4EE5\u539F\u6587\u4E3A\u51C6" : ""
+      ctx.i18n.t("guide.sourceName", { name: sourceName2 }),
+      wt.source_author ? ctx.i18n.t("guide.author", { name: wt.source_author }) : "",
+      wt.source_updated_on ? ctx.i18n.t("guide.updated", { date: wt.source_updated_on }) : "",
+      wt.lang ? ctx.i18n.t("guide.language", { language: languageLabel(wt.lang) }) : "",
+      hasTranslations ? ctx.i18n.t("guide.machine") : ""
     ].filter(Boolean).join(" \xB7 ");
     const legend = chart.legend || [];
     const viewItems = hasChars ? [
-      { key: "character", label: "\u6309\u89D2\u8272" },
-      { key: "order", label: "\u6309\u987A\u5E8F" },
-      { key: "flowchart", label: "\u6D41\u7A0B\u56FE" }
+      { key: "character", label: ctx.i18n.t("guide.byCharacter") },
+      { key: "order", label: ctx.i18n.t("guide.inOrder") },
+      { key: "flowchart", label: ctx.i18n.t("guide.flow") }
     ] : [
-      { key: "order", label: "\u6309\u987A\u5E8F" },
-      { key: "flowchart", label: "\u6D41\u7A0B\u56FE" }
+      { key: "order", label: ctx.i18n.t("guide.inOrder") },
+      { key: "flowchart", label: ctx.i18n.t("guide.flow") }
     ];
     const routeSegments = activeRoute?.segments || [];
     const activeCharSeg = routeSegments.find((s) => s.key === selectedSegKey) || routeSegments[0] || null;
@@ -2788,7 +2792,7 @@ function createWalkthroughTab(ctx, store) {
         SectionTitle,
         {
           k: "wt-title",
-          title: "\u6E38\u620F\u653B\u7565",
+          title: ctx.i18n.t("tabs.guideTitle"),
           extra: /* @__PURE__ */ jsxs9(Row7, { gap: 8, align: "center", children: [
             hasTranslations ? /* @__PURE__ */ jsx9(
               Segmented,
@@ -2796,9 +2800,9 @@ function createWalkthroughTab(ctx, store) {
                 k: "wt-lang",
                 value: effectiveLang,
                 items: [
-                  { key: "bilingual", label: "\u53CC\u8BED" },
-                  { key: "original", label: "\u539F\u6587" },
-                  { key: "zh", label: "\u4E2D\u6587" }
+                  { key: "bilingual", label: ctx.i18n.t("guide.bilingual") },
+                  { key: "original", label: ctx.i18n.t("guide.original") },
+                  { key: "zh", label: ctx.i18n.t("guide.chinese") }
                 ],
                 onChange: setLangMode
               }
@@ -2809,7 +2813,7 @@ function createWalkthroughTab(ctx, store) {
                 k: "wt-refresh",
                 icon: "refresh",
                 size: "sm",
-                label: wtState.refreshing ? "\u540C\u6B65\u4E2D\u2026" : "\u5237\u65B0\u653B\u7565",
+                label: wtState.refreshing ? ctx.i18n.t("sync.busy") : ctx.i18n.t("guide.refresh"),
                 disabled: wtState.refreshing,
                 onPress: handleRefresh
               }
@@ -2818,12 +2822,12 @@ function createWalkthroughTab(ctx, store) {
         }
       ),
       listState.items.length > 1 ? /* @__PURE__ */ jsxs9(Row7, { k: "wt-picker", gap: 6, wrap: true, align: "center", width: "full", children: [
-        /* @__PURE__ */ jsx9(Text9, { text: "\u5207\u6362\u653B\u7565", size: "xs", tone: "muted", wrap: false }),
+        /* @__PURE__ */ jsx9(Text9, { text: ctx.i18n.t("guide.switch"), size: "xs", tone: "muted", wrap: false }),
         listState.items.map((it, i) => /* @__PURE__ */ jsx9(
           Chip,
           {
             k: `wt-pick-${it.id}`,
-            text: walkthroughOptionLabel(it, i),
+            text: walkthroughOptionLabel(ctx, it, i),
             tone: it.id === activeWtId ? "accent" : "neutral",
             onPress: () => setSelectedWtId(it.id)
           }
@@ -2845,26 +2849,26 @@ function createWalkthroughTab(ctx, store) {
               /* @__PURE__ */ jsxs9(Row7, { gap: 12, align: "center", wrap: true, children: [
                 /* @__PURE__ */ jsxs9(Row7, { gap: 4, align: "center", children: [
                   /* @__PURE__ */ jsx9(Icon4, { name: "trophy-outline", size: 14, tone: "muted" }),
-                  /* @__PURE__ */ jsx9(Text9, { text: `${wt.ending_count ?? (chart.endings?.length || 0)} \u4E2A\u7ED3\u5C40`, size: "xs", tone: "muted", wrap: false })
+                  /* @__PURE__ */ jsx9(Text9, { text: ctx.i18n.t("guide.endings", { count: wt.ending_count ?? (chart.endings?.length || 0) }), size: "xs", tone: "muted", wrap: false })
                 ] }),
                 /* @__PURE__ */ jsxs9(Row7, { gap: 4, align: "center", children: [
                   /* @__PURE__ */ jsx9(Icon4, { name: "content-save-outline", size: 14, tone: "muted" }),
-                  /* @__PURE__ */ jsx9(Text9, { text: `${wt.save_count ?? (chart.saves?.length || 0)} \u4E2A\u5B58\u6863\u70B9`, size: "xs", tone: "muted", wrap: false })
+                  /* @__PURE__ */ jsx9(Text9, { text: ctx.i18n.t("guide.saves", { count: wt.save_count ?? (chart.saves?.length || 0) }), size: "xs", tone: "muted", wrap: false })
                 ] }),
                 hasChars ? /* @__PURE__ */ jsxs9(Row7, { gap: 4, align: "center", children: [
                   /* @__PURE__ */ jsx9(Icon4, { name: "account", size: 14, tone: "muted" }),
-                  /* @__PURE__ */ jsx9(Text9, { text: `${wt.characters.length} \u540D\u89D2\u8272`, size: "xs", tone: "muted", wrap: false })
+                  /* @__PURE__ */ jsx9(Text9, { text: ctx.i18n.t("guide.characters", { count: wt.characters.length }), size: "xs", tone: "muted", wrap: false })
                 ] }) : null,
                 /* @__PURE__ */ jsxs9(Row7, { gap: 4, align: "center", children: [
                   /* @__PURE__ */ jsx9(Icon4, { name: "file-tree-outline", size: 14, tone: "muted" }),
-                  /* @__PURE__ */ jsx9(Text9, { text: `${wt.segment_count ?? allSegments.length} \u6BB5\u5206\u652F`, size: "xs", tone: "muted", wrap: false })
+                  /* @__PURE__ */ jsx9(Text9, { text: ctx.i18n.t("guide.branches", { count: wt.segment_count ?? allSegments.length }), size: "xs", tone: "muted", wrap: false })
                 ] })
               ] }),
               wt.source_url ? /* @__PURE__ */ jsx9(
                 Button4,
                 {
                   k: "wt-open-source",
-                  label: "\u67E5\u770B\u539F\u653B\u7565\u9875\u9762",
+                  label: ctx.i18n.t("guide.open"),
                   icon: "open-in-new",
                   variant: "ghost",
                   size: "sm",
@@ -2898,12 +2902,12 @@ function createWalkthroughTab(ctx, store) {
         ),
         /* @__PURE__ */ jsx9(Row7, { gap: 10, align: "center", children: effectiveView === "flowchart" && hasChars ? /* @__PURE__ */ jsxs9(Row7, { gap: 6, align: "center", children: [
           /* @__PURE__ */ jsx9(Switch, { checked: showAllRoutes, onChange: setShowAllRoutes }),
-          /* @__PURE__ */ jsx9(Text9, { text: "\u663E\u793A\u5168\u90E8\u8DEF\u7EBF", size: "xs", tone: "muted", wrap: false })
+          /* @__PURE__ */ jsx9(Text9, { text: ctx.i18n.t("guide.all"), size: "xs", tone: "muted", wrap: false })
         ] }) : effectiveView !== "flowchart" ? /* @__PURE__ */ jsx9(
           Chip,
           {
             k: "wt-choices-only",
-            text: choicesOnly ? "\u4EC5\u770B\u9009\u9879\u4E0E\u5B58\u6863\uFF08\u5DF2\u5F00\u542F\uFF09" : "\u4EC5\u770B\u9009\u9879\u4E0E\u5B58\u6863",
+            text: choicesOnly ? ctx.i18n.t("guide.onlyOn") : ctx.i18n.t("guide.only"),
             tone: choicesOnly ? "accent" : "neutral",
             onPress: () => setChoicesOnly(!choicesOnly)
           }
@@ -2962,7 +2966,7 @@ function createWalkthroughTab(ctx, store) {
                 /* @__PURE__ */ jsx9(
                   Text9,
                   {
-                    text: `\u672C\u8DEF\u7EBF\u5206 ${routeSegments.length} \u6BB5\uFF0C\u70B9\u51FB\u5207\u6362\u5230\u5BF9\u5E94\u6BB5\u843D`,
+                    text: ctx.i18n.t("guide.sections", { count: routeSegments.length }),
                     size: "xs",
                     tone: "muted",
                     marginBottom: 4
@@ -3012,7 +3016,7 @@ function createWalkthroughTab(ctx, store) {
                         /* @__PURE__ */ jsx9(
                           Text9,
                           {
-                            text: segmentCountLabel(seg.steps || []),
+                            text: segmentCountLabel(ctx, seg.steps || []),
                             size: "xs",
                             color: active ? "accentSoftText" : "textFaint",
                             wrap: false
@@ -3026,7 +3030,7 @@ function createWalkthroughTab(ctx, store) {
               ]
             }
           ) : null,
-          activeCharSeg ? renderSegmentDetail(activeCharSeg, activeRoute?.color || "#64748b", true) : /* @__PURE__ */ jsx9(Text9, { text: "\u8BE5\u89D2\u8272\u8DEF\u7EBF\u4E0B\u6682\u65E0\u653B\u7565\u5206\u652F\u3002", size: "sm", tone: "muted" })
+          activeCharSeg ? renderSegmentDetail(activeCharSeg, activeRoute?.color || "#64748b", true) : /* @__PURE__ */ jsx9(Text9, { text: ctx.i18n.t("guide.noCharacter"), size: "sm", tone: "muted" })
         ] })
       ] }) : null,
       effectiveView === "order" ? /* @__PURE__ */ jsxs9(Column9, { k: "wt-order-view", gap: 14, width: "full", children: [
@@ -3035,7 +3039,7 @@ function createWalkthroughTab(ctx, store) {
             Chip,
             {
               k: "wt-sec-all",
-              text: "\u5168\u90E8\u7AE0\u8282",
+              text: ctx.i18n.t("guide.allChapters"),
               count: String(allSegments.length),
               tone: effectiveSectionKey === ALL_SECTIONS_KEY ? "accent" : "neutral",
               onPress: () => setSelectedSection(ALL_SECTIONS_KEY)
@@ -3056,7 +3060,7 @@ function createWalkthroughTab(ctx, store) {
             );
           })
         ] }) : null,
-        orderSegments.length === 0 ? /* @__PURE__ */ jsx9(Text9, { text: "\u8BE5\u7AE0\u8282\u4E0B\u6682\u65E0\u653B\u7565\u5206\u652F\u3002", size: "sm", tone: "muted" }) : /* @__PURE__ */ jsx9(Column9, { k: "wt-order-segs", gap: 12, width: "full", children: orderSegments.map((seg, i) => {
+        orderSegments.length === 0 ? /* @__PURE__ */ jsx9(Text9, { text: ctx.i18n.t("guide.noChapter"), size: "sm", tone: "muted" }) : /* @__PURE__ */ jsx9(Column9, { k: "wt-order-segs", gap: 12, width: "full", children: orderSegments.map((seg, i) => {
           const rKey = index.segmentRouteMap.get(seg.key) || "";
           const rColor = index.routeMap.get(rKey)?.color || "#64748b";
           const fromT = formatNodeLabel(index, seg.from_node?.node_type || "entry", seg.from_node?.key, effectiveLang);
@@ -3068,7 +3072,7 @@ function createWalkthroughTab(ctx, store) {
             Collapsible,
             {
               k: segKey,
-              title: `${fromT.primary} \u2192 ${toT.primary}  \xB7  ${segmentCountLabel(seg.steps || [])}`,
+              title: `${fromT.primary} \u2192 ${toT.primary}  \xB7  ${segmentCountLabel(ctx, seg.steps || [])}`,
               icon: isEnding ? "trophy-outline" : "file-tree-outline",
               defaultOpen: focused || orderAutoExpand || i === 0,
               children: renderSegmentDetail(seg, rColor, false)
@@ -3111,7 +3115,7 @@ function createWalkthroughTab(ctx, store) {
                 /* @__PURE__ */ jsx9(
                   Text9,
                   {
-                    text: `${route.endings.length} \u4E2A\u7ED3\u5C40 \xB7 ${route.segments.length} \u6BB5`,
+                    text: ctx.i18n.t("guide.summary", { endings: route.endings.length, sections: route.segments.length }),
                     size: "xs",
                     tone: "muted",
                     maxLines: 1
@@ -3125,6 +3129,7 @@ function createWalkthroughTab(ctx, store) {
         /* @__PURE__ */ jsx9(
           WalkthroughFlowchart,
           {
+            ctx,
             k: `wt-fc-${activeWtId}-${showAllRoutes ? "all" : activeRoute?.key || ""}`,
             wt,
             index,
@@ -3382,7 +3387,7 @@ function createDetailStore(ctx, db, api) {
           refreshing: false,
           error: ""
         });
-        if (force) ctx.ui.toast("\u5DF2\u4ECE\u9CB2 Galgame \u540C\u6B65\u6700\u65B0\u6E38\u620F\u8BE6\u60C5", "success");
+        if (force) ctx.ui.toast(ctx.i18n.t("sync.game"), "success");
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
         ctx.logger.warn("\u62C9\u53D6\u9CB2 Galgame \u8BE6\u60C5\u5931\u8D25:", msg);
@@ -3521,7 +3526,7 @@ function createDetailStore(ctx, db, api) {
           refreshing: false,
           error: ""
         });
-        if (force) ctx.ui.toast("\u5DF2\u4ECE\u9CB2 Galgame \u540C\u6B65\u6700\u65B0\u653B\u7565", "success");
+        if (force) ctx.ui.toast(ctx.i18n.t("sync.guide"), "success");
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
         ctx.logger.warn("\u62C9\u53D6\u9CB2 Galgame \u653B\u7565\u8BE6\u60C5\u5931\u8D25:", msg);
@@ -3593,14 +3598,14 @@ function createDetailStore(ctx, db, api) {
 // LunaBox-plugins/examples/kungal-detail/src/index.tsx
 function apply(ctx) {
   ctx.config.define({
-    title: "\u9CB2 Galgame \u8BE6\u60C5\u9875",
+    title: ctx.i18n.t("settings.title"),
     icon: "information-outline",
     fields: [
       {
         key: "cacheTtlHours",
         type: "number",
-        label: "\u7F13\u5B58\u6709\u6548\u671F\uFF08\u5C0F\u65F6\uFF09",
-        description: "\u8D85\u8FC7\u8FD9\u4E2A\u65F6\u957F\u540E\u6253\u5F00\u8BE6\u60C5\u9875\uFF0C\u4F1A\u5148\u663E\u793A\u7F13\u5B58\uFF0C\u518D\u5728\u540E\u53F0\u9759\u9ED8\u66F4\u65B0\u3002",
+        label: ctx.i18n.t("settings.cache"),
+        description: ctx.i18n.t("settings.cacheHint"),
         default: 24,
         min: 1,
         max: 720,
@@ -3609,34 +3614,34 @@ function apply(ctx) {
       {
         key: "autoSearch",
         type: "boolean",
-        label: "\u6CA1\u6709\u5916\u90E8 id \u65F6\u6309\u540D\u79F0\u5339\u914D",
-        description: "\u5148\u7528\u6E38\u620F\u5DF2\u6709\u7684 VNDB / Bangumi / Steam / DLsite / \u6279\u8BC4\u7A7A\u95F4 id \u7CBE\u786E\u53CD\u67E5\uFF1B\u90FD\u6CA1\u6709\u65F6\u518D\u6309\u540D\u79F0\u641C\u7D22\uFF0C\u4E14\u8981\u6C42\u6807\u9898\u5B8C\u5168\u4E00\u81F4\u3002",
+        label: ctx.i18n.t("settings.search"),
+        description: ctx.i18n.t("settings.searchHint"),
         default: true
       },
       {
         key: "spoiler",
         type: "enum",
-        label: "\u5267\u900F",
-        description: "\u6807\u7B7E\u4E0E\u89D2\u8272\u7684\u5267\u900F\u4E0A\u9650\u3002",
+        label: ctx.i18n.t("settings.spoilers"),
+        description: ctx.i18n.t("settings.spoilersHint"),
         default: "none",
         options: [
-          { value: "none", label: "\u4E0D\u663E\u793A\u5267\u900F" },
-          { value: "minor", label: "\u663E\u793A\u8F7B\u5FAE\u5267\u900F" },
-          { value: "major", label: "\u663E\u793A\u5168\u90E8\u5267\u900F" }
+          { value: "none", label: ctx.i18n.t("settings.none") },
+          { value: "minor", label: ctx.i18n.t("settings.minor") },
+          { value: "major", label: ctx.i18n.t("settings.major") }
         ]
       },
       {
         key: "blurSuggestive",
         type: "boolean",
-        label: "\u8F7B\u5EA6\u64E6\u8FB9\u56FE\u4E5F\u6A21\u7CCA",
-        description: "\u5F00\u542F NSFW \u6A21\u7CCA\u65F6\uFF0C\u9732\u9AA8\u56FE\u7247\u603B\u4F1A\u6A21\u7CCA\uFF1B\u5F00\u542F\u8FD9\u9879\u540E\uFF0C\u6807\u4E3A\u300C\u64E6\u8FB9\u300D\u7684\u622A\u56FE\u3001\u89D2\u8272\u56FE\u548C\u5C01\u9762\u4E5F\u4E00\u5E76\u6A21\u7CCA\u3002",
+        label: ctx.i18n.t("settings.blur"),
+        description: ctx.i18n.t("settings.blurHint"),
         default: false
       },
       {
         key: "apiKey",
         type: "secret",
-        label: "NextMoe \u5E94\u7528\u5BC6\u94A5\uFF08\u53EF\u9009\uFF09",
-        description: "\u7559\u7A7A\u65F6\uFF1A\u5DF2\u5728 LunaBox \u767B\u5F55\u9CB2 Galgame \u5219\u6309\u8D26\u53F7\u8BA1\u989D\u5EA6\uFF0C\u5426\u5219\u533F\u540D\u8C03\u7528\uFF08\u6BCF\u4E2A IP \u6BCF\u5206\u949F 30 \u6B21\u3001\u6BCF\u5929 1000 \u6B21\uFF09\u3002\u5BC6\u94A5\u4EE5 nmk_ \u5F00\u5934\uFF0C\u53EF\u5728 developer.nextmoe.dev \u81EA\u52A9\u521B\u5EFA\u3002",
+        label: ctx.i18n.t("settings.key"),
+        description: ctx.i18n.t("settings.keyHint"),
         default: ""
       }
     ]
@@ -3652,35 +3657,35 @@ function apply(ctx) {
   });
   ctx.ui.slot("game.detail.tab", {
     id: "intro",
-    title: "\u4ECB\u7ECD",
+    title: ctx.i18n.t("tabs.intro"),
     icon: "file-document-outline",
     order: -40,
     render: createIntroTab(ctx, store)
   });
   ctx.ui.slot("game.detail.tab", {
     id: "characters",
-    title: "\u89D2\u8272",
+    title: ctx.i18n.t("tabs.characters"),
     icon: "account",
     order: -30,
     render: createCharactersTab(ctx, store)
   });
   ctx.ui.slot("game.detail.tab", {
     id: "gallery",
-    title: "\u753B\u5ECA",
+    title: ctx.i18n.t("tabs.gallery"),
     icon: "image-multiple-outline",
     order: -20,
-    render: createGalleryTab(store)
+    render: createGalleryTab(ctx, store)
   });
   ctx.ui.slot("game.detail.tab", {
     id: "relations",
-    title: "\u5173\u8054",
+    title: ctx.i18n.t("tabs.relations"),
     icon: "file-tree-outline",
     order: -10,
     render: createRelationsTab(ctx, store)
   });
   ctx.ui.slot("game.detail.tab", {
     id: "walkthrough",
-    title: "\u653B\u7565",
+    title: ctx.i18n.t("tabs.guide"),
     icon: "format-list-numbered",
     order: -5,
     render: createWalkthroughTab(ctx, store)
