@@ -59,11 +59,11 @@ export function formatDuration(ms: number): string {
   return remMin > 0 ? `${hr}h ${remMin}m` : `${hr}h`;
 }
 
-/** 侧边栏紧凑相对时间：刚刚 / 5m / 2h / 3d / 1mo */
-export function formatRelativeTime(ts: number): string {
+/** 紧凑相对时间：刚刚 / 5m / 2h / 3d / 1mo */
+export function formatRelativeTime(ts: number, justNow = '刚刚'): string {
   const diff = Math.max(0, Date.now() - ts);
   const min = Math.floor(diff / 60000);
-  if (min < 1) return '刚刚';
+  if (min < 1) return justNow;
   if (min < 60) return `${min}m`;
   const hr = Math.floor(min / 60);
   if (hr < 24) return `${hr}h`;

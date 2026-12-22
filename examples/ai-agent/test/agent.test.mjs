@@ -10,7 +10,7 @@ const bundle = await build({
   },
   format: 'esm', platform: 'browser', bundle: true, write: false, external: ['node:buffer'],
 });
-const { ChatStore, createTools, parseModels, readSettings, project, compactContext, contextTokens, buildModel, validWindow } =
+const { ChatStore, createTools, parseModels, readSettings, project, compactContext, contextTokens, buildModel, validWindow, messageCopyText, copyToClipboard } =
   await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].contents).toString('base64'));
 
 function context(config = {}) {
@@ -530,4 +530,356 @@ test('a failed later batch leaves the last successful summary and source message
   assert.deepEqual(after.compaction, saved.compaction);
   assert.deepEqual(after.messages, saved.messages);
   assert.equal(store.snapshot().compacting, undefined);
+});
+
+test('forkFrom branches cleanly from any assistant or user message and respects compaction boundaries', async t => {
+  const ctx = context();
+  const requests = [];
+  let replyCount = 0;
+  t.mock.method(globalThis, 'fetch', async (_, init) => {
+    const body = JSON.parse(init.body);
+    requests.push(body);
+    return stream('reply-' + (++replyCount), 100);
+  });
+
+  const store = new ChatStore(ctx);
+  await store.send('turn 1');
+  await store.send('turn 2');
+  const originalId = store.snapshot().activeId;
+  const originalUi = store.snapshot().messages;
+  assert.equal(originalUi.length, 4);
+
+  // Add a compaction covering the first 2 non-system messages (turn 1)
+  const stored = ctx.storage.get('sessions');
+  stored[0].compaction = { through: 2, text: 'turn 1 summary', timestamp: Date.now() };
+  ctx.storage.set('sessions', stored);
+  const reloaded = new ChatStore(ctx);
+
+  // Fork at turn 1 assistant message: compaction.through (2) <= keepCount (2), so summary stays valid
+  const fork1Id = reloaded.forkFrom(originalUi[1].id);
+  assert.ok(fork1Id && fork1Id !== originalId);
+  assert.equal(reloaded.snapshot().messages.length, 2);
+  assert.equal(reloaded.snapshot().hasSummary, true);
+  await reloaded.send('branch question');
+  const branchPrompt = JSON.stringify(requests.at(-1).messages);
+  assert.match(branchPrompt, /turn 1 summary/);
+  assert.match(branchPrompt, /branch question/);
+  assert.doesNotMatch(branchPrompt, /turn 2/);
+
+  // Original session remains untouched
+  reloaded.switchSession(originalId);
+  assert.equal(reloaded.snapshot().messages.length, 4);
+
+  // Fork at turn 1 user message: keepCount = 0, so compaction is dropped and draft is prefilled
+  const forkUserId = reloaded.forkFrom(originalUi[0].id);
+  assert.ok(forkUserId);
+  assert.equal(reloaded.snapshot().messages.length, 0);
+  assert.equal(reloaded.snapshot().hasSummary, false);
+  assert.equal(reloaded.snapshot().draft, 'turn 1');
+});
+
+test('undoTo rewinds UI and history, restores prompt to draft, and cleans invalid compaction', async t => {
+  const ctx = context();
+  let step = 0;
+  const requests = [];
+  t.mock.method(globalThis, 'fetch', async (_, init) => {
+    requests.push(JSON.parse(init.body));
+    return stream('answer-' + (++step), 50);
+  });
+
+  const store = new ChatStore(ctx);
+  await store.send('first prompt');
+  await store.send('second prompt');
+  const msgs = store.snapshot().messages;
+  assert.equal(msgs.length, 4);
+
+  // Mark compaction through turn 2 (4 messages) so undoing to second prompt invalidates it
+  const sessions = ctx.storage.get('sessions');
+  sessions[0].compaction = { through: 4, text: 'summary of both', timestamp: Date.now() };
+  ctx.storage.set('sessions', sessions);
+  const reloaded = new ChatStore(ctx);
+
+  const genBefore = reloaded.snapshot().inputGen;
+  assert.equal(reloaded.undoTo(msgs[2].id), true);
+  assert.equal(reloaded.snapshot().messages.length, 2);
+  assert.equal(reloaded.snapshot().draft, 'second prompt');
+  assert.equal(reloaded.snapshot().inputGen, genBefore + 1);
+  assert.equal(reloaded.snapshot().hasSummary, false);
+
+  await reloaded.send('revised second prompt');
+  const sent = JSON.stringify(requests.at(-1).messages);
+  assert.match(sent, /first prompt/);
+  assert.match(sent, /revised second prompt/);
+  assert.doesNotMatch(sent, /"second prompt"/);
+
+  // Undoing to the very first user message empties the chat and resets title
+  assert.equal(reloaded.undoTo(msgs[0].id), true);
+  assert.equal(reloaded.snapshot().messages.length, 0);
+  assert.equal(reloaded.snapshot().draft, 'first prompt');
+  assert.equal(reloaded.snapshot().sessions[0].title, '新对话');
+});
+
+test('retry(messageId) regenerates an earlier assistant turn cleanly', async t => {
+  const ctx = context();
+  let n = 0;
+  const requests = [];
+  t.mock.method(globalThis, 'fetch', async (_, init) => {
+    requests.push(JSON.parse(init.body));
+    return stream('resp-' + (++n), 20);
+  });
+
+  const store = new ChatStore(ctx);
+  await store.send('question A');
+  await store.send('question B');
+  const firstAssistantId = store.snapshot().messages[1].id;
+
+  store.retry(firstAssistantId);
+  // Wait for async retry send to finish
+  await new Promise((resolve) => {
+    const off = store.subscribe(() => {
+      if (!store.snapshot().running) {
+        off();
+        resolve();
+      }
+    });
+  });
+
+  assert.equal(store.snapshot().messages.length, 2);
+  assert.equal(store.snapshot().messages[1].blocks[0].text, 'resp-3');
+  assert.doesNotMatch(JSON.stringify(requests.at(-1).messages), /question B/);
+});
+
+test('copyMessage extracts clean text and writes via host clipboard or platform exec', async () => {
+  const ctx = context();
+  const execCalls = [];
+  ctx.process.exec = async (cmd, args, opts) => {
+    execCalls.push({ cmd, args, input: opts?.input });
+    return { code: 0, stdout: '', stderr: '' };
+  };
+  ctx.storage.set('sessions', [{
+    id: 'copy-test',
+    title: 'copy',
+    updatedAt: 1,
+    messages: [],
+    ui: [
+      { id: 'u1', role: 'user', at: 1, blocks: [{ kind: 'text', text: 'hello world' }] },
+      {
+        id: 'a1', role: 'assistant', at: 2, blocks: [
+          { kind: 'thinking', text: 'internal reasoning' },
+          { kind: 'tool', call: { id: 't1', name: 'search_games', label: '搜索', args: '{}', status: 'done', result: 'ok' } },
+          { kind: 'text', text: 'part 1' },
+          { kind: 'text', text: 'part 2' },
+        ],
+      },
+      { id: 'a2', role: 'assistant', at: 3, blocks: [{ kind: 'thinking', text: 'only thinking' }] },
+    ],
+  }]);
+
+  const store = new ChatStore(ctx);
+  assert.equal(await store.copyMessage('a1'), true);
+  assert.equal(execCalls.length, 1);
+  assert.equal(execCalls[0].cmd, 'pbcopy');
+  assert.equal(execCalls[0].input, 'part 1\n\npart 2');
+
+  assert.equal(messageCopyText(store.snapshot().messages[2]), 'only thinking');
+
+  // Prefer host ctx.clipboard.writeText when available
+  let hostCopied = '';
+  ctx.clipboard = { writeText: async (v) => { hostCopied = v; } };
+  assert.equal(await copyToClipboard(ctx, 'via host'), true);
+  assert.equal(hostCopied, 'via host');
+  assert.equal(execCalls.length, 1);
+});
+
+test('steer injects messages mid-tool-loop and keeps UI and history aligned for fork and undo', async t => {
+  const ctx = context();
+  let releaseTool;
+  const toolStarted = new Promise((r) => { releaseTool = r; });
+  let continueTool;
+  const toolGate = new Promise((r) => { continueTool = r; });
+
+  ctx.games = {
+    list: async () => {
+      releaseTool();
+      await toolGate;
+      return { games: [{ id: 'g1', name: 'Clannad' }], total: 1 };
+    },
+  };
+
+  const requests = [];
+  t.mock.method(globalThis, 'fetch', async (_, init) => {
+    const body = JSON.parse(init.body);
+    requests.push(body);
+    if (requests.length === 1) {
+      return stream({
+        tool_calls: [{ index: 0, id: 'call_1', type: 'function', function: { name: 'search_games', arguments: '{}' } }],
+      }, 100, 'tool_calls');
+    }
+    return stream('steered final answer', 200);
+  });
+
+  const store = new ChatStore(ctx);
+  const run = store.send('list my games');
+  await toolStarted;
+
+  assert.equal(store.snapshot().running, true);
+  assert.equal(store.steer('only show visual novels'), true);
+  assert.equal(store.snapshot().queuedSteers.length, 1);
+  assert.equal(store.snapshot().queuedSteers[0].text, 'only show visual novels');
+
+  continueTool();
+  await run;
+
+  assert.equal(store.snapshot().running, false);
+  assert.equal(store.snapshot().queuedSteers.length, 0);
+  assert.equal(requests.length, 2);
+
+  // Second LLM request must include both tool result AND steered user message
+  const secondMsgs = requests[1].messages;
+  assert.equal(secondMsgs.at(-2).role, 'tool');
+  assert.equal(secondMsgs.at(-1).role, 'user');
+  assert.match(JSON.stringify(secondMsgs.at(-1).content), /only show visual novels/);
+
+  // UI should show: user1 -> assistant1(tool) -> user2(steered) -> assistant2(final)
+  const ui = store.snapshot().messages;
+  assert.equal(ui.length, 4);
+  assert.equal(ui[0].role, 'user');
+  assert.equal(ui[1].role, 'assistant');
+  assert.equal(ui[1].blocks.some((b) => b.kind === 'tool'), true);
+  assert.equal(ui[2].role, 'user');
+  assert.equal(ui[2].steered, true);
+  assert.equal(ui[2].blocks[0].text, 'only show visual novels');
+  assert.equal(ui[3].role, 'assistant');
+  assert.equal(ui[3].blocks[0].text, 'steered final answer');
+
+  // Forking at assistant1 should keep user1 + assistant1(tool+toolResult) and exclude the steered turn
+  const forkedId = store.forkFrom(ui[1].id);
+  assert.ok(forkedId);
+  assert.equal(store.snapshot().messages.length, 2);
+  const forkedSession = ctx.storage.get('sessions').find((s) => s.id === forkedId);
+  assert.equal(forkedSession.messages.filter((m) => m.role === 'user').length, 1);
+  assert.equal(forkedSession.messages.some((m) => m.role === 'toolResult'), true);
+});
+
+test('queued steers can be edited, removed, drained in batch, and restored to draft on abort', async t => {
+  const ctx = context();
+  let releaseTool;
+  const toolStarted = new Promise((r) => { releaseTool = r; });
+  let continueTool;
+  const toolGate = new Promise((r) => { continueTool = r; });
+
+  ctx.games = {
+    list: async () => {
+      releaseTool();
+      await toolGate;
+      return { games: [], total: 0 };
+    },
+  };
+
+  const requests = [];
+  t.mock.method(globalThis, 'fetch', async (_, init) => {
+    const body = JSON.parse(init.body);
+    requests.push(body);
+    if (requests.length === 1) {
+      return stream({
+        tool_calls: [{ index: 0, id: 'call_batch', type: 'function', function: { name: 'search_games', arguments: '{}' } }],
+      }, 100, 'tool_calls');
+    }
+    return stream('handled both steers', 120);
+  });
+
+  const store = new ChatStore(ctx);
+  const run = store.send('initial');
+  await toolStarted;
+
+  store.steer('keep one');
+  store.steer('edit me');
+  store.steer('drop me');
+  store.steer('keep two');
+  const queued = store.snapshot().queuedSteers;
+  assert.equal(queued.length, 4);
+
+  store.editQueuedSteer(queued[1].id);
+  assert.equal(store.snapshot().draft, 'edit me');
+  store.removeQueuedSteer(queued[2].id);
+  assert.deepEqual(store.snapshot().queuedSteers.map((q) => q.text), ['keep one', 'keep two']);
+
+  continueTool();
+  await run;
+
+  // Both remaining steers delivered together without an empty assistant bubble between them
+  const ui = store.snapshot().messages;
+  assert.deepEqual(ui.map((m) => m.role), ['user', 'assistant', 'user', 'user', 'assistant']);
+  assert.equal(ui[2].blocks[0].text, 'keep one');
+  assert.equal(ui[3].blocks[0].text, 'keep two');
+  assert.equal(ui[4].blocks[0].text, 'handled both steers');
+
+  // Now verify abort restores unconsumed queued steer text back into draft
+  let releaseSecond;
+  const secondStarted = new Promise((r) => { releaseSecond = r; });
+  let releaseSecondGate;
+  const secondGate = new Promise((r) => { releaseSecondGate = r; });
+  ctx.games.list = async () => {
+    releaseSecond();
+    await secondGate;
+    return { games: [], total: 0 };
+  };
+  requests.length = 0;
+  const run2 = store.send('will abort');
+  await secondStarted;
+  store.prefill('');
+  store.steer('do not lose this');
+  assert.equal(store.snapshot().queuedSteers.length, 1);
+  store.abort();
+  releaseSecondGate();
+  await run2;
+  assert.equal(store.snapshot().queuedSteers.length, 0);
+  assert.equal(store.snapshot().draft, 'do not lose this');
+});
+
+test('steer during a plain text reply continues immediately in the same run', async t => {
+  const ctx = context();
+  let releaseStream;
+  const streamReady = new Promise((r) => { releaseStream = r; });
+  let finishFirst;
+  const firstGate = new Promise((r) => { finishFirst = r; });
+
+  const requests = [];
+  t.mock.method(globalThis, 'fetch', async (_, init) => {
+    const body = JSON.parse(init.body);
+    requests.push(body);
+    if (requests.length === 1) {
+      const encoder = new TextEncoder();
+      const rs = new ReadableStream({
+        async start(controller) {
+          const chunk = JSON.stringify({ choices: [{ index: 0, delta: { role: 'assistant', content: 'first reply' }, finish_reason: null }] });
+          controller.enqueue(encoder.encode('data: ' + chunk + '\n\n'));
+          releaseStream();
+          await firstGate;
+          const end = JSON.stringify({ choices: [{ index: 0, delta: {}, finish_reason: 'stop' }] });
+          controller.enqueue(encoder.encode('data: ' + end + '\n\ndata: [DONE]\n\n'));
+          controller.close();
+        },
+      });
+      return new Response(rs, { headers: { 'content-type': 'text/event-stream' } });
+    }
+    return stream('second reply after steer', 100);
+  });
+
+  const store = new ChatStore(ctx);
+  const run = store.send('hello');
+  await streamReady;
+
+  assert.equal(store.steer('actually summarize briefly'), true);
+  assert.equal(store.snapshot().queuedSteers.length, 1);
+  finishFirst();
+  await run;
+
+  assert.equal(requests.length, 2);
+  const ui = store.snapshot().messages;
+  assert.deepEqual(ui.map((m) => m.role), ['user', 'assistant', 'user', 'assistant']);
+  assert.equal(ui[1].blocks[0].text, 'first reply');
+  assert.equal(ui[2].steered, true);
+  assert.equal(ui[2].blocks[0].text, 'actually summarize briefly');
+  assert.equal(ui[3].blocks[0].text, 'second reply after steer');
 });

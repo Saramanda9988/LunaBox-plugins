@@ -82,7 +82,17 @@
     "closeMenu": "关闭菜单",
     "title": "AI 助手",
     "organize": "让 AI 整理选中的游戏",
-    "selection": "请为选中的 {count} 个游戏提供整理建议。游戏 ID 为 {ids}。"
+    "selection": "请为选中的 {count} 个游戏提供整理建议。游戏 ID 为 {ids}。",
+    "justNow": "刚刚",
+    "copy": "复制",
+    "copied": "已复制",
+    "copyFailed": "复制失败",
+    "fork": "从此处分支对话",
+    "forked": "已从此处创建分支对话",
+    "regenerate": "重新生成",
+    "undoToPoint": "撤回到此处",
+    "undone": "已撤回到此处，消息内容已放回输入框",
+    "steered": "已引导"
   },
   "approval": {
     "pending": "· {count} 项待批准",
@@ -118,7 +128,13 @@
     "stopCompact": "停止压缩",
     "send": "发送消息",
     "summary": " · 含摘要",
-    "hint": "上下文约 {tokens} Token，容量 {limit}。输入 /compact 可手动压缩。"
+    "hint": "上下文约 {tokens} Token，容量 {limit}。输入 /compact 可手动压缩。",
+    "steer": "引导",
+    "steerHint": "在当前步骤结束后插入引导消息",
+    "steerPlaceholder": "输入引导指令，当前步骤结束后插入（Ctrl / ⌘ + Enter）",
+    "steerQueued": "待插入引导（{count} 条，将在当前步骤结束后发送）",
+    "steerEdit": "放回输入框修改",
+    "steerRemove": "取消引导"
   },
   "tools": {
     "generatingCommand": "正在生成命令…",
@@ -166,6 +182,7 @@
     "pin": "置顶对话",
     "rename": "重命名",
     "duplicate": "复制会话",
+    "forkTitle": "{title}（分支）",
     "delete": "删除对话"
   },
   "settings": {

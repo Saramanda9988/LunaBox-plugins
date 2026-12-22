@@ -95,11 +95,16 @@ export function Composer({
 
   const send = (value?: string) => {
     const v = (value ?? text).trim();
-    if (!v || snap.running) return;
+    if (!v || snap.compacting) return;
+    if (snap.running) {
+      store.steer(v);
+      return;
+    }
     void store.send(v);
   };
 
   const canSend = !!text.trim() && !snap.running;
+  const canSteer = !!text.trim() && snap.running && !snap.compacting;
   const { selected } = snap.settings;
   const modeLabel = snap.fullAccess ? ctx.i18n.t('access.full') : ctx.i18n.t('access.ask');
   const modeColor = snap.fullAccess ? DS.warning : DS.inkSecondary;
@@ -123,6 +128,79 @@ export function Composer({
         paddingTop={4}
         gap={6}
       >
+        {snap.queuedSteers.length > 0 ? (
+          <Column
+            k="steer-queue"
+            width="full"
+            background={DS.detailCardBg}
+            border={true}
+            borderColor={DS.borderHairline}
+            radius={12}
+            paddingX={12}
+            paddingY={8}
+            gap={4}
+          >
+            <Row width="full" align="center" gap={6}>
+              <Icon name="skip-next-circle" size={13} color={DS.accentText} />
+              <Text
+                text={ctx.i18n.t('composer.steerQueued', { count: snap.queuedSteers.length })}
+                size={11}
+                weight="medium"
+                color={DS.accentText}
+                wrap={false}
+              />
+            </Row>
+            {snap.queuedSteers.map((item) => (
+              <Row
+                k={item.id}
+                width="full"
+                align="center"
+                gap={6}
+                paddingX={8}
+                paddingY={4}
+                radius={8}
+                background={DS.composerBg}
+                border={true}
+                borderColor={DS.borderSubtle}
+              >
+                <Box grow={1} basis={0} minWidth={0}>
+                  <Text text={item.text} size={12} color={DS.inkPrimary} maxLines={1} />
+                </Box>
+                <Tooltip content={ctx.i18n.t('composer.steerEdit')}>
+                  <Box
+                    k={`${item.id}-edit`}
+                    width={22}
+                    height={22}
+                    radius={6}
+                    align="center"
+                    justify="center"
+                    hoverBackground={DS.hoverBg}
+                    label={ctx.i18n.t('composer.steerEdit')}
+                    onPress={() => store.editQueuedSteer(item.id)}
+                  >
+                    <Icon name="pencil-outline" size={13} color={DS.inkSecondary} />
+                  </Box>
+                </Tooltip>
+                <Tooltip content={ctx.i18n.t('composer.steerRemove')}>
+                  <Box
+                    k={`${item.id}-remove`}
+                    width={22}
+                    height={22}
+                    radius={6}
+                    align="center"
+                    justify="center"
+                    hoverBackground={DS.hoverBg}
+                    label={ctx.i18n.t('composer.steerRemove')}
+                    onPress={() => store.removeQueuedSteer(item.id)}
+                  >
+                    <Icon name="close" size={13} color={DS.inkSecondary} />
+                  </Box>
+                </Tooltip>
+              </Row>
+            ))}
+          </Column>
+        ) : null}
+
         <Column
           width="full"
           background={DS.composerBg}
@@ -142,7 +220,13 @@ export function Composer({
               rows={2}
               autoResize={true}
               borderless={true}
-              placeholder={snap.compacting ? ctx.i18n.t('composer.wait') : snap.running ? ctx.i18n.t('composer.replying') : ctx.i18n.t('composer.placeholder')}
+              placeholder={
+                snap.compacting
+                  ? ctx.i18n.t('composer.wait')
+                  : snap.running
+                    ? ctx.i18n.t('composer.steerPlaceholder')
+                    : ctx.i18n.t('composer.placeholder')
+              }
               onChange={value => { setText(value); setMenu(null); }}
               onSubmit={(v) => send(v)}
             />
@@ -191,20 +275,43 @@ export function Composer({
               </Row>
 
               {snap.running ? (
-                <Box
-                  k="stop"
-                  width={32}
-                  height={32}
-                  radius="full"
-                  background={DS.error}
-                  align="center"
-                  justify="center"
-                  shrink={0}
-                  label={snap.compacting ? ctx.i18n.t('composer.stopCompact') : ctx.i18n.t('chat.stop')}
-                  onPress={() => store.abort()}
-                >
-                  <Icon name="stop" size={16} color="white" />
-                </Box>
+                <Row gap={6} align="center" shrink={0}>
+                  {canSteer ? (
+                    <Tooltip content={ctx.i18n.t('composer.steerHint')}>
+                      <Row
+                        k="steer"
+                        height={32}
+                        paddingX={compact ? 8 : 10}
+                        gap={4}
+                        radius="full"
+                        background={DS.accent}
+                        hoverBackground={DS.accentHover}
+                        align="center"
+                        justify="center"
+                        shrink={0}
+                        label={ctx.i18n.t('composer.steer')}
+                        onPress={() => send()}
+                      >
+                        <Icon name="arrow-up" size={15} color="white" />
+                        {!compact ? <Text text={ctx.i18n.t('composer.steer')} size={12} weight="medium" color="white" wrap={false} /> : null}
+                      </Row>
+                    </Tooltip>
+                  ) : null}
+                  <Box
+                    k="stop"
+                    width={32}
+                    height={32}
+                    radius="full"
+                    background={DS.error}
+                    align="center"
+                    justify="center"
+                    shrink={0}
+                    label={snap.compacting ? ctx.i18n.t('composer.stopCompact') : ctx.i18n.t('chat.stop')}
+                    onPress={() => store.abort()}
+                  >
+                    <Icon name="stop" size={16} color="white" />
+                  </Box>
+                </Row>
               ) : (
                 <Box
                   k="send"

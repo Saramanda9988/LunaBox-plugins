@@ -110,7 +110,7 @@ export function SessionList({ ctx, store, safeTop = 0 }: { ctx: Context; store: 
                 />
               </Box>
               <Box hideOnHover={true} shrink={0}>
-                <Text text={formatRelativeTime(s.updatedAt)} size={11} color={DS.inkCaption} wrap={false} />
+                <Text text={formatRelativeTime(s.updatedAt, ctx.i18n.t('chat.justNow'))} size={11} color={DS.inkCaption} wrap={false} />
               </Box>
               <DropdownMenu
                 k={`session-menu-${s.id}`}

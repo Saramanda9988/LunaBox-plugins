@@ -82,7 +82,17 @@
     "closeMenu": "Close menu",
     "title": "AI assistant",
     "organize": "Organize selected games with AI",
-    "selection": "Suggest how to organize the {count} selected games with these IDs: {ids}."
+    "selection": "Suggest how to organize the {count} selected games with these IDs: {ids}.",
+    "justNow": "Just now",
+    "copy": "Copy",
+    "copied": "Copied",
+    "copyFailed": "Copy failed",
+    "fork": "Fork from here",
+    "forked": "Forked into a new chat",
+    "regenerate": "Regenerate",
+    "undoToPoint": "Undo to this point",
+    "undone": "Rewound to this point; message restored to input",
+    "steered": "Steered"
   },
   "approval": {
     "pending": "· Pending: {count}",
@@ -118,7 +128,13 @@
     "stopCompact": "Stop compaction",
     "send": "Send message",
     "summary": " · Includes summary",
-    "hint": "About {tokens} of {limit} tokens used. Type /compact to summarize earlier messages."
+    "hint": "About {tokens} of {limit} tokens used. Type /compact to summarize earlier messages.",
+    "steer": "Steer",
+    "steerHint": "Inject a steering message after the current step",
+    "steerPlaceholder": "Steer the assistant after current step · Ctrl or ⌘ + Enter",
+    "steerQueued": "Queued steer ({count} · sent after current step)",
+    "steerEdit": "Edit in input",
+    "steerRemove": "Remove queued steer"
   },
   "tools": {
     "generatingCommand": "Generating command…",
@@ -166,6 +182,7 @@
     "pin": "Pin chat",
     "rename": "Rename",
     "duplicate": "Duplicate chat",
+    "forkTitle": "{title} (Fork)",
     "delete": "Delete chat"
   },
   "settings": {

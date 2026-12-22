@@ -1,22 +1,22 @@
-// 单条消息视图（用户气泡 + 助手回复与过程时间线）以及描述树节点预算估算。
-import { Box, Button, Column, Icon, Markdown, Progress, Row, Text } from 'lunabox';
-import type { Context } from 'lunabox';
-import type { ChatStore, UIMessage } from '../chat';
-import { DS } from '../style';
+// 单条消息视图（用户气泡 + 助手回复与过程时间线 + 消息控制栏）以及描述树节点预算估算。
+import { Box, Button, Column, Icon, Markdown, Progress, Row, Text, Tooltip } from 'lunabox';
+import type { ColorValue, Context } from 'lunabox';
+import { messageCopyText, type ChatStore, type UIMessage } from '../chat';
+import { DS, formatRelativeTime } from '../style';
 import { clip } from '../tools';
 import { MAX_TEXT } from './hooks';
 import { ProcessGroupSection, TurnProcessHeader, segmentBlocks, type DisclosureCtrl } from './ProcessTimeline';
 
 /** 估算一条消息当前展开状态占用的描述树节点数，用于控制单屏节点上限 */
 export function estimateMessageCost(msg: UIMessage, isLatest: boolean, ctrl: DisclosureCtrl): number {
-  if (msg.role === 'user') return 4;
+  if (msg.role === 'user') return msg.steered ? 15 : 12;
   const segments = segmentBlocks(msg);
   const hasProcess = segments.some((s) => s.kind === 'process');
   const turnKey = `${msg.id}-turn`;
   const turnDefaultOpen = !!msg.streaming || isLatest;
   const turnOpen = !hasProcess || ctrl.isOpen(turnKey, turnDefaultOpen);
 
-  let cost = hasProcess ? 8 : 3;
+  let cost = (hasProcess ? 8 : 3) + (msg.streaming ? 0 : 11);
   for (const seg of segments) {
     if (seg.kind === 'text') {
       cost += 2;
@@ -37,6 +37,41 @@ export function estimateMessageCost(msg: UIMessage, isLatest: boolean, ctrl: Dis
   return cost;
 }
 
+function ActionIconButton({
+  k,
+  icon,
+  label,
+  color = DS.inkCaption,
+  disabled = false,
+  onPress,
+}: {
+  k: string;
+  icon: string;
+  label: string;
+  color?: ColorValue;
+  disabled?: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Tooltip content={label}>
+      <Box
+        k={k}
+        width={24}
+        height={24}
+        radius={6}
+        align="center"
+        justify="center"
+        hoverBackground={disabled ? undefined : DS.hoverBg}
+        disabled={disabled}
+        label={label}
+        onPress={onPress}
+      >
+        <Icon name={icon} size={14} color={disabled ? DS.inkDimmed : color} />
+      </Box>
+    </Tooltip>
+  );
+}
+
 function AssistantMessage({
   ctx,
   store,
@@ -45,6 +80,8 @@ function AssistantMessage({
   running,
   now,
   ctrl,
+  copied,
+  onCopy,
 }: {
   ctx: Context;
   store: ChatStore;
@@ -53,6 +90,8 @@ function AssistantMessage({
   running: boolean;
   now: number;
   ctrl: DisclosureCtrl;
+  copied: boolean;
+  onCopy: () => void;
 }) {
   const segments = segmentBlocks(msg);
   const hasProcess = segments.some((s) => s.kind === 'process');
@@ -61,6 +100,7 @@ function AssistantMessage({
   const turnOpen = ctrl.isOpen(turnKey, defaultOpen);
   const lastSegIdx = segments.length - 1;
   const empty = segments.length === 0;
+  const canCopy = !!messageCopyText(msg);
 
   return (
     <Column k={msg.id} width="full" gap={10}>
@@ -129,9 +169,44 @@ function AssistantMessage({
               icon="refresh"
               size="sm"
               variant="ghost"
-              onPress={() => store.retry()}
+              onPress={() => store.retry(msg.id)}
             />
           ) : null}
+        </Row>
+      ) : null}
+
+      {!msg.streaming ? (
+        <Row align="center" gap={4}>
+          {canCopy ? (
+            <ActionIconButton
+              k={`${msg.id}-copy`}
+              icon={copied ? 'check' : 'content-copy'}
+              color={copied ? DS.success : DS.inkCaption}
+              label={copied ? ctx.i18n.t('chat.copied') : ctx.i18n.t('chat.copy')}
+              onPress={onCopy}
+            />
+          ) : null}
+          <ActionIconButton
+            k={`${msg.id}-fork`}
+            icon="file-tree-outline"
+            label={ctx.i18n.t('chat.fork')}
+            disabled={running}
+            onPress={() => store.forkFrom(msg.id)}
+          />
+          <ActionIconButton
+            k={`${msg.id}-regen`}
+            icon="refresh"
+            label={ctx.i18n.t('chat.regenerate')}
+            disabled={running}
+            onPress={() => store.retry(msg.id)}
+          />
+          <Text
+            text={formatRelativeTime(msg.completedAt || msg.at, ctx.i18n.t('chat.justNow'))}
+            size={11}
+            color={DS.inkCaption}
+            marginLeft={4}
+            wrap={false}
+          />
         </Row>
       ) : null}
     </Column>
@@ -147,6 +222,8 @@ export function MessageView({
   compact,
   now,
   ctrl,
+  copied,
+  onCopy,
 }: {
   ctx: Context;
   store: ChatStore;
@@ -156,11 +233,14 @@ export function MessageView({
   compact: boolean;
   now: number;
   ctrl: DisclosureCtrl;
+  copied: boolean;
+  onCopy: () => void;
 }) {
   if (msg.role === 'user') {
     const text = msg.blocks.map((b) => (b.kind === 'text' ? b.text : '')).join('');
+    const canCopy = !!text.trim();
     return (
-      <Row k={msg.id} justify="end" width="full">
+      <Column k={msg.id} width="full" align="end" gap={4}>
         <Box
           maxWidth={compact ? 320 : 525}
           background={DS.userBubbleBg}
@@ -170,8 +250,51 @@ export function MessageView({
         >
           <Text text={clip(text, MAX_TEXT)} size={14} lineHeight={22} color={DS.inkPrimary} selectable={true} />
         </Box>
-      </Row>
+        <Row align="center" justify="end" gap={4} paddingRight={4}>
+          {msg.steered ? (
+            <Row gap={3} align="center" background={DS.accentSoft} radius="full" paddingX={6} paddingY={1} marginRight={2}>
+              <Icon name="skip-next-circle" size={11} color={DS.accentText} />
+              <Text text={ctx.i18n.t('chat.steered')} size={10} weight="medium" color={DS.accentText} wrap={false} />
+            </Row>
+          ) : null}
+          <Text
+            text={formatRelativeTime(msg.at, ctx.i18n.t('chat.justNow'))}
+            size={11}
+            color={DS.inkCaption}
+            marginRight={2}
+            wrap={false}
+          />
+          {canCopy ? (
+            <ActionIconButton
+              k={`${msg.id}-copy`}
+              icon={copied ? 'check' : 'content-copy'}
+              color={copied ? DS.success : DS.inkCaption}
+              label={copied ? ctx.i18n.t('chat.copied') : ctx.i18n.t('chat.copy')}
+              onPress={onCopy}
+            />
+          ) : null}
+          <ActionIconButton
+            k={`${msg.id}-undo`}
+            icon="backup-restore"
+            label={ctx.i18n.t('chat.undoToPoint')}
+            disabled={running}
+            onPress={() => store.undoTo(msg.id)}
+          />
+        </Row>
+      </Column>
     );
   }
-  return <AssistantMessage ctx={ctx} store={store} msg={msg} isLast={isLast} running={running} now={now} ctrl={ctrl} />;
+  return (
+    <AssistantMessage
+      ctx={ctx}
+      store={store}
+      msg={msg}
+      isLast={isLast}
+      running={running}
+      now={now}
+      ctrl={ctrl}
+      copied={copied}
+      onCopy={onCopy}
+    />
+  );
 }

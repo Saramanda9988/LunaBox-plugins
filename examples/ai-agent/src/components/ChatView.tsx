@@ -1,5 +1,5 @@
 // 对话主视图：组合顶部标题栏、可滚动消息流（含折叠加载与欢迎页）和底部悬浮输入卡片。
-import { Box, Column, Row, ScrollArea, Text, useEffect, useState } from 'lunabox';
+import { Box, Column, Row, ScrollArea, Text, useEffect, useRef, useState } from 'lunabox';
 import type { Context } from 'lunabox';
 import type { ChatStore } from '../chat';
 import { DS } from '../style';
@@ -29,11 +29,30 @@ export function ChatView({
   const [visible, setVisible] = useState(PAGE);
   const [openMap, setOpenMap] = useState<Record<string, boolean>>({});
   const [now, setNow] = useState(() => Date.now());
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     setVisible(PAGE);
     setOpenMap({});
+    setCopiedId(null);
   }, [snap.activeId]);
+
+  useEffect(() => () => {
+    if (copyTimer.current) clearTimeout(copyTimer.current);
+  }, []);
+
+  const handleCopy = (id: string) => {
+    void store.copyMessage(id).then((ok) => {
+      if (!ok) return;
+      if (copyTimer.current) clearTimeout(copyTimer.current);
+      setCopiedId(id);
+      copyTimer.current = setTimeout(() => {
+        copyTimer.current = null;
+        setCopiedId(null);
+      }, 1500);
+    });
+  };
 
   useEffect(() => {
     if (!snap.running || snap.approval) return;
@@ -135,6 +154,8 @@ export function ChatView({
                 compact={compact}
                 now={now}
                 ctrl={ctrl}
+                copied={copiedId === m.id}
+                onCopy={() => handleCopy(m.id)}
               />
             ))}
           </Column>
