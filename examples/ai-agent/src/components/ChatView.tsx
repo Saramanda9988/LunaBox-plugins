@@ -1,11 +1,12 @@
 // 对话主视图：组合顶部标题栏、可滚动消息流（含折叠加载与欢迎页）和底部悬浮输入卡片。
 import { Box, Column, Row, ScrollArea, Text, useEffect, useRef, useState } from 'lunabox';
 import type { Context } from 'lunabox';
-import type { ChatStore } from '../chat';
+import type { ChatStore, UndoMutation } from '../chat';
 import { DS } from '../style';
 import { ChatHeader } from './ChatHeader';
 import { Composer } from './Composer';
 import type { Menu } from './ComposerMenu';
+import { ConfirmUndoModal } from './ConfirmUndoModal';
 import { CHAT_COL_WIDTH, NODE_BUDGET, PAGE, useChat } from './hooks';
 import { MessageView, estimateMessageCost } from './MessageView';
 import type { DisclosureCtrl } from './ProcessTimeline';
@@ -31,16 +32,45 @@ export function ChatView({
   const [now, setNow] = useState(() => Date.now());
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [undoPrompt, setUndoPrompt] = useState<{ messageId: string; mutations: UndoMutation[] } | null>(null);
+  const [undoing, setUndoing] = useState(false);
 
   useEffect(() => {
     setVisible(PAGE);
     setOpenMap({});
     setCopiedId(null);
+    setUndoPrompt(null);
   }, [snap.activeId]);
 
   useEffect(() => () => {
     if (copyTimer.current) clearTimeout(copyTimer.current);
   }, []);
+
+  const handleRequestUndo = (messageId: string) => {
+    if (snap.running || undoing) return;
+    const mutations = store.collectMutationsFrom(messageId);
+    if (!mutations.length) {
+      void store.undoTo(messageId, { revertMutations: false });
+      return;
+    }
+    setUndoPrompt({ messageId, mutations });
+  };
+
+  const handleRequestUndoFromAssistant = (assistantId: string) => {
+    const userId = store.findTurnUserId(assistantId);
+    if (userId) handleRequestUndo(userId);
+  };
+
+  const handleConfirmUndo = async (revert: boolean) => {
+    if (!undoPrompt || undoing) return;
+    setUndoing(true);
+    try {
+      await store.undoTo(undoPrompt.messageId, { revertMutations: revert });
+    } finally {
+      setUndoing(false);
+      setUndoPrompt(null);
+    }
+  };
 
   const handleCopy = (id: string) => {
     void store.copyMessage(id).then((ok) => {
@@ -156,6 +186,8 @@ export function ChatView({
                 ctrl={ctrl}
                 copied={copiedId === m.id}
                 onCopy={() => handleCopy(m.id)}
+                onRequestUndo={handleRequestUndo}
+                onRequestUndoFromAssistant={handleRequestUndoFromAssistant}
               />
             ))}
           </Column>
@@ -163,6 +195,16 @@ export function ChatView({
       </ScrollArea>
 
       {menu ? <Box k="dismiss-menu" position="absolute" inset={0} label={ctx.i18n.t('chat.closeMenu')} onPress={() => setMenu(null)} /> : null}
+      {undoPrompt ? (
+        <ConfirmUndoModal
+          ctx={ctx}
+          messageId={undoPrompt.messageId}
+          mutations={undoPrompt.mutations}
+          busy={undoing}
+          onCancel={() => setUndoPrompt(null)}
+          onConfirm={(revert) => void handleConfirmUndo(revert)}
+        />
+      ) : null}
       <Composer ctx={ctx} store={store} snap={snap} compact={compact} menu={menu} setMenu={setMenu} />
     </Column>
   );

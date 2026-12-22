@@ -5,6 +5,9 @@ import { compactContext, contextTokens, project, type Compaction } from './compa
 import { Agent } from '@earendil-works/pi-agent-core';
 import { buildModel, DEFAULT_ACCESS_KEY, DEFAULT_MODEL_KEY, DEFAULT_WINDOW, readSettings, type AgentSettings } from './model';
 import { clip, createTools, type ToolApproval } from './tools';
+import { revertMutations, type RevertReport, type UndoMutation } from './undo';
+
+export type { RevertReport, UndoMutation };
 
 export type ToolStatus = 'streaming' | 'waiting' | 'running' | 'done' | 'error';
 
@@ -47,9 +50,16 @@ export interface UIMessage {
   /** 对应非 system 模型历史中，本消息开始与结束（不含）的位置 */
   historyStart?: number;
   historyEnd?: number;
+  /** 本条回复中已实际执行的写操作记录，用于撤回时按倒序回退 */
+  mutations?: UndoMutation[];
   at: number;
   completedAt?: number;
   usage?: TurnUsage;
+}
+
+export interface UndoResult {
+  ok: boolean;
+  report?: RevertReport;
 }
 
 export interface QueuedSteer {
@@ -288,6 +298,14 @@ function formatForkTitle(base: string, render: (title: string) => string, maxLen
   return render(safeBase);
 }
 
+function stripMutations(ui: UIMessage[]): UIMessage[] {
+  return ui.map((m) => {
+    const copy = JSON.parse(JSON.stringify(m)) as UIMessage;
+    delete copy.mutations;
+    return copy;
+  });
+}
+
 function finalizePendingTools(msg: UIMessage, fallbackResult = '已中止') {
   for (const b of msg.blocks) {
     if (b.kind === 'tool' && (b.call.status === 'running' || b.call.status === 'streaming' || b.call.status === 'waiting')) {
@@ -347,6 +365,7 @@ export class ChatStore {
   private listeners = new Set<() => void>();
   private agent: Agent | null = null;
   private manual?: AbortController;
+  private reverting = false;
   private compacting?: ChatSnapshot['compacting'];
   private contextSize = 0;
 
@@ -359,7 +378,7 @@ export class ChatStore {
   private settings: AgentSettings;
 
   private get busy() {
-    return !!this.agent || !!this.manual;
+    return !!this.agent || !!this.manual || this.reverting;
   }
 
   constructor(private ctx: Context) {
@@ -569,7 +588,7 @@ export class ChatStore {
       createdAt: now,
       updatedAt: now,
       messages: JSON.parse(JSON.stringify(compactHistory(src.messages))),
-      ui: JSON.parse(JSON.stringify(src.ui)),
+      ui: stripMutations(src.ui),
     };
     this.sessions.unshift(copy);
     this.persist();
@@ -619,7 +638,7 @@ export class ChatStore {
       createdAt: now,
       updatedAt: now,
       messages: JSON.parse(JSON.stringify(compactHistory(sliceHistory(src.messages, keepCount)))),
-      ui: JSON.parse(JSON.stringify(keepUi)),
+      ui: stripMutations(keepUi),
     };
     this.sessions.unshift(forked);
     if (isUser) {
@@ -632,14 +651,52 @@ export class ChatStore {
     return forked.id;
   }
 
-  /** 撤回到指定用户消息之前，并把该消息内容放回输入框 */
-  undoTo(messageId: string): boolean {
-    if (this.busy) return false;
+  /** 收集从指定消息起到当前会话末尾的所有已执行写操作（按执行顺序） */
+  collectMutationsFrom(messageId: string): UndoMutation[] {
     const session = this.active();
     const idx = session.ui.findIndex((m) => m.id === messageId);
-    if (idx < 0) return false;
+    if (idx < 0) return [];
+    const list: UndoMutation[] = [];
+    for (let i = idx; i < session.ui.length; i++) {
+      const muts = session.ui[i].mutations;
+      if (muts?.length) list.push(...muts);
+    }
+    return list;
+  }
+
+  /** 查找某条助手回复对应的上一条用户消息 id */
+  findTurnUserId(messageId: string): string | null {
+    const session = this.active();
+    const idx = session.ui.findIndex((m) => m.id === messageId);
+    if (idx < 0) return null;
+    for (let i = idx; i >= 0; i--) {
+      if (session.ui[i].role === 'user') return session.ui[i].id;
+    }
+    return null;
+  }
+
+  /** 撤回到指定用户消息之前，把原消息放回输入框，并按选项倒序回退其后已执行的写操作 */
+  async undoTo(messageId: string, options?: { revertMutations?: boolean }): Promise<UndoResult> {
+    if (this.busy) return { ok: false };
+    const session = this.active();
+    const idx = session.ui.findIndex((m) => m.id === messageId);
+    if (idx < 0) return { ok: false };
     const target = session.ui[idx];
-    if (target.role !== 'user') return false;
+    if (target.role !== 'user') return { ok: false };
+
+    const shouldRevert = options?.revertMutations ?? true;
+    const mutations = shouldRevert ? this.collectMutationsFrom(messageId) : [];
+    let report: RevertReport | undefined;
+    if (mutations.length) {
+      this.reverting = true;
+      this.notify(true);
+      try {
+        report = await revertMutations(this.ctx, mutations);
+      } finally {
+        this.reverting = false;
+      }
+    }
+
     const text = messageCopyText(target);
     const keepCount = resolveHistoryRange(session, idx).start;
     session.ui = session.ui.slice(0, idx);
@@ -655,8 +712,46 @@ export class ChatStore {
     this.inputGen++;
     this.persist();
     this.notify(true);
-    this.ctx.ui.toast(this.t('chat.undone', '已撤回到此处，消息内容已放回输入框'), 'info');
-    return true;
+
+    if (report) {
+      if (report.failed > 0) {
+        this.ctx.ui.toast(
+          this.t('undo.toastPartial', `已撤回对话：已回退 ${report.reverted} 项，${report.failed} 项失败`, {
+            reverted: report.reverted,
+            failed: report.failed,
+          }),
+          'error',
+        );
+      } else if (report.reverted > 0 && report.irreversible > 0) {
+        this.ctx.ui.toast(
+          this.t(
+            'undo.toastRevertedWithCommands',
+            `已撤回对话并回退 ${report.reverted} 项变更（另有 ${report.irreversible} 条本机命令无法自动回退）`,
+            { reverted: report.reverted, irreversible: report.irreversible },
+          ),
+          'info',
+        );
+      } else if (report.reverted > 0) {
+        this.ctx.ui.toast(
+          this.t('undo.toastReverted', `已撤回对话，并回退 ${report.reverted} 项游戏库变更`, {
+            reverted: report.reverted,
+          }),
+          'success',
+        );
+      } else if (report.irreversible > 0) {
+        this.ctx.ui.toast(
+          this.t('undo.toastOnlyCommands', `已撤回对话（${report.irreversible} 条本机命令无法自动回退）`, {
+            irreversible: report.irreversible,
+          }),
+          'info',
+        );
+      } else {
+        this.ctx.ui.toast(this.t('chat.undone', '已撤回到此处，消息内容已放回输入框'), 'info');
+      }
+    } else {
+      this.ctx.ui.toast(this.t('chat.undone', '已撤回到此处，消息内容已放回输入框'), 'info');
+    }
+    return { ok: true, report };
   }
 
   /** 复制指定消息内容到系统剪贴板 */
@@ -848,23 +943,36 @@ export class ChatStore {
       return;
     }
 
+    const replyForCall = new Map<string, UIMessage>();
     const toolBlock = (id: string) =>
-      activeReply.blocks.find((b): b is Extract<UIBlock, { kind: 'tool' }> => b.kind === 'tool' && b.call.id === id);
-    const tools = createTools(this.ctx, this.fullAccess, async request => {
-      if (this.agent !== agent || agent.signal?.aborted) throw new Error('操作中止');
-      const call = toolBlock(request.callId)?.call;
-      if (call) call.status = 'waiting';
-      const allowed = await new Promise<boolean>(resolve => {
-        this.approvals.push({ item: { ...request, id: newId('approval') }, resolve });
+      (replyForCall.get(id) || activeReply).blocks.find(
+        (b): b is Extract<UIBlock, { kind: 'tool' }> => b.kind === 'tool' && b.call.id === id,
+      );
+    const tools = createTools(
+      this.ctx,
+      this.fullAccess,
+      async (request) => {
+        if (this.agent !== agent || agent.signal?.aborted) throw new Error('操作中止');
+        const call = toolBlock(request.callId)?.call;
+        if (call) call.status = 'waiting';
+        const allowed = await new Promise<boolean>((resolve) => {
+          this.approvals.push({ item: { ...request, id: newId('approval') }, resolve });
+          this.notify(true);
+        });
+        if (this.agent !== agent || agent.signal?.aborted) throw new Error('操作中止');
+        if (call && allowed) {
+          call.status = 'running';
+          this.notify();
+        }
+        return allowed;
+      },
+      (mutation) => {
+        const target = replyForCall.get(mutation.callId) || activeReply;
+        (target.mutations ??= []).push(mutation);
+        this.persist();
         this.notify(true);
-      });
-      if (this.agent !== agent || agent.signal?.aborted) throw new Error('操作中止');
-      if (call && allowed) {
-        call.status = 'running';
-        this.notify();
-      }
-      return allowed;
-    });
+      },
+    );
     const agent: Agent = new Agent({
       initialState: {
         systemPrompt: systemPrompt(this.ctx, this.settings, this.fullAccess),
@@ -981,6 +1089,7 @@ export class ChatStore {
             const b = activeReply.blocks[blockOf.get(idx) ?? -1];
             if (b?.kind === 'tool') {
               b.call.id = e.toolCall.id;
+              replyForCall.set(e.toolCall.id, activeReply);
               b.call.name = e.toolCall.name;
               b.call.label = labelOf(e.toolCall.name);
               b.call.icon = iconOf(e.toolCall.name);
@@ -1027,6 +1136,7 @@ export class ChatStore {
           break;
         }
         case 'tool_execution_start': {
+          if (!replyForCall.has(event.toolCallId)) replyForCall.set(event.toolCallId, activeReply);
           const b = toolBlock(event.toolCallId);
           if (b) {
             b.call.status = 'running';

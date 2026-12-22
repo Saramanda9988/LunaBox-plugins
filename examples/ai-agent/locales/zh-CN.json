@@ -189,5 +189,31 @@
     "title": "提示词",
     "prompt": "附加系统提示",
     "example": "例如：回答尽量简短"
+  },
+  "undo": {
+    "title": "确认撤回",
+    "descWithRevert": "将撤回此处之后的对话，并按倒序回退 {count} 项游戏库变更。",
+    "descConversationOnly": "仅撤回对话记录，已执行的游戏库变更将保持不变。",
+    "descIrreversibleOnly": "将撤回此处之后的对话。以下本机命令已执行，无法自动回退。",
+    "revertCheckbox": "同时回退已执行的游戏库变更（{count} 项）",
+    "cannotRevert": "无法自动回退",
+    "confirm": "确认撤回",
+    "reverting": "正在回退…",
+    "stoppedWithChanges": "{error} · 已执行 {count} 项操作",
+    "revertTurnButton": "回退变更（{count}）",
+    "revertTurnHint": "撤回此轮并回退 {count} 项变更",
+    "itemUpdateGame": "修改《{name}》：{fields}",
+    "itemCreateGame": "添加游戏《{name}》",
+    "itemDeleteGames": "删除 {count} 个游戏：{names}",
+    "itemDeleteGamesMore": "删除 {count} 个游戏：{names} 等",
+    "itemSetTags": "修改《{name}》标签",
+    "itemCreateCategory": "新建收藏夹「{name}」",
+    "itemAddToCategory": "将 {count} 个游戏加入「{name}」",
+    "itemRemoveFromCategory": "将 {count} 个游戏移出「{name}」",
+    "itemRunCommand": "执行命令：{command}",
+    "toastReverted": "已撤回对话，并回退 {reverted} 项游戏库变更",
+    "toastRevertedWithCommands": "已撤回对话并回退 {reverted} 项变更（另有 {irreversible} 条本机命令无法自动回退）",
+    "toastPartial": "已撤回对话：已回退 {reverted} 项，{failed} 项失败",
+    "toastOnlyCommands": "已撤回对话（{irreversible} 条本机命令无法自动回退）"
   }
 }

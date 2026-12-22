@@ -82,6 +82,7 @@ function AssistantMessage({
   ctrl,
   copied,
   onCopy,
+  onRequestUndoFromAssistant,
 }: {
   ctx: Context;
   store: ChatStore;
@@ -92,6 +93,7 @@ function AssistantMessage({
   ctrl: DisclosureCtrl;
   copied: boolean;
   onCopy: () => void;
+  onRequestUndoFromAssistant: (assistantId: string) => void;
 }) {
   const segments = segmentBlocks(msg);
   const hasProcess = segments.some((s) => s.kind === 'process');
@@ -101,6 +103,7 @@ function AssistantMessage({
   const lastSegIdx = segments.length - 1;
   const empty = segments.length === 0;
   const canCopy = !!messageCopyText(msg);
+  const mutationCount = msg.mutations?.length ?? 0;
 
   return (
     <Column k={msg.id} width="full" gap={10}>
@@ -160,8 +163,27 @@ function AssistantMessage({
         >
           <Icon name="alert-circle-outline" size={15} color={DS.error} />
           <Box grow={1} basis={0} minWidth={0}>
-            <Text text={clip(msg.error, 2000)} size={13} color={DS.error} selectable={true} />
+            <Text
+              text={
+                mutationCount > 0
+                  ? ctx.i18n.t('undo.stoppedWithChanges', { error: clip(msg.error, 2000), count: mutationCount })
+                  : clip(msg.error, 2000)
+              }
+              size={13}
+              color={DS.error}
+              selectable={true}
+            />
           </Box>
+          {!running && mutationCount > 0 ? (
+            <Button
+              k={`${msg.id}-revert`}
+              label={ctx.i18n.t('undo.revertTurnButton', { count: mutationCount })}
+              icon="backup-restore"
+              size="sm"
+              variant="ghost"
+              onPress={() => onRequestUndoFromAssistant(msg.id)}
+            />
+          ) : null}
           {isLast && !running ? (
             <Button
               k={`${msg.id}-retry`}
@@ -200,6 +222,15 @@ function AssistantMessage({
             disabled={running}
             onPress={() => store.retry(msg.id)}
           />
+          {!msg.error && mutationCount > 0 ? (
+            <ActionIconButton
+              k={`${msg.id}-undo-turn`}
+              icon="backup-restore"
+              label={ctx.i18n.t('undo.revertTurnHint', { count: mutationCount })}
+              disabled={running}
+              onPress={() => onRequestUndoFromAssistant(msg.id)}
+            />
+          ) : null}
           <Text
             text={formatRelativeTime(msg.completedAt || msg.at, ctx.i18n.t('chat.justNow'))}
             size={11}
@@ -224,6 +255,8 @@ export function MessageView({
   ctrl,
   copied,
   onCopy,
+  onRequestUndo,
+  onRequestUndoFromAssistant,
 }: {
   ctx: Context;
   store: ChatStore;
@@ -235,6 +268,8 @@ export function MessageView({
   ctrl: DisclosureCtrl;
   copied: boolean;
   onCopy: () => void;
+  onRequestUndo: (userMsgId: string) => void;
+  onRequestUndoFromAssistant: (assistantId: string) => void;
 }) {
   if (msg.role === 'user') {
     const text = msg.blocks.map((b) => (b.kind === 'text' ? b.text : '')).join('');
@@ -278,7 +313,7 @@ export function MessageView({
             icon="backup-restore"
             label={ctx.i18n.t('chat.undoToPoint')}
             disabled={running}
-            onPress={() => store.undoTo(msg.id)}
+            onPress={() => onRequestUndo(msg.id)}
           />
         </Row>
       </Column>
@@ -295,6 +330,7 @@ export function MessageView({
       ctrl={ctrl}
       copied={copied}
       onCopy={onCopy}
+      onRequestUndoFromAssistant={onRequestUndoFromAssistant}
     />
   );
 }

@@ -189,5 +189,31 @@
     "title": "Prompts",
     "prompt": "Additional system prompt",
     "example": "For example, keep answers short"
+  },
+  "undo": {
+    "title": "Confirm Undo",
+    "descWithRevert": "This will rewind the conversation and revert {count} library changes in reverse order.",
+    "descConversationOnly": "Only the conversation will be rewound; library changes will be left as-is.",
+    "descIrreversibleOnly": "This will rewind the conversation. The shell commands below already ran and cannot be auto-reverted.",
+    "revertCheckbox": "Revert library changes ({count})",
+    "cannotRevert": "Manual undo",
+    "confirm": "Confirm",
+    "reverting": "Reverting…",
+    "stoppedWithChanges": "{error} · {count} changes already applied",
+    "revertTurnButton": "Revert ({count})",
+    "revertTurnHint": "Undo turn and revert {count} changes",
+    "itemUpdateGame": "Update “{name}”: {fields}",
+    "itemCreateGame": "Add game “{name}”",
+    "itemDeleteGames": "Delete {count} games: {names}",
+    "itemDeleteGamesMore": "Delete {count} games: {names}, …",
+    "itemSetTags": "Update tags on “{name}”",
+    "itemCreateCategory": "Create collection “{name}”",
+    "itemAddToCategory": "Add {count} games to “{name}”",
+    "itemRemoveFromCategory": "Remove {count} games from “{name}”",
+    "itemRunCommand": "Run command: {command}",
+    "toastReverted": "Rewound chat and reverted {reverted} library changes",
+    "toastRevertedWithCommands": "Rewound chat and reverted {reverted} changes ({irreversible} shell commands cannot be auto-reverted)",
+    "toastPartial": "Rewound chat: {reverted} reverted, {failed} failed",
+    "toastOnlyCommands": "Rewound chat ({irreversible} shell commands cannot be auto-reverted)"
   }
 }

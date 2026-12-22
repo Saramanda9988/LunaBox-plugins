@@ -607,7 +607,7 @@ test('undoTo rewinds UI and history, restores prompt to draft, and cleans invali
   const reloaded = new ChatStore(ctx);
 
   const genBefore = reloaded.snapshot().inputGen;
-  assert.equal(reloaded.undoTo(msgs[2].id), true);
+  assert.equal((await reloaded.undoTo(msgs[2].id)).ok, true);
   assert.equal(reloaded.snapshot().messages.length, 2);
   assert.equal(reloaded.snapshot().draft, 'second prompt');
   assert.equal(reloaded.snapshot().inputGen, genBefore + 1);
@@ -620,7 +620,7 @@ test('undoTo rewinds UI and history, restores prompt to draft, and cleans invali
   assert.doesNotMatch(sent, /"second prompt"/);
 
   // Undoing to the very first user message empties the chat and resets title
-  assert.equal(reloaded.undoTo(msgs[0].id), true);
+  assert.equal((await reloaded.undoTo(msgs[0].id)).ok, true);
   assert.equal(reloaded.snapshot().messages.length, 0);
   assert.equal(reloaded.snapshot().draft, 'first prompt');
   assert.equal(reloaded.snapshot().sessions[0].title, '新对话');
@@ -889,4 +889,298 @@ test('steer during a plain text reply continues immediately in the same run', as
   assert.equal(ui[2].steered, true);
   assert.equal(ui[2].blocks[0].text, 'actually summarize briefly');
   assert.equal(ui[3].blocks[0].text, 'second reply after steer');
+});
+
+test('undoTo reverts library mutations in LIFO order, tracks irreversible commands, and strips mutations on fork', async t => {
+  const ctx = context();
+  ctx.ui.confirm = async () => true;
+  const db = new Map([
+    ['g1', { id: 'g1', name: 'Clannad', rating: 8, company: 'Key', status: 'playing', aliases: [] }],
+  ]);
+  const userTags = new Map([['g1', ['催泪']]]);
+  const categories = new Map([['c1', { id: 'c1', name: '最爱', emoji: '❤️', games: new Set(['g-existing']) }]]);
+  let nextCatId = 2;
+  let nextGameId = 2;
+
+  ctx.games = {
+    get: async (id) => {
+      const g = db.get(id);
+      if (!g) throw new Error('not found');
+      return structuredClone(g);
+    },
+    update: async (id, patch) => {
+      const g = db.get(id);
+      const next = { ...g, ...patch };
+      db.set(id, next);
+      return structuredClone(next);
+    },
+    create: async (input) => {
+      const id = 'g' + (nextGameId++);
+      const g = { id, ...input };
+      db.set(id, g);
+      if (input.tags) userTags.set(id, [...input.tags]);
+      if (input.category_ids) {
+        for (const cid of input.category_ids) categories.get(cid)?.games.add(id);
+      }
+      return structuredClone(g);
+    },
+    delete: async (id) => { db.delete(id); },
+    batchDelete: async (ids) => {
+      for (const id of ids) db.delete(id);
+      return { deleted: ids.length };
+    },
+    setTags: async (id, tags) => {
+      userTags.set(id, [...tags]);
+      return tags.map((name) => ({ id: name, name, source: 'user' }));
+    },
+    tags: {
+      list: async (id) => (userTags.get(id) || []).map((name) => ({ id: name, name, source: 'user' })),
+    },
+    sources: { list: async () => [] },
+    sessions: { list: async () => [], add: async () => ({}) },
+    progress: { get: async () => null, save: async () => ({}) },
+    review: { get: async () => null, save: async () => ({}) },
+  };
+  ctx.categories = {
+    get: async (id) => {
+      const c = categories.get(id);
+      return { id: c.id, name: c.name, emoji: c.emoji };
+    },
+    listByGame: async (gid) => [...categories.values()].filter((c) => c.games.has(gid)).map((c) => ({ id: c.id, name: c.name })),
+    games: async (cid) => [...(categories.get(cid)?.games || [])].map((id) => ({ id })),
+    create: async ({ name, emoji }) => {
+      const id = 'c' + (nextCatId++);
+      categories.set(id, { id, name, emoji, games: new Set() });
+      return { id, name, emoji };
+    },
+    delete: async (id) => { categories.delete(id); },
+    addGames: async (cid, ids) => { for (const id of ids) categories.get(cid)?.games.add(id); },
+    removeGames: async (cid, ids) => { for (const id of ids) categories.get(cid)?.games.delete(id); },
+  };
+  ctx.process.exec = async () => ({ code: 0, stdout: 'ok', stderr: '' });
+
+  let step = 0;
+  t.mock.method(globalThis, 'fetch', async () => {
+    step++;
+    if (step === 1) {
+      return stream({
+        tool_calls: [
+          { index: 0, id: 'tc1', type: 'function', function: { name: 'update_game', arguments: JSON.stringify({ id: 'g1', patch: { rating: 10, summary: '神作' } }) } },
+          { index: 1, id: 'tc2', type: 'function', function: { name: 'set_game_tags', arguments: JSON.stringify({ id: 'g1', tags: ['神作', '校园'] }) } },
+          { index: 2, id: 'tc3', type: 'function', function: { name: 'create_game', arguments: JSON.stringify({ name: 'Air' }) } },
+          { index: 3, id: 'tc4', type: 'function', function: { name: 'organize_category', arguments: JSON.stringify({ action: 'create', name: 'Key社' }) } },
+          { index: 4, id: 'tc5', type: 'function', function: { name: 'organize_category', arguments: JSON.stringify({ action: 'add', category_id: 'c1', game_ids: ['g-existing', 'g1'] }) } },
+          { index: 5, id: 'tc6', type: 'function', function: { name: 'run_command', arguments: JSON.stringify({ command: 'echo hi', reason: 'test' }) } },
+        ],
+      }, 100, 'tool_calls');
+    }
+    return stream('all done', 150);
+  });
+
+  const store = new ChatStore(ctx);
+  await store.setFullAccess(true);
+  await store.send('update my library');
+
+  assert.equal(db.get('g1').rating, 10);
+  assert.equal(db.get('g1').summary, '神作');
+  assert.deepEqual(userTags.get('g1'), ['神作', '校园']);
+  assert.equal(db.has('g2'), true);
+  assert.equal(categories.has('c2'), true);
+  assert.equal(categories.get('c1').games.has('g1'), true);
+
+  const ui = store.snapshot().messages;
+  const muts = store.collectMutationsFrom(ui[0].id);
+  assert.equal(muts.length, 6);
+  assert.equal(muts.filter((m) => m.reversible).length, 5);
+  assert.equal(muts.filter((m) => !m.reversible).length, 1);
+
+  // Forking strips mutations so branches cannot double-revert the original session's DB writes
+  const origId = store.snapshot().activeId;
+  const forkedId = store.forkFrom(ui[1].id);
+  assert.ok(forkedId);
+  assert.equal(store.collectMutationsFrom(store.snapshot().messages[0].id).length, 0);
+  store.switchSession(origId);
+
+  // Undo with revertMutations=true rolls back all 5 reversible changes and reports the 1 shell command
+  const res = await store.undoTo(ui[0].id, { revertMutations: true });
+  assert.equal(res.ok, true);
+  assert.equal(res.report.reverted, 5);
+  assert.equal(res.report.failed, 0);
+  assert.equal(res.report.irreversible, 1);
+
+  assert.equal(db.get('g1').rating, 8);
+  assert.equal(db.get('g1').summary, '');
+  assert.deepEqual(userTags.get('g1'), ['催泪']);
+  assert.equal(db.has('g2'), false);
+  assert.equal(categories.has('c2'), false);
+  // Pre-existing member in c1 must NOT be removed; only newly added g1 is removed
+  assert.equal(categories.get('c1').games.has('g-existing'), true);
+  assert.equal(categories.get('c1').games.has('g1'), false);
+  assert.equal(store.snapshot().draft, 'update my library');
+});
+
+test('stopping mid-turn preserves already-executed mutations across reload and allows reverting them', async t => {
+  const ctx = context();
+  ctx.ui.confirm = async () => true;
+  const db = new Map([
+    ['g1', { id: 'g1', name: 'White Album 2', rating: 9, status: 'completed' }],
+  ]);
+  const deletedArchive = [];
+  ctx.games = {
+    get: async (id) => {
+      const g = db.get(id);
+      if (!g) throw new Error('not found');
+      return structuredClone(g);
+    },
+    update: async (id, patch) => {
+      const next = { ...db.get(id), ...patch };
+      db.set(id, next);
+      return structuredClone(next);
+    },
+    create: async (input) => {
+      const g = { id: 'restored-1', ...input };
+      db.set(g.id, g);
+      return structuredClone(g);
+    },
+    batchDelete: async (ids) => {
+      for (const id of ids) {
+        deletedArchive.push(id);
+        db.delete(id);
+      }
+      return { deleted: ids.length };
+    },
+    tags: { list: async () => [{ id: 't1', name: '经典', source: 'user' }] },
+    sources: { list: async () => [] },
+    sessions: { list: async () => [], add: async () => ({}) },
+    progress: { get: async () => null, save: async () => ({}) },
+    review: { get: async () => null, save: async () => ({}) },
+  };
+  ctx.categories = { listByGame: async () => [] };
+
+  let releaseSecondReq;
+  const secondReqStarted = new Promise((r) => { releaseSecondReq = r; });
+  let reqNum = 0;
+  t.mock.method(globalThis, 'fetch', async (_, init) => {
+    reqNum++;
+    if (reqNum === 1) {
+      return stream({
+        tool_calls: [
+          { index: 0, id: 'stop_tc1', type: 'function', function: { name: 'update_game', arguments: JSON.stringify({ id: 'g1', patch: { rating: 1 } }) } },
+        ],
+      }, 100, 'tool_calls');
+    }
+    // Second LLM call hangs until user aborts
+    releaseSecondReq();
+    return await new Promise((_, reject) => {
+      init.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')));
+    });
+  });
+
+  const store = new ChatStore(ctx);
+  await store.setFullAccess(true);
+  const run = store.send('change rating');
+  await secondReqStarted;
+
+  // User hits Stop after tool 1 already mutated g1
+  assert.equal(db.get('g1').rating, 1);
+  store.abort();
+  await run;
+
+  const ui = store.snapshot().messages;
+  assert.equal(ui[1].stopped, true);
+  assert.equal(ui[1].mutations.length, 1);
+
+  // Even after restarting/reloading the plugin, the stopped turn's mutations remain revertible
+  const reloaded = new ChatStore(ctx);
+  const turnUserId = reloaded.findTurnUserId(ui[1].id);
+  assert.equal(turnUserId, ui[0].id);
+  assert.equal(reloaded.collectMutationsFrom(turnUserId).length, 1);
+
+  // Also test revertMutations=false leaves DB as-is if unchecked (on a fresh copy), then test revertMutations=true
+  const res = await reloaded.undoTo(turnUserId, { revertMutations: true });
+  assert.equal(res.ok, true);
+  assert.equal(res.report.reverted, 1);
+  assert.equal(db.get('g1').rating, 9);
+  assert.equal(reloaded.snapshot().messages.length, 0);
+  assert.equal(reloaded.snapshot().draft, 'change rating');
+});
+
+test('undoTo restores deleted games with metadata and supports leaving changes intact when unchecked', async t => {
+  const ctx = context();
+  ctx.ui.confirm = async () => true;
+  const db = new Map([
+    ['g1', { id: 'g1', name: 'Steins;Gate', company: '5pb.', rating: 9.5, status: 'completed' }],
+  ]);
+  const savedSessions = [];
+  const savedProgress = [];
+  const savedReviews = [];
+  ctx.games = {
+    get: async (id) => structuredClone(db.get(id)),
+    create: async (input) => {
+      const g = { id: 'g1-restored', ...input };
+      db.set(g.id, g);
+      return structuredClone(g);
+    },
+    batchDelete: async (ids) => {
+      for (const id of ids) db.delete(id);
+      return { deleted: ids.length };
+    },
+    tags: { list: async () => [{ id: '1', name: '科幻', source: 'user' }] },
+    sources: { list: async () => [{ game_id: 'g1', source_type: 'vndb', source_id: 'v2002' }] },
+    sessions: {
+      list: async () => [{ id: 's1', start_time: '2026-01-01T00:00:00Z', duration: 3600 }],
+      add: async (gid, s) => { savedSessions.push({ gid, ...s }); return s; },
+    },
+    progress: {
+      get: async () => ({ game_id: 'g1', status: 'completed', completion_percentage: 100 }),
+      save: async (p) => { savedProgress.push(p); return p; },
+    },
+    review: {
+      get: async () => ({ game_id: 'g1', rating: 10, content: 'El Psy Kongroo' }),
+      save: async (r) => { savedReviews.push(r); return r; },
+    },
+  };
+  ctx.categories = { listByGame: async () => [{ id: 'fav', name: '收藏' }] };
+
+  let step = 0;
+  t.mock.method(globalThis, 'fetch', async () => {
+    step++;
+    if (step === 1 || step === 3) {
+      return stream({
+        tool_calls: [
+          { index: 0, id: 'del' + step, type: 'function', function: { name: 'delete_games', arguments: JSON.stringify({ ids: [step === 1 ? 'g1' : 'g1-restored'] }) } },
+        ],
+      }, 50, 'tool_calls');
+    }
+    return stream('deleted', 80);
+  });
+
+  const store = new ChatStore(ctx);
+  await store.setFullAccess(true);
+  await store.send('delete Steins;Gate');
+  assert.equal(db.has('g1'), false);
+
+  const userMsgId = store.snapshot().messages[0].id;
+  const res = await store.undoTo(userMsgId, { revertMutations: true });
+  assert.equal(res.ok, true);
+  assert.equal(res.report.reverted, 1);
+
+  const restored = db.get('g1-restored');
+  assert.equal(restored.name, 'Steins;Gate');
+  assert.deepEqual(restored.tags, ['科幻']);
+  assert.deepEqual(restored.category_ids, ['fav']);
+  assert.deepEqual(restored.metadata_sources, [{ source: 'vndb', source_id: 'v2002' }]);
+  assert.equal(savedSessions.length, 1);
+  assert.equal(savedSessions[0].gid, 'g1-restored');
+  assert.equal(savedProgress[0].game_id, 'g1-restored');
+  assert.equal(savedReviews[0].game_id, 'g1-restored');
+
+  // Unchecked revertMutations=false rewinds chat while leaving library mutations untouched
+  await store.send('delete again');
+  assert.equal(db.has('g1-restored'), false);
+  const resNoRevert = await store.undoTo(store.snapshot().messages[0].id, { revertMutations: false });
+  assert.equal(resNoRevert.ok, true);
+  assert.equal(resNoRevert.report, undefined);
+  assert.equal(db.has('g1-restored'), false);
+  assert.equal(store.snapshot().messages.length, 0);
 });

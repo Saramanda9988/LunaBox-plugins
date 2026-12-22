@@ -1,6 +1,7 @@
 // 交给 AI 的工具：查询与整理游戏库、刮削网页、按元数据入库、执行命令。
 // 工具抛出的异常会被 pi 当作 isError 的工具结果交回模型，所以这里出错直接 throw。
 import type { Context, Game, GamePatch } from 'lunabox';
+import { captureDeletedGame, captureGameBeforePatch, newMutationId, type DeletedGameSnapshot, type UndoMutation } from './undo';
 
 export interface ToolResult {
   content: Array<{ type: 'text'; text: string }>;
@@ -94,7 +95,19 @@ export interface ToolApproval {
   cwd?: string;
 }
 
-export function createTools(ctx: Context, fullAccess: boolean, request: (item: ToolApproval) => Promise<boolean>): LibraryTool[] {
+export function createTools(
+  ctx: Context,
+  fullAccess: boolean,
+  request: (item: ToolApproval) => Promise<boolean>,
+  onMutation?: (mutation: UndoMutation) => void,
+): LibraryTool[] {
+  const record = (m: UndoMutation) => {
+    try {
+      onMutation?.(m);
+    } catch {
+      /* ignore observer errors */
+    }
+  };
   async function confirm(item: ToolApproval) {
     if (fullAccess) return;
     const allowed = await request(item);
@@ -182,7 +195,21 @@ export function createTools(ctx: Context, fullAccess: boolean, request: (item: T
         const patch = (p.patch || {}) as GamePatch;
         if (!Object.keys(patch).length) throw new Error('patch 为空');
         await confirm({ callId, kind: 'library', title: `允许修改《${game.name}》吗？`, detail: describePatch(patch as Record<string, unknown>) });
-        return ok(brief(await ctx.games.update(game.id, patch)));
+        const before = captureGameBeforePatch(game, patch);
+        const updated = await ctx.games.update(game.id, patch);
+        record({
+          id: newMutationId(),
+          callId,
+          kind: 'update_game',
+          reversible: true,
+          summary: `修改《${game.name}》(${Object.keys(patch).join(', ')})`,
+          gameId: game.id,
+          gameName: game.name,
+          before,
+          after: JSON.parse(JSON.stringify(patch)),
+          at: Date.now(),
+        });
+        return ok(brief(updated));
       },
     },
     {
@@ -204,6 +231,16 @@ export function createTools(ctx: Context, fullAccess: boolean, request: (item: T
         const { cover_url, ...input } = p;
         await confirm({ callId, kind: 'library', title: `允许将《${p.name}》添加到游戏库吗？`, detail: describePatch(p) });
         const game = await ctx.games.create(input);
+        record({
+          id: newMutationId(),
+          callId,
+          kind: 'create_game',
+          reversible: true,
+          summary: `添加《${game.name || p.name}》`,
+          gameId: game.id,
+          gameName: game.name || String(p.name),
+          at: Date.now(),
+        });
         let cover = '';
         if (typeof cover_url === 'string' && /^https?:\/\//.test(cover_url)) {
           cover = await ctx.games.setCoverFromURL(game.id, cover_url).catch((e) => `封面下载失败：${e?.message || e}`);
@@ -225,7 +262,22 @@ export function createTools(ctx: Context, fullAccess: boolean, request: (item: T
           callId, kind: 'delete', title: `允许删除 ${ids.length} 个游戏的记录和游玩数据吗？`,
           reason: '游戏文件会保留在硬盘上。', detail: names.map(n => `· ${n}`).join('\n'),
         });
-        return ok(await ctx.games.batchDelete(ids));
+        const snapshots = (await Promise.all(ids.map((id) => captureDeletedGame(ctx, id)))).filter(
+          (s): s is DeletedGameSnapshot => !!s,
+        );
+        const deleted = await ctx.games.batchDelete(ids);
+        if (snapshots.length) {
+          record({
+            id: newMutationId(),
+            callId,
+            kind: 'delete_games',
+            reversible: true,
+            summary: `删除 ${snapshots.length} 个游戏：${snapshots.slice(0, 2).map((s) => s.input.name).join('、')}${snapshots.length > 2 ? ' 等' : ''}`,
+            games: snapshots,
+            at: Date.now(),
+          });
+        }
+        return ok(deleted);
       },
     },
     {
@@ -244,8 +296,23 @@ export function createTools(ctx: Context, fullAccess: boolean, request: (item: T
           callId, kind: 'library', title: `允许更新《${game.name}》的标签吗？`,
           detail: (p.tags || []).join('、') || '清空用户标签',
         });
+        const prevList = typeof ctx.games.tags?.list === 'function' ? await ctx.games.tags.list(game.id).catch(() => []) : [];
+        const before = (prevList || []).filter((t) => t.source === 'user').map((t) => t.name);
         const tags = await ctx.games.setTags(game.id, p.tags || []);
-        return ok(tags.filter((t) => t.source === 'user').map((t) => t.name));
+        const after = (tags || []).filter((t) => t.source === 'user').map((t) => t.name);
+        record({
+          id: newMutationId(),
+          callId,
+          kind: 'set_game_tags',
+          reversible: true,
+          summary: `修改《${game.name}》标签`,
+          gameId: game.id,
+          gameName: game.name,
+          before,
+          after,
+          at: Date.now(),
+        });
+        return ok(after);
       },
     },
     {
@@ -279,17 +346,52 @@ export function createTools(ctx: Context, fullAccess: boolean, request: (item: T
         if (p.action === 'create') {
           if (!p.name) throw new Error('缺少 name');
           await confirm({ callId, kind: 'category', title: '允许新建收藏夹吗？', detail: `${p.emoji || ''} ${p.name}`.trim() });
-          return ok(await ctx.categories.create({ name: p.name, emoji: p.emoji }));
+          const created = await ctx.categories.create({ name: p.name, emoji: p.emoji });
+          if (created?.id) {
+            record({
+              id: newMutationId(),
+              callId,
+              kind: 'create_category',
+              reversible: true,
+              summary: `新建收藏夹「${created.name || p.name}」`,
+              categoryId: created.id,
+              categoryName: created.name || String(p.name),
+              at: Date.now(),
+            });
+          }
+          return ok(created);
         }
-        const ids: string[] = p.game_ids || [];
+        const ids: string[] = (p.game_ids || []).filter(Boolean);
         if (!p.category_id || !ids.length) throw new Error('缺少 category_id 或 game_ids');
         const cat = await ctx.categories.get(p.category_id);
         const verb = p.action === 'remove' ? '移出' : '加入';
         await confirm({
           callId, kind: 'category', title: `允许将 ${ids.length} 个游戏${verb}「${cat.name}」吗？`, detail: ids.join('\n'),
         });
+        let effectiveIds = ids;
+        if (typeof ctx.categories.games === 'function') {
+          const existing = await ctx.categories.games(cat.id).catch(() => null);
+          if (Array.isArray(existing)) {
+            const inCat = new Set(existing.map((g) => g.id));
+            effectiveIds = p.action === 'add' ? ids.filter((id) => !inCat.has(id)) : ids.filter((id) => inCat.has(id));
+          }
+        }
         if (p.action === 'remove') await ctx.categories.removeGames(cat.id, ids);
         else await ctx.categories.addGames(cat.id, ids);
+        if (effectiveIds.length) {
+          record({
+            id: newMutationId(),
+            callId,
+            kind: 'category_membership',
+            reversible: true,
+            summary: `将 ${effectiveIds.length} 个游戏${verb}「${cat.name}」`,
+            categoryId: cat.id,
+            categoryName: cat.name,
+            action: p.action === 'remove' ? 'remove' : 'add',
+            gameIds: effectiveIds,
+            at: Date.now(),
+          });
+        }
         return ok({ category: cat.name, [p.action === 'remove' ? 'removed' : 'added']: ids.length });
       },
     },
@@ -352,6 +454,16 @@ export function createTools(ctx: Context, fullAccess: boolean, request: (item: T
           source_type: p.source,
           source_id: p.source_id,
           metadata_sources: [{ source: p.source, source_id: p.source_id }],
+        });
+        record({
+          id: newMutationId(),
+          callId,
+          kind: 'create_game',
+          reversible: true,
+          summary: `添加《${game.name || m.game.name}》`,
+          gameId: game.id,
+          gameName: game.name || String(m.game.name),
+          at: Date.now(),
         });
         if (/^https?:\/\//.test(String(m.game.cover_url || ''))) {
           await ctx.games.setCoverFromURL(game.id, m.game.cover_url).catch(() => undefined);
@@ -446,6 +558,17 @@ export function createTools(ctx: Context, fullAccess: boolean, request: (item: T
           detail: p.command, reason: p.reason, cwd: p.cwd,
         });
         const r = await ctx.process.exec(p.command, { shell: true, cwd: p.cwd || undefined, timeout: 120000 });
+        record({
+          id: newMutationId(),
+          callId,
+          kind: 'run_command',
+          reversible: false,
+          summary: clip(String(p.command || '').split('\n')[0], 80),
+          command: String(p.command || ''),
+          cwd: p.cwd || undefined,
+          exitCode: r.code,
+          at: Date.now(),
+        });
         return ok({
           code: r.code,
           timed_out: r.timedOut || undefined,
