@@ -182,7 +182,7 @@
     "pin": "置顶对话",
     "rename": "重命名",
     "duplicate": "复制会话",
-    "forkTitle": "{title}（分支）",
+    "forkTitle": "{title}（分支 {n}）",
     "delete": "删除对话"
   },
   "settings": {

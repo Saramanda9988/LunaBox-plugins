@@ -274,6 +274,20 @@ function resolveHistoryRange(session: StoredSession, uiIndex: number): { start: 
   return { start: Math.min(total, start), end: Math.max(Math.min(total, start), Math.min(total, end)) };
 }
 
+const BRANCH_SUFFIX_RE = /(?:（分支(?:\s*\d+)?）|\s*\(Fork(?:\s+\d+)?\))+$/u;
+const LEGACY_BARE_BRANCH_RE = /(?:（分支）|\s*\(Fork\))$/u;
+
+function stripBranchSuffix(title: string): string {
+  return title.replace(BRANCH_SUFFIX_RE, '').trim() || title.trim();
+}
+
+function formatForkTitle(base: string, render: (title: string) => string, maxLen = 48): string {
+  const suffixLen = render('').length;
+  const maxBase = Math.max(1, maxLen - suffixLen);
+  const safeBase = base.length > maxBase ? `${base.slice(0, Math.max(1, maxBase - 1))}…` : base;
+  return render(safeBase);
+}
+
 function finalizePendingTools(msg: UIMessage, fallbackResult = '已中止') {
   for (const b of msg.blocks) {
     if (b.kind === 'tool' && (b.call.status === 'running' || b.call.status === 'streaming' || b.call.status === 'waiting')) {
@@ -569,6 +583,20 @@ export class ChatStore {
     return !result || result === key ? fallback : result;
   }
 
+  private nextForkTitle(srcTitle: string): string {
+    const base = stripBranchSuffix(srcTitle);
+    const existing = new Set(this.sessions.map((s) => s.title));
+    const hasLegacyBare = this.sessions.some(
+      (s) => stripBranchSuffix(s.title) === base && LEGACY_BARE_BRANCH_RE.test(s.title),
+    );
+    for (let n = hasLegacyBare ? 2 : 1; ; n++) {
+      const candidate = formatForkTitle(base, (safeBase) =>
+        this.t('sessions.forkTitle', `${safeBase}（分支 ${n}）`, { title: safeBase, n }),
+      );
+      if (!existing.has(candidate)) return candidate;
+    }
+  }
+
   /** 从指定消息创建分支对话：在助手消息上保留至该回复；在用户消息上保留至其之前并把内容预填到输入框 */
   forkFrom(messageId: string): string | null {
     if (this.busy) return null;
@@ -587,7 +615,7 @@ export class ChatStore {
       modelKey: src.modelKey,
       compaction: keepCompaction && src.compaction ? { ...src.compaction } : undefined,
       summaryUsage: keepCompaction && src.summaryUsage ? { ...src.summaryUsage } : undefined,
-      title: clip(this.t('sessions.forkTitle', `${src.title}（分支）`, { title: src.title }), 48),
+      title: this.nextForkTitle(src.title),
       createdAt: now,
       updatedAt: now,
       messages: JSON.parse(JSON.stringify(compactHistory(sliceHistory(src.messages, keepCount)))),

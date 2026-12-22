@@ -182,7 +182,7 @@
     "pin": "Pin chat",
     "rename": "Rename",
     "duplicate": "Duplicate chat",
-    "forkTitle": "{title} (Fork)",
+    "forkTitle": "{title} (Fork {n})",
     "delete": "Delete chat"
   },
   "settings": {

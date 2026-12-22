@@ -558,6 +558,7 @@ test('forkFrom branches cleanly from any assistant or user message and respects 
   // Fork at turn 1 assistant message: compaction.through (2) <= keepCount (2), so summary stays valid
   const fork1Id = reloaded.forkFrom(originalUi[1].id);
   assert.ok(fork1Id && fork1Id !== originalId);
+  assert.equal(reloaded.snapshot().sessions.find((s) => s.id === fork1Id).title, 'turn 1（分支 1）');
   assert.equal(reloaded.snapshot().messages.length, 2);
   assert.equal(reloaded.snapshot().hasSummary, true);
   await reloaded.send('branch question');
@@ -566,6 +567,11 @@ test('forkFrom branches cleanly from any assistant or user message and respects 
   assert.match(branchPrompt, /branch question/);
   assert.doesNotMatch(branchPrompt, /turn 2/);
 
+  // Forking again from a forked session increments cleanly to 分支 2 instead of stacking （分支）（分支）
+  const fork2Id = reloaded.forkFrom(reloaded.snapshot().messages[1].id);
+  assert.ok(fork2Id);
+  assert.equal(reloaded.snapshot().sessions.find((s) => s.id === fork2Id).title, 'turn 1（分支 2）');
+
   // Original session remains untouched
   reloaded.switchSession(originalId);
   assert.equal(reloaded.snapshot().messages.length, 4);
@@ -573,6 +579,7 @@ test('forkFrom branches cleanly from any assistant or user message and respects 
   // Fork at turn 1 user message: keepCount = 0, so compaction is dropped and draft is prefilled
   const forkUserId = reloaded.forkFrom(originalUi[0].id);
   assert.ok(forkUserId);
+  assert.equal(reloaded.snapshot().sessions.find((s) => s.id === forkUserId).title, 'turn 1（分支 3）');
   assert.equal(reloaded.snapshot().messages.length, 0);
   assert.equal(reloaded.snapshot().hasSummary, false);
   assert.equal(reloaded.snapshot().draft, 'turn 1');
