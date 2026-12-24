@@ -5,12 +5,12 @@ import { build } from 'esbuild';
 // 与插件打包时使用同一套浏览器版 pi 适配器。
 const bundle = await build({
   stdin: {
-    contents: "export * from './src/chat'; export * from './src/compaction'; export * from './src/model'; export * from './src/tools';",
+    contents: "export * from './src/chat'; export * from './src/compaction'; export * from './src/model'; export * from './src/tools'; export * from './src/undo';",
     resolveDir: process.cwd(),
   },
   format: 'esm', platform: 'browser', bundle: true, write: false, external: ['node:buffer'],
 });
-const { ChatStore, createTools, parseModels, readSettings, project, compactContext, contextTokens, buildModel, validWindow, messageCopyText, copyToClipboard } =
+const { ChatStore, createTools, parseModels, readSettings, project, compactContext, contextTokens, buildModel, validWindow, messageCopyText, copyToClipboard, revertMutations } =
   await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].contents).toString('base64'));
 
 function context(config = {}) {
@@ -1183,4 +1183,172 @@ test('undoTo restores deleted games with metadata and supports leaving changes i
   assert.equal(resNoRevert.report, undefined);
   assert.equal(db.has('g1-restored'), false);
   assert.equal(store.snapshot().messages.length, 0);
+});
+
+test('get_game tolerates null list responses from Go host slices', async () => {
+  const ctx = context();
+  ctx.games = {
+    get: async (id) => ({ id, name: 'Clannad', source_type: 'bangumi', source_id: '13' }),
+    tags: { list: async () => null },
+    sources: { list: async () => null },
+    sessions: { list: async () => null },
+    progress: { get: async () => null },
+    review: { get: async () => null },
+  };
+  ctx.categories = { listByGame: async () => null };
+
+  const tools = createTools(ctx, true, async () => true);
+  const res = await tools.find((t) => t.name === 'get_game').execute('c1', { id: 'g1' });
+  assert.deepEqual(res.details.tags, []);
+  assert.deepEqual(res.details.categories, []);
+  assert.deepEqual(res.details.metadata_sources, []);
+  assert.deepEqual(res.details.play, { sessions: 0, total_hours: 0 });
+});
+
+test('search_games and search_metadata support filtering by metadata source', async () => {
+  const ctx = context();
+  const listCalls = [];
+  ctx.games = {
+    list: async (q) => {
+      listCalls.push(q);
+      return {
+        total: 1,
+        games: [
+          {
+            id: 'g1',
+            name: 'Clannad',
+            source_type: 'bangumi',
+            source_id: '13',
+            metadata_sources: [
+              { game_id: 'g1', source_type: 'bangumi', source_id: '13' },
+              { game_id: 'g1', source_type: 'vndb', source_id: 'v4' },
+            ],
+          },
+        ],
+      };
+    },
+  };
+  const metaCalls = [];
+  ctx.metadata = {
+    search: async (name, opts) => {
+      metaCalls.push({ name, opts });
+      return [
+        ...Array.from({ length: 12 }, (_, i) => ({ Source: 'bangumi', Game: { source_id: String(i), name: `BGM ${i}` } })),
+        { Source: 'vndb', Game: { source_id: 'v4', name: 'CLANNAD', company: 'Key' } },
+      ];
+    },
+  };
+
+  const tools = createTools(ctx, true, async () => true);
+  const searchRes = await tools.find((t) => t.name === 'search_games').execute('c1', {
+    source: 'Bangumi',
+    exclude_source: true,
+    limit: 50,
+  });
+  assert.equal(listCalls[0].metadata_source, 'bangumi');
+  assert.equal(listCalls[0].exclude_metadata_source, true);
+  assert.deepEqual(searchRes.details.games[0].metadata_sources, ['bangumi:13', 'vndb:v4']);
+
+  const metaRes = await tools.find((t) => t.name === 'search_metadata').execute('c2', {
+    name: 'Clannad',
+    source: 'VNDB',
+  });
+  assert.deepEqual(metaCalls[0], { name: 'Clannad', opts: { source: 'vndb' } });
+  assert.equal(metaRes.details.length, 1);
+  assert.equal(metaRes.details[0].source, 'vndb');
+  assert.equal(metaRes.details[0].source_id, 'v4');
+});
+
+test('update_game_metadata switches metadata source without losing game data and supports undo', async () => {
+  const ctx = context();
+  const game = {
+    id: 'g1',
+    name: 'クラナド',
+    company: 'Key',
+    summary: 'Bangumi summary',
+    source_type: 'bangumi',
+    source_id: '13',
+    path: 'C:/Games/Clannad/clannad.exe',
+    status: 'completed',
+    metadata_locked: false,
+  };
+  const sources = new Map([['bangumi', '13']]);
+  const calls = [];
+  ctx.games = {
+    get: async () => ({
+      ...game,
+      metadata_sources: Array.from(sources.entries()).map(([source_type, source_id]) => ({
+        game_id: game.id,
+        source_type,
+        source_id,
+      })),
+    }),
+    update: async (_id, patch) => {
+      Object.assign(game, patch);
+      calls.push({ op: 'update', patch });
+      return { ...game };
+    },
+    refreshMetadata: async (_id, opts) => {
+      calls.push({ op: 'refresh', opts });
+      game.name = 'CLANNAD';
+      game.summary = 'VNDB summary';
+      return { ...game };
+    },
+    sources: {
+      list: async () =>
+        Array.from(sources.entries()).map(([source_type, source_id]) => ({
+          game_id: game.id,
+          source_type,
+          source_id,
+        })),
+      upsert: async (_id, src, sid) => {
+        sources.set(src, sid);
+        calls.push({ op: 'upsert', src, sid });
+      },
+      setDefault: async (_id, src) => {
+        game.source_type = src;
+        game.source_id = sources.get(src) || '';
+        calls.push({ op: 'setDefault', src });
+      },
+      remove: async (_id, src) => {
+        sources.delete(src);
+        calls.push({ op: 'remove', src });
+      },
+    },
+  };
+
+  const mutations = [];
+  const tools = createTools(ctx, true, async () => true, (m) => mutations.push(m));
+  const tool = tools.find((t) => t.name === 'update_game_metadata');
+  const res = await tool.execute('c1', {
+    id: 'g1',
+    source: 'vndb',
+    source_id: 'v4',
+    remove_sources: ['bangumi'],
+  });
+
+  assert.equal(game.source_type, 'vndb');
+  assert.equal(game.source_id, 'v4');
+  assert.equal(game.name, 'CLANNAD');
+  assert.equal(game.path, 'C:/Games/Clannad/clannad.exe');
+  assert.deepEqual(Array.from(sources.entries()), [['vndb', 'v4']]);
+  assert.deepEqual(res.details.removed_sources, ['bangumi']);
+  assert.equal(res.details.refreshed, true);
+  assert.equal(mutations.length, 1);
+  assert.equal(mutations[0].kind, 'update_game_metadata');
+
+  // Verify locked game fails cleanly when refresh is requested
+  game.metadata_locked = true;
+  await assert.rejects(tool.execute('c2', { id: 'g1', source: 'vndb', refresh: true }), /已锁定/);
+  game.metadata_locked = false;
+
+  // Verify undo restores original bangumi source and fields
+  const report = await revertMutations(ctx, mutations);
+  assert.equal(report.reverted, 1);
+  assert.equal(report.failed, 0);
+  assert.equal(game.source_type, 'bangumi');
+  assert.equal(game.source_id, '13');
+  assert.equal(game.name, 'クラナド');
+  assert.equal(game.summary, 'Bangumi summary');
+  assert.deepEqual(Array.from(sources.entries()), [['bangumi', '13']]);
 });

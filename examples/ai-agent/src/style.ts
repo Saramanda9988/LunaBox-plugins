@@ -130,6 +130,7 @@ const TOOL_META: Record<string, ToolVisualMeta> = {
   set_game_tags: { title: '设置标签', icon: 'tag-edit-outline', category: 'write', categoryDone: '修改了游戏库' },
   organize_category: { title: '整理收藏夹', icon: 'folder-plus-outline', category: 'write', categoryDone: '修改了游戏库' },
   search_metadata: { title: '搜索元数据', icon: 'database-search', category: 'meta', categoryDone: '查询了元数据' },
+  update_game_metadata: { title: '更新元数据', icon: 'database-sync-outline', category: 'write', categoryDone: '更新了元数据' },
   add_game_from_metadata: { title: '元数据入库', icon: 'database-plus-outline', category: 'meta', categoryDone: '查询了元数据' },
 };
 
@@ -161,6 +162,7 @@ export function toolSummary(call: UIToolCall): string {
     case 'search_games': {
       const parts: string[] = [];
       if (str('query')) parts.push(str('query'));
+      if (str('source')) parts.push(args.exclude_source ? `排除:${str('source')}` : `来源:${str('source')}`);
       if (str('status')) parts.push(STATUS_LABELS[str('status')] || str('status'));
       if (str('tag')) parts.push(`#${str('tag')}`);
       return parts.length ? clip(parts.join(' · '), 80) : '列出最近游玩的游戏';
@@ -191,8 +193,18 @@ export function toolSummary(call: UIToolCall): string {
       const verb = action === 'remove' ? '移出' : '加入';
       return `${verb} ${count} 个游戏`;
     }
-    case 'search_metadata':
-      return clip(str('name'), 80);
+    case 'search_metadata': {
+      const name = str('name');
+      const src = str('source');
+      return clip(src ? `${name} · ${src}` : name, 80);
+    }
+    case 'update_game_metadata': {
+      const src = str('source');
+      const sid = str('source_id');
+      const id = str('id');
+      const target = src && sid ? `${src}:${sid}` : src;
+      return clip(target ? `${id} → ${target}` : id, 80);
+    }
     case 'add_game_from_metadata': {
       const src = str('source');
       const sid = str('source_id');

@@ -203,6 +203,7 @@
     "revertTurnButton": "Revert ({count})",
     "revertTurnHint": "Undo turn and revert {count} changes",
     "itemUpdateGame": "Update “{name}”: {fields}",
+    "itemUpdateGameMetadata": "Update metadata for “{name}”: {detail}",
     "itemCreateGame": "Add game “{name}”",
     "itemDeleteGames": "Delete {count} games: {names}",
     "itemDeleteGamesMore": "Delete {count} games: {names}, …",

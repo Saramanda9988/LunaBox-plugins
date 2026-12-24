@@ -8,6 +8,8 @@ function mutationIcon(m: UndoMutation): string {
   switch (m.kind) {
     case 'update_game':
       return 'pencil-outline';
+    case 'update_game_metadata':
+      return 'database-sync-outline';
     case 'create_game':
       return 'plus-circle-outline';
     case 'delete_games':
@@ -28,6 +30,8 @@ function mutationLabel(ctx: Context, m: UndoMutation): string {
       const fields = Object.keys(m.after || {}).join(', ');
       return ctx.i18n.t('undo.itemUpdateGame', { name: m.gameName, fields });
     }
+    case 'update_game_metadata':
+      return ctx.i18n.t('undo.itemUpdateGameMetadata', { name: m.gameName, detail: m.detail });
     case 'create_game':
       return ctx.i18n.t('undo.itemCreateGame', { name: m.gameName });
     case 'delete_games': {

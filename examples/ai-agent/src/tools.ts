@@ -1,7 +1,14 @@
 // 交给 AI 的工具：查询与整理游戏库、刮削网页、按元数据入库、执行命令。
 // 工具抛出的异常会被 pi 当作 isError 的工具结果交回模型，所以这里出错直接 throw。
-import type { Context, Game, GamePatch } from 'lunabox';
-import { captureDeletedGame, captureGameBeforePatch, newMutationId, type DeletedGameSnapshot, type UndoMutation } from './undo';
+import type { Context, Game, GameMetadataSource, GamePatch, MetadataUpdateField } from 'lunabox';
+import {
+  captureDeletedGame,
+  captureGameBeforePatch,
+  captureGameMetadataSnapshot,
+  newMutationId,
+  type DeletedGameSnapshot,
+  type UndoMutation,
+} from './undo';
 
 export interface ToolResult {
   content: Array<{ type: 'text'; text: string }>;
@@ -31,6 +38,16 @@ function ok(data: unknown): ToolResult {
 }
 
 const STATUS_VALUES = ['not_started', 'want_to_play', 'playing', 'completed', 'on_hold', 'dropped'];
+const METADATA_UPDATE_FIELDS: MetadataUpdateField[] = [
+  'name',
+  'aliases',
+  'cover',
+  'company',
+  'summary',
+  'rating',
+  'release_date',
+  'tags',
+];
 export const STATUS_LABELS: Record<string, string> = {
   not_started: '未开始',
   want_to_play: '想玩',
@@ -40,8 +57,18 @@ export const STATUS_LABELS: Record<string, string> = {
   dropped: '弃坑',
 };
 
+function asArray<T>(v: unknown): T[] {
+  return Array.isArray(v) ? (v as T[]) : [];
+}
+
 /** 发给模型的游戏摘要：去掉封面路径、时间戳等噪音，节省上下文 */
 function brief(g: Game) {
+  const primarySource = g.source_type ? `${g.source_type}:${g.source_id || ''}` : undefined;
+  const linkedSources = asArray<GameMetadataSource>(g.metadata_sources)
+    .filter((s) => s?.source_type && s?.source_id)
+    .map((s) => `${s.source_type}:${s.source_id}`);
+  const showSources =
+    linkedSources.length > 1 || (linkedSources.length === 1 && linkedSources[0] !== primarySource);
   return {
     id: g.id,
     name: g.name,
@@ -51,7 +78,8 @@ function brief(g: Game) {
     rating: g.rating || undefined,
     release_date: g.release_date || undefined,
     path: g.path || undefined,
-    source: g.source_type ? `${g.source_type}:${g.source_id}` : undefined,
+    source: primarySource,
+    metadata_sources: showSources ? linkedSources : undefined,
     last_played_at: g.last_played_at || undefined,
   };
 }
@@ -130,48 +158,61 @@ export function createTools(
       name: 'search_games',
       label: '搜索游戏库',
       icon: 'magnify',
-      description: '在本地游戏库中按关键字、状态筛选游戏，返回精简信息（含 id）。不传 query 时按最近游玩排序列出。',
+      description: '在本地游戏库中按关键字、状态、标签或元数据来源筛选游戏，返回精简信息（含 id 与 source）。不传筛选条件时按最近游玩排序列出。',
       parameters: {
         type: 'object',
         properties: {
           query: str('名称 / 别名 / 开发商关键字'),
           status: { type: 'string', enum: STATUS_VALUES, description: '只看某个游玩状态' },
           tag: str('只看带有该标签的游戏'),
+          source: str('按元数据来源筛选，如 bangumi、vndb、ymgal、dlsite、steam、local 等'),
+          exclude_source: { type: 'boolean', description: '与 source 配合使用，为 true 时排除该来源的游戏' },
           limit: num('返回条数，默认 20，最多 100'),
           offset: num('分页偏移'),
         },
       },
       async execute(_id, p) {
         const limit = Math.min(Math.max(Number(p.limit) || 20, 1), 100);
+        const source = typeof p.source === 'string' ? p.source.trim().toLowerCase() : '';
         const res = await ctx.games.list({
           search_query: p.query || '',
           status: p.status || undefined,
           tags: p.tag ? [p.tag] : undefined,
+          metadata_source: source || undefined,
+          exclude_metadata_source: source && p.exclude_source ? true : undefined,
           limit,
           offset: Number(p.offset) || 0,
         });
-        return ok({ total: res.total, games: (res.games || []).map(brief) });
+        return ok({ total: res?.total ?? 0, games: asArray<Game>(res?.games).map(brief) });
       },
     },
     {
       name: 'get_game',
       label: '查看游戏详情',
       icon: 'gamepad-variant-outline',
-      description: '读取一个游戏的完整信息：基本字段、标签、所在收藏夹、游玩记录汇总、进度与评价。',
+      description: '读取一个游戏的完整信息：基本字段、关联元数据来源、标签、所在收藏夹、游玩记录汇总、进度与评价。',
       parameters: { type: 'object', properties: { id: str('游戏 id') }, required: ['id'] },
       async execute(_id, p) {
         const game = await getGame(p.id);
-        const [tags, categories, sessions, progress, review] = await Promise.all([
-          ctx.games.tags.list(game.id).catch(() => []),
-          ctx.categories.listByGame(game.id).catch(() => []),
-          ctx.games.sessions.list(game.id).catch(() => []),
-          ctx.games.progress.get(game.id).catch(() => null),
-          ctx.games.review.get(game.id).catch(() => null),
+        const [rawTags, rawCategories, rawSources, rawSessions, progress, review] = await Promise.all([
+          ctx.games.tags?.list ? ctx.games.tags.list(game.id).catch(() => []) : Promise.resolve([]),
+          ctx.categories?.listByGame ? ctx.categories.listByGame(game.id).catch(() => []) : Promise.resolve([]),
+          ctx.games.sources?.list ? ctx.games.sources.list(game.id).catch(() => []) : Promise.resolve(game.metadata_sources || []),
+          ctx.games.sessions?.list ? ctx.games.sessions.list(game.id).catch(() => []) : Promise.resolve([]),
+          ctx.games.progress?.get ? ctx.games.progress.get(game.id).catch(() => null) : Promise.resolve(null),
+          ctx.games.review?.get ? ctx.games.review.get(game.id).catch(() => null) : Promise.resolve(null),
         ]);
-        const totalSeconds = sessions.reduce((n, s) => n + (s.duration || 0), 0);
+        const tags = asArray<{ name: string; source: string }>(rawTags);
+        const categories = asArray<{ id: string; name: string }>(rawCategories);
+        const sources = asArray<GameMetadataSource>(rawSources);
+        const sessions = asArray<{ duration?: number }>(rawSessions);
+        const totalSeconds = sessions.reduce((n, s) => n + (Number(s?.duration) || 0), 0);
         return ok({
           ...game,
           cover_url: undefined,
+          metadata_sources: sources
+            .filter((s) => s?.source_type && s?.source_id)
+            .map((s) => ({ source: s.source_type, source_id: s.source_id })),
           tags: tags.map((t) => (t.source === 'user' ? t.name : `${t.name}（${t.source}）`)),
           categories: categories.map((c) => ({ id: c.id, name: c.name })),
           play: { sessions: sessions.length, total_hours: Math.round((totalSeconds / 3600) * 10) / 10 },
@@ -184,7 +225,7 @@ export function createTools(
       name: 'update_game',
       label: '修改游戏',
       icon: 'pencil-outline',
-      description: '修改一个游戏的字段，只传需要修改的字段。',
+      description: '修改一个游戏的字段，只传需要修改的字段。如需绑定/切换元数据来源或重新拉取元数据，请使用 update_game_metadata。',
       parameters: {
         type: 'object',
         properties: { id: str('游戏 id'), patch: { type: 'object', properties: GAME_FIELDS, description: '要修改的字段' } },
@@ -297,9 +338,13 @@ export function createTools(
           detail: (p.tags || []).join('、') || '清空用户标签',
         });
         const prevList = typeof ctx.games.tags?.list === 'function' ? await ctx.games.tags.list(game.id).catch(() => []) : [];
-        const before = (prevList || []).filter((t) => t.source === 'user').map((t) => t.name);
+        const before = asArray<{ source?: string; name?: string }>(prevList)
+          .filter((t) => t.source === 'user' && t.name)
+          .map((t) => String(t.name));
         const tags = await ctx.games.setTags(game.id, p.tags || []);
-        const after = (tags || []).filter((t) => t.source === 'user').map((t) => t.name);
+        const after = asArray<{ source?: string; name?: string }>(tags)
+          .filter((t) => t.source === 'user' && t.name)
+          .map((t) => String(t.name));
         record({
           id: newMutationId(),
           callId,
@@ -322,7 +367,9 @@ export function createTools(
       description: '列出所有收藏夹（含 id 与游戏数量）。',
       parameters: { type: 'object', properties: {} },
       async execute() {
-        const cats = await ctx.categories.list();
+        const cats = asArray<{ id: string; name: string; emoji?: string; game_count?: number; is_system?: boolean }>(
+          await ctx.categories.list(),
+        );
         return ok(cats.map((c) => ({ id: c.id, name: c.name, emoji: c.emoji, games: c.game_count, system: c.is_system || undefined })));
       },
     },
@@ -399,23 +446,167 @@ export function createTools(
       name: 'search_metadata',
       label: '搜索元数据',
       icon: 'database-search',
-      description: '按游戏名在已配置的元数据源（Bangumi、VNDB 等）中搜索，返回候选条目（source + source_id）。',
-      parameters: { type: 'object', properties: { name: str('游戏名') }, required: ['name'] },
+      description: '按游戏名在已配置的元数据源（Bangumi、VNDB 等）中搜索，返回候选条目（source + source_id）。可传 source 只查指定元数据源。',
+      parameters: {
+        type: 'object',
+        properties: {
+          name: str('游戏名'),
+          source: str('只看指定元数据源的结果，如 vndb、bangumi、ymgal、dlsite、steam 等（可选）'),
+          limit: num('返回条数，默认 10，最多 20'),
+        },
+        required: ['name'],
+      },
       async execute(_id, p) {
-        const results = (await ctx.metadata.search(p.name)) as unknown[];
+        const source = typeof p.source === 'string' ? p.source.trim().toLowerCase() : '';
+        const limit = Math.min(Math.max(Number(p.limit) || 10, 1), 20);
+        const rawResults = await ctx.metadata.search(p.name, source ? { source } : undefined);
+        const mapped = asArray<unknown>(rawResults).map(pickMeta);
+        const filtered = source
+          ? mapped.filter((m) => String(m.source || '').trim().toLowerCase() === source)
+          : mapped;
         return ok(
-          (results || []).slice(0, 10).map((r) => {
-            const m = pickMeta(r);
-            return {
-              source: m.source,
-              source_id: m.game.source_id,
-              name: m.game.name,
-              company: m.game.company || undefined,
-              release_date: m.game.release_date || undefined,
-              summary: clip(String(m.game.summary || ''), 200) || undefined,
-            };
-          })
+          filtered.slice(0, limit).map((m) => ({
+            source: m.source,
+            source_id: m.game.source_id,
+            name: m.game.name,
+            company: m.game.company || undefined,
+            release_date: m.game.release_date || undefined,
+            summary: clip(String(m.game.summary || ''), 200) || undefined,
+          })),
         );
+      },
+    },
+    {
+      name: 'update_game_metadata',
+      label: '更新元数据来源',
+      icon: 'database-sync-outline',
+      description:
+        '为已有游戏绑定/切换元数据来源、设为默认来源、移除旧来源，或从远端重新拉取元数据。保留原有游玩记录、用户标签、收藏夹、进度、评价与启动路径（切源不要删除再重建）。',
+      parameters: {
+        type: 'object',
+        properties: {
+          id: str('游戏 id'),
+          source: str('要绑定、切换或刷新的元数据源，如 vndb、bangumi、ymgal、dlsite、steam'),
+          source_id: str('该元数据源对应的条目 id（如 v17、12345）；传入时会绑定或更新该来源'),
+          set_default: { type: 'boolean', description: '是否将 source 设为默认元数据源（传入 source + source_id 时默认 true）' },
+          refresh: {
+            type: 'boolean',
+            description: '是否立即从远端拉取并更新游戏元数据（默认：传入 source 或仅刷新时为 true；仅移除旧来源时为 false）',
+          },
+          fields: {
+            type: 'array',
+            items: { type: 'string', enum: METADATA_UPDATE_FIELDS },
+            description: 'refresh=true 时仅更新指定字段；省略时更新全部元数据字段',
+          },
+          remove_sources: strArray('要移除的旧元数据源列表，例如从 Bangumi 换成 VNDB 时传 ["bangumi"]'),
+        },
+        required: ['id'],
+      },
+      async execute(callId, p) {
+        const game = await getGame(p.id);
+        const source = typeof p.source === 'string' ? p.source.trim().toLowerCase() : '';
+        const sourceId = typeof p.source_id === 'string' ? p.source_id.trim() : '';
+        if (sourceId && !source) throw new Error('传入 source_id 时必须同时指定 source');
+        if (p.set_default === true && !source) throw new Error('set_default=true 时必须指定 source');
+
+        const removeSources = Array.from(
+          new Set(
+            asArray<string>(p.remove_sources)
+              .map((s) => String(s || '').trim().toLowerCase())
+              .filter((s) => s && s !== source),
+          ),
+        );
+        const fields = asArray<string>(p.fields)
+          .map((f) => String(f || '').trim())
+          .filter((f): f is MetadataUpdateField => (METADATA_UPDATE_FIELDS as string[]).includes(f));
+
+        const shouldSetDefault = Boolean(source && (p.set_default ?? Boolean(sourceId)));
+        const shouldRefresh = p.refresh !== undefined ? Boolean(p.refresh) : Boolean(source || !removeSources.length);
+        if (!sourceId && !shouldSetDefault && !shouldRefresh && !removeSources.length) {
+          throw new Error('未指定任何元数据操作');
+        }
+        if (shouldRefresh && game.metadata_locked) {
+          throw new Error('游戏元数据已锁定（metadata_locked=true），请先解锁，或传 refresh=false 仅切换来源');
+        }
+
+        const detailLines: string[] = [];
+        if (source && sourceId) detailLines.push(`绑定来源 · ${source}:${sourceId}`);
+        else if (source) detailLines.push(`目标来源 · ${source}`);
+        if (shouldSetDefault) detailLines.push(`设为默认来源 · ${source}`);
+        if (shouldRefresh) {
+          detailLines.push(fields.length ? `刷新字段 · ${fields.join(', ')}` : '刷新全部远端元数据（保留游玩记录与用户标签）');
+        }
+        if (removeSources.length) detailLines.push(`移除旧来源 · ${removeSources.join(', ')}`);
+
+        const detail = detailLines.join('\n');
+        await confirm({
+          callId,
+          kind: 'library',
+          title: `允许更新《${game.name}》的元数据吗？`,
+          detail,
+        });
+
+        const snap = await captureGameMetadataSnapshot(ctx, game);
+
+        if (source && sourceId) {
+          await ctx.games.sources.upsert(game.id, source, sourceId);
+        }
+        if (shouldSetDefault) {
+          await ctx.games.sources.setDefault(game.id, source);
+        }
+        if (shouldRefresh) {
+          // 设为默认来源且指定 fields 时省略 source，兼容旧版宿主同时传 source + fields 会忽略 fields 的行为
+          const refreshOpts: { source?: string; fields?: MetadataUpdateField[] } = {};
+          if (source && !(shouldSetDefault && fields.length > 0)) refreshOpts.source = source;
+          if (fields.length > 0) refreshOpts.fields = fields;
+          await ctx.games.refreshMetadata(game.id, Object.keys(refreshOpts).length ? refreshOpts : undefined);
+        }
+
+        const removed: string[] = [];
+        if (removeSources.length && ctx.games.sources?.remove) {
+          const curRaw = ctx.games.sources.list ? await ctx.games.sources.list(game.id).catch(() => []) : [];
+          const curSet = new Set(
+            asArray<GameMetadataSource>(curRaw).map((s) => String(s?.source_type || '').trim().toLowerCase()),
+          );
+          for (const oldSrc of removeSources) {
+            if (curSet.size > 0 && !curSet.has(oldSrc)) continue;
+            try {
+              await ctx.games.sources.remove(game.id, oldSrc);
+              removed.push(oldSrc);
+            } catch (err) {
+              const msg = err instanceof Error ? err.message : String(err);
+              if (!msg.includes('未关联')) throw err;
+            }
+          }
+        }
+
+        const shortAction = source && sourceId ? `${source}:${sourceId}` : source || removeSources.map((s) => `-${s}`).join(', ');
+        record({
+          id: newMutationId(),
+          callId,
+          kind: 'update_game_metadata',
+          reversible: true,
+          summary: `更新《${game.name}》元数据 (${shortAction || '刷新'})`,
+          gameId: game.id,
+          gameName: game.name,
+          detail: shortAction || '刷新元数据',
+          ...snap,
+          at: Date.now(),
+        });
+
+        const [updated, latestSourcesRaw] = await Promise.all([
+          ctx.games.get(game.id),
+          ctx.games.sources?.list ? ctx.games.sources.list(game.id).catch(() => []) : Promise.resolve([]),
+        ]);
+        const latestSources = asArray<GameMetadataSource>(latestSourcesRaw)
+          .filter((s) => s?.source_type && s?.source_id)
+          .map((s) => `${s.source_type}:${s.source_id}`);
+        return ok({
+          game: brief(updated),
+          metadata_sources: latestSources,
+          refreshed: shouldRefresh,
+          removed_sources: removed.length ? removed : undefined,
+        });
       },
     },
     {

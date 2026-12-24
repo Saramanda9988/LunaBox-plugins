@@ -25,6 +25,21 @@ export type UndoMutation =
   | {
       id: string;
       callId: string;
+      kind: 'update_game_metadata';
+      reversible: true;
+      summary: string;
+      gameId: string;
+      gameName: string;
+      detail: string;
+      beforeGame: GamePatch;
+      beforeCoverUrl?: string;
+      beforeSources: Array<{ source_type: string; source_id: string }>;
+      beforeDefaultSource?: string;
+      at: number;
+    }
+  | {
+      id: string;
+      callId: string;
       kind: 'create_game';
       reversible: true;
       summary: string;
@@ -139,6 +154,22 @@ function defaultFieldValue(key: string): unknown {
   return '';
 }
 
+const METADATA_SNAPSHOT_FIELDS: ReadonlyArray<keyof GamePatch> = [
+  'name',
+  'aliases',
+  'company',
+  'summary',
+  'rating',
+  'release_date',
+  'source_type',
+  'source_id',
+  'is_nsfw',
+];
+
+function asArray<T>(v: unknown): T[] {
+  return Array.isArray(v) ? (v as T[]) : [];
+}
+
 /** 仅抽取 patch 涉及的字段在修改前的原值，缺失字段按类型补零值以便 JSON 覆盖回滚 */
 export function captureGameBeforePatch(game: Game, patch: GamePatch): GamePatch {
   const before: Record<string, unknown> = {};
@@ -149,6 +180,40 @@ export function captureGameBeforePatch(game: Game, patch: GamePatch): GamePatch 
     before[key] = prev === undefined || prev === null ? defaultFieldValue(key) : cloneValue(prev);
   }
   return before as GamePatch;
+}
+
+/** 在修改游戏元数据来源或刷新元数据前捕获快照，用于撤回时恢复原来源与字段 */
+export async function captureGameMetadataSnapshot(
+  ctx: Context,
+  game: Game,
+): Promise<{
+  beforeGame: GamePatch;
+  beforeCoverUrl?: string;
+  beforeSources: Array<{ source_type: string; source_id: string }>;
+  beforeDefaultSource?: string;
+}> {
+  const patchMask: Record<string, unknown> = {};
+  for (const key of METADATA_SNAPSHOT_FIELDS) patchMask[key] = true;
+  const beforeGame = captureGameBeforePatch(game, patchMask as GamePatch);
+
+  const rawSources = ctx.games.sources?.list ? await ctx.games.sources.list(game.id).catch(() => []) : [];
+  const beforeSources = asArray<{ source_type?: string; source_id?: string }>(rawSources)
+    .filter((s) => s && s.source_type && s.source_id)
+    .map((s) => ({ source_type: String(s.source_type), source_id: String(s.source_id) }));
+
+  const beforeCoverUrl =
+    typeof game.cover_source_url === 'string' && /^https?:\/\//.test(game.cover_source_url)
+      ? game.cover_source_url
+      : typeof game.cover_url === 'string' && /^https?:\/\//.test(game.cover_url)
+        ? game.cover_url
+        : undefined;
+
+  return {
+    beforeGame,
+    beforeCoverUrl,
+    beforeSources,
+    beforeDefaultSource: game.source_type ? String(game.source_type) : undefined,
+  };
 }
 
 /** 在删除游戏前捕获尽可能完整的快照（基本字段、用户标签、收藏夹、元数据源、游玩记录、进度与评价） */
@@ -179,13 +244,15 @@ export async function captureDeletedGame(ctx: Context, id: string): Promise<Dele
       input[key] = cloneValue(val);
     }
   }
-  const userTags = (tags || []).filter((t) => t.source === 'user').map((t) => t.name);
+  const userTags = asArray<{ source?: string; name?: string }>(tags)
+    .filter((t) => t.source === 'user' && t.name)
+    .map((t) => String(t.name));
   if (userTags.length) input.tags = userTags;
-  const catIds = (categories || []).map((c) => c.id).filter(Boolean);
+  const catIds = asArray<{ id?: string }>(categories).map((c) => c.id).filter(Boolean) as string[];
   if (catIds.length) input.category_ids = catIds;
-  const metaSources = (sources || [])
+  const metaSources = asArray<{ source_type?: string; source_id?: string }>(sources)
     .filter((s) => s.source_type && s.source_id)
-    .map((s) => ({ source: s.source_type, source_id: s.source_id }));
+    .map((s) => ({ source: String(s.source_type), source_id: String(s.source_id) }));
   if (metaSources.length) input.metadata_sources = metaSources;
 
   const coverUrl =
@@ -198,7 +265,10 @@ export async function captureDeletedGame(ctx: Context, id: string): Promise<Dele
   return {
     input: input as unknown as GameCreateInput,
     coverUrl,
-    sessions: (sessions || []).map((s) => ({ start_time: s.start_time, duration: s.duration })),
+    sessions: asArray<{ start_time: string; duration: number }>(sessions).map((s) => ({
+      start_time: s.start_time,
+      duration: s.duration,
+    })),
     progress: progress ? cloneValue(progress) : null,
     review: review ? cloneValue(review) : null,
   };
@@ -218,6 +288,38 @@ export async function revertMutations(ctx: Context, mutations: UndoMutation[]): 
         case 'update_game':
           await ctx.games.update(m.gameId, m.before);
           break;
+        case 'update_game_metadata': {
+          if (ctx.games.sources) {
+            const curRaw = typeof ctx.games.sources.list === 'function'
+              ? await ctx.games.sources.list(m.gameId).catch(() => [])
+              : [];
+            const curSources = asArray<{ source_type?: string }>(curRaw);
+            const wantedSet = new Set(m.beforeSources.map((s) => s.source_type.toLowerCase()));
+            for (const s of m.beforeSources) {
+              if (typeof ctx.games.sources.upsert === 'function') {
+                await ctx.games.sources.upsert(m.gameId, s.source_type, s.source_id);
+              }
+            }
+            if (
+              m.beforeDefaultSource &&
+              wantedSet.has(m.beforeDefaultSource.toLowerCase()) &&
+              typeof ctx.games.sources.setDefault === 'function'
+            ) {
+              await ctx.games.sources.setDefault(m.gameId, m.beforeDefaultSource);
+            }
+            for (const cur of curSources) {
+              const st = String(cur?.source_type || '').toLowerCase();
+              if (st && !wantedSet.has(st) && typeof ctx.games.sources.remove === 'function') {
+                await ctx.games.sources.remove(m.gameId, st).catch(() => undefined);
+              }
+            }
+          }
+          await ctx.games.update(m.gameId, m.beforeGame);
+          if (m.beforeCoverUrl && typeof ctx.games.setCoverFromURL === 'function') {
+            await ctx.games.setCoverFromURL(m.gameId, m.beforeCoverUrl).catch(() => undefined);
+          }
+          break;
+        }
         case 'create_game':
           if (typeof ctx.games.delete === 'function') await ctx.games.delete(m.gameId);
           else await ctx.games.batchDelete([m.gameId]);

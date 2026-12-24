@@ -203,6 +203,7 @@
     "revertTurnButton": "回退变更（{count}）",
     "revertTurnHint": "撤回此轮并回退 {count} 项变更",
     "itemUpdateGame": "修改《{name}》：{fields}",
+    "itemUpdateGameMetadata": "更新《{name}》元数据：{detail}",
     "itemCreateGame": "添加游戏《{name}》",
     "itemDeleteGames": "删除 {count} 个游戏：{names}",
     "itemDeleteGamesMore": "删除 {count} 个游戏：{names} 等",

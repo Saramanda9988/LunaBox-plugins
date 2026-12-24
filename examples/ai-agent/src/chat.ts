@@ -142,8 +142,9 @@ function systemPrompt(ctx: Context, s: AgentSettings, fullAccess: boolean): stri
     '原则：',
     '- 先用工具查清楚再回答，不要编造游戏库里的数据；需要 id 时先搜索。',
     '- 批量修改前先简要说明计划；工具调用被用户拒绝时停止该操作并询问用户。',
-    '- 从网页整理游戏信息时，优先用 search_metadata 找到条目后 add_game_from_metadata；找不到时再用 web_fetch 读取官网并 create_game。',
-    '- run_command 只在确有必要时使用，并在 reason 里写清楚目的。',
+    '- 从网页整理新游戏信息时，优先用 search_metadata 找到条目后 add_game_from_metadata；找不到时再用 web_fetch 读取官网并 create_game。',
+    '- 为已有游戏切换/绑定元数据来源或重新拉取元数据时，直接用 update_game_metadata（会保留游玩记录、评分、用户标签、收藏夹与本地路径），不要先删除游戏再重建。',
+    '- run_command 只在确有必要时使用，并在 reason 里写清楚目的；不要尝试直接读取或改写 lunabox.db（应用运行期间数据库被锁定），查询与修改游戏库一律使用游戏库工具。',
     '- 不剧透剧情。用用户使用的语言回答，简洁，适当使用 Markdown。',
     s.systemPrompt ? `\n用户的附加要求：${s.systemPrompt}` : '',
   ]
