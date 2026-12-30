@@ -60,6 +60,12 @@
     "reveal": "Sensitive image · Click to reveal",
     "image": "Screenshot {index}"
   },
+  "hero": {
+    "ratings": "{count} ratings",
+    "played": "{count} played",
+    "prevBanner": "Previous banner",
+    "nextBanner": "Next banner"
+  },
   "settings": {
     "title": "Hikarinagi game details",
     "cache": "Cache lifetime in hours",
@@ -67,7 +73,7 @@
     "search": "Match by title when the Hikarinagi ID is missing",
     "searchHint": "Use the saved Hikarinagi ID first. Otherwise look for an exact title match.",
     "height": "Header height in pixels",
-    "heightHint": "Minimum height of the full-width banner. Recommended range: 520–620 px.",
+    "heightHint": "Minimum height of the full-width banner. Recommended range: 520–620 px. Automatically fills the viewport on shorter windows.",
     "blur": "Blur the header background",
     "blurHint": "The original image is clear by default. Enable to blur all header backgrounds."
   }

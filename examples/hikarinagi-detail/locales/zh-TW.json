@@ -60,6 +60,12 @@
     "reveal": "敏感畫面（點選解除模糊）",
     "image": "截圖 {index}"
   },
+  "hero": {
+    "ratings": "{count} 人評分",
+    "played": "{count} 人玩過",
+    "prevBanner": "上一張頭圖",
+    "nextBanner": "下一張頭圖"
+  },
   "settings": {
     "title": "Hikarinagi 詳情頁重構",
     "cache": "快取有效期（小時）",
@@ -67,7 +73,7 @@
     "search": "沒有 Hikarinagi ID 時按名稱比對",
     "searchHint": "先使用遊戲中繼資料來源中已有的 Hikarinagi ID；沒有時再按名稱搜尋，且要求標題完全一致。",
     "height": "頭圖區域高度（px）",
-    "heightHint": "控制頂部全出血頭圖橫幅的最小高度，推薦 520–620px。",
+    "heightHint": "控制頂部全出血頭圖橫幅的最小高度，推薦 520–620px。視窗高度較小時會自動佔滿整個可視區。",
     "blur": "模糊頭圖背景",
     "blurHint": "預設清晰展示原始高清頭圖；開啟後對所有頭圖施加高斯模糊。"
   }

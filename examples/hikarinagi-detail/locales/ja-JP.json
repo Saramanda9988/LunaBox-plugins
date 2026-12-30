@@ -60,6 +60,12 @@
     "reveal": "センシティブな画像です。クリックで表示します",
     "image": "スクリーンショット {index}"
   },
+  "hero": {
+    "ratings": "{count} 件の評価",
+    "played": "{count} 人がプレイ",
+    "prevBanner": "前のバナー",
+    "nextBanner": "次のバナー"
+  },
   "settings": {
     "title": "Hikarinagi ゲーム詳細",
     "cache": "キャッシュの有効期間（時間）",
@@ -67,7 +73,7 @@
     "search": "Hikarinagi ID がない場合はタイトルで検索",
     "searchHint": "登録済みの Hikarinagi ID を優先し、ID がない場合は完全一致するタイトルを検索します。",
     "height": "ヘッダーの高さ（px）",
-    "heightHint": "全幅バナーの最小の高さです。推奨値は 520～620 px です。",
+    "heightHint": "全幅バナーの最小の高さです。推奨値は 520～620 px です。ウィンドウの高さが小さい場合は表示領域いっぱいに自動調整されます。",
     "blur": "ヘッダーの背景をぼかす",
     "blurHint": "通常は元の画像を表示します。有効にするとすべてのヘッダー背景をぼかします。"
   }

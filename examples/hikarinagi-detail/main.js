@@ -544,19 +544,102 @@ function createDetailAside(ctx, store) {
 }
 
 // LunaBox-plugins/examples/hikarinagi-detail/src/components/HeroSection.tsx
-import { HeroBanner, useEffect as useEffect2, useRef, useState as useState2 } from "lunabox";
-import { jsx as jsx2 } from "lunabox/jsx-runtime";
+import {
+  Box as Box2,
+  Column as Column2,
+  Icon as Icon2,
+  Image,
+  NativeSlot,
+  Row as Row2,
+  Text as Text2,
+  useEffect as useEffect2,
+  useRef,
+  useState as useState2
+} from "lunabox";
+import { Fragment as Fragment2, jsx as jsx2, jsxs as jsxs2 } from "lunabox/jsx-runtime";
+var TOPBAR_HEIGHT = 28;
+var DEFAULT_HERO_HEIGHT = 560;
+var MIN_CONFIG_HERO_HEIGHT = 360;
+var MAX_CONFIG_HERO_HEIGHT = 760;
+var MIN_VIEWPORT_HERO_HEIGHT = 280;
+var MIN_BELOW_HERO_SPACE = 160;
+var COVER_WIDTH = 196;
+var HERO_PAD_X = 32;
+function ad(light, dark) {
+  return { light, dark };
+}
+function readMainWindowMetrics(ctx) {
+  const main = ctx.window?.main;
+  if (!main || typeof main.getSize !== "function") {
+    return { contentHeight: 0, mainWidth: 0 };
+  }
+  const size = main.getSize();
+  const h = Number(size?.contentHeight || size?.height || 0);
+  const w = Number(size?.mainWidth || size?.contentWidth || size?.width || 0);
+  return {
+    contentHeight: Number.isFinite(h) && h > 0 ? h : 0,
+    mainWidth: Number.isFinite(w) && w > 0 ? w : 0
+  };
+}
+function useMainWindowMetrics(ctx) {
+  const [metrics, setMetrics] = useState2(() => readMainWindowMetrics(ctx));
+  useEffect2(() => {
+    const apply2 = (next) => {
+      if (next.contentHeight <= 0 && next.mainWidth <= 0) return;
+      setMetrics(
+        (prev) => prev.contentHeight === next.contentHeight && prev.mainWidth === next.mainWidth ? prev : {
+          contentHeight: next.contentHeight > 0 ? next.contentHeight : prev.contentHeight,
+          mainWidth: next.mainWidth > 0 ? next.mainWidth : prev.mainWidth
+        }
+      );
+    };
+    apply2(readMainWindowMetrics(ctx));
+    const main = ctx.window?.main;
+    if (!main || typeof main.onResize !== "function") return void 0;
+    return main.onResize((size) => {
+      const h = Number(size?.contentHeight || size?.height || 0);
+      const w = Number(size?.mainWidth || size?.contentWidth || size?.width || 0);
+      apply2({
+        contentHeight: Number.isFinite(h) && h > 0 ? h : 0,
+        mainWidth: Number.isFinite(w) && w > 0 ? w : 0
+      });
+    });
+  }, []);
+  return metrics;
+}
+function resolveHeroHeight(preferredHeight, windowContentHeight, safeTop) {
+  const base = Number.isFinite(preferredHeight) && preferredHeight >= MIN_CONFIG_HERO_HEIGHT ? Math.min(MAX_CONFIG_HERO_HEIGHT, preferredHeight) : DEFAULT_HERO_HEIGHT;
+  if (!Number.isFinite(windowContentHeight) || windowContentHeight <= 0) {
+    return { height: base, fullViewport: false };
+  }
+  const clampedSafeTop = Math.min(TOPBAR_HEIGHT, Math.max(0, Number(safeTop) || 0));
+  const viewportHeight = Math.round(windowContentHeight - (TOPBAR_HEIGHT - clampedSafeTop));
+  if (viewportHeight <= 0) {
+    return { height: base, fullViewport: false };
+  }
+  if (viewportHeight <= base + MIN_BELOW_HERO_SPACE) {
+    return {
+      height: Math.max(MIN_VIEWPORT_HERO_HEIGHT, viewportHeight),
+      fullViewport: true
+    };
+  }
+  return { height: base, fullViewport: false };
+}
 function createHeroSection(ctx, store) {
   return function HeroSection({ game, blurNsfw, contentMaxWidth, safeTop }) {
     const state = store.useGameDetail(game);
     const cfg = store.getConfig();
     const detail = state.detail;
     const shouldBlurNsfw = Boolean(blurNsfw);
+    const { contentHeight, mainWidth } = useMainWindowMetrics(ctx);
     const gameId = game?.id ? String(game.id) : "";
+    const keyPrefix = `hero-${gameId}`;
     const [selectedIdx, setSelectedIdx] = useState2(0);
+    const [loadedLogo, setLoadedLogo] = useState2("");
     const prevBannerRef = useRef("");
     useEffect2(() => {
       setSelectedIdx(0);
+      setLoadedLogo("");
       prevBannerRef.current = "";
     }, [gameId]);
     const sortedImages = sortHeroImages(detail?.images, shouldBlurNsfw);
@@ -564,15 +647,19 @@ function createHeroSection(ctx, store) {
     const totalImages = sortedImages.length;
     const safeIdx = totalImages > 0 ? (selectedIdx % totalImages + totalImages) % totalImages : 0;
     const activeImg = totalImages > 0 ? sortedImages[safeIdx] : null;
-    const activeBannerUrl = activeImg ? activeImg.url : defaultBanner.url;
+    const activeBannerUrl = (activeImg ? activeImg.url : defaultBanner.url).trim();
     const activeBannerSensitive = activeImg ? isMediaSensitive(activeImg) : defaultBanner.sensitive;
-    const fallbackBanner = prevBannerRef.current && prevBannerRef.current !== activeBannerUrl ? prevBannerRef.current : game?.cover_url || game?.cover_source_url || "";
+    const rawFallbackBanner = prevBannerRef.current && prevBannerRef.current !== activeBannerUrl ? prevBannerRef.current : game?.cover_url || game?.cover_source_url || "";
+    const bannerSrc = activeBannerUrl || rawFallbackBanner;
+    const fallbackBannerSrc = activeBannerUrl ? rawFallbackBanner : "";
     useEffect2(() => {
       if (activeBannerUrl) {
         prevBannerRef.current = activeBannerUrl;
       }
     }, [activeBannerUrl]);
     const logo = detail ? pickBestLogo(detail.logos, ctx.i18n.getLanguage()) : null;
+    const logoSrc = logo?.url ? String(logo.url).trim() : "";
+    const hasLogo = Boolean(logoSrc && loadedLogo === logoSrc);
     const { title, subtitle } = getPrimaryAndSubTitle(detail, game);
     const meta = [];
     const dev = detail?.developer || game?.company || "";
@@ -604,48 +691,367 @@ function createHeroSection(ctx, store) {
     }
     const hnScore = Number(detail?.rating?.score || 0);
     const localScore = Number(game?.rating || 0);
-    const rating = hnScore > 0 ? {
-      score: hnScore,
-      total: Number(detail?.rating?.total || 0),
-      played: Number(detail?.rating?.played || 0)
-    } : localScore > 0 ? { score: localScore, total: 0, played: 0 } : void 0;
-    const rawHeight = Number(cfg.heroHeight);
-    const heroHeight = Number.isFinite(rawHeight) && rawHeight >= 360 ? Math.min(760, rawHeight) : 560;
+    const ratingScore = hnScore > 0 ? hnScore : localScore > 0 ? localScore : 0;
+    const ratingTotal = hnScore > 0 ? Number(detail?.rating?.total || 0) : 0;
+    const ratingPlayed = hnScore > 0 ? Number(detail?.rating?.played || 0) : 0;
+    const { height: heroHeight, fullViewport } = resolveHeroHeight(
+      Number(cfg.heroHeight),
+      contentHeight,
+      safeTop || 0
+    );
+    const safeTopInset = Number.isFinite(Number(safeTop)) && Number(safeTop) > 0 ? Number(safeTop) : 0;
+    const padTop = 20 + safeTopInset;
+    const padBottom = fullViewport ? 36 : 28;
+    const innerMinH = Math.max(0, heroHeight - padTop - padBottom);
+    const maxW = contentMaxWidth && contentMaxWidth > 0 ? contentMaxWidth : 1200;
+    const effectiveContentW = mainWidth > 0 ? Math.min(Math.max(360, mainWidth - HERO_PAD_X * 2), maxW) : maxW;
+    const toolbarMaxW = Math.max(320, effectiveContentW - COVER_WIDTH - 32);
     const shouldBlurHero = Boolean(cfg.blurHeroBanner) || shouldBlurNsfw && activeBannerSensitive;
     const canPage = totalImages > 1;
-    return /* @__PURE__ */ jsx2(
-      HeroBanner,
+    const subLineWithLogo = subtitle && subtitle !== title ? title ? `${title}  \xB7  ${subtitle}` : subtitle : title;
+    const ratingStats = [];
+    if (ratingTotal > 0) ratingStats.push(ctx.i18n.t("hero.ratings", { count: ratingTotal }));
+    if (ratingPlayed > 0) ratingStats.push(ctx.i18n.t("hero.played", { count: ratingPlayed }));
+    const stars = ratingScore / 2;
+    return /* @__PURE__ */ jsxs2(
+      Box2,
       {
-        k: `hero-${gameId}`,
-        height: heroHeight,
-        contentMaxWidth: contentMaxWidth || 1200,
-        safeTop: safeTop || 0,
-        banner: activeBannerUrl,
-        fallbackBanner,
-        logo: logo?.url || "",
-        title,
-        subtitle,
-        meta,
-        rating,
-        blur: shouldBlurHero,
-        backSlot: "back",
-        coverSlot: "cover",
-        toolbarSlot: "toolbar",
-        pager: canPage ? { current: safeIdx + 1, total: totalImages } : void 0,
-        onPrev: canPage ? () => {
-          setSelectedIdx((prev) => (prev - 1 + totalImages) % totalImages);
-        } : void 0,
-        onNext: canPage ? () => {
-          setSelectedIdx((prev) => (prev + 1) % totalImages);
-        } : void 0
+        k: keyPrefix,
+        width: "full",
+        minHeight: heroHeight,
+        overflow: "hidden",
+        gradient: {
+          angle: 135,
+          stops: [
+            { color: ad("chipBg", "brand800"), at: 0 },
+            { color: "fadeBg", at: 1 }
+          ]
+        },
+        children: [
+          bannerSrc ? /* @__PURE__ */ jsx2(
+            Image,
+            {
+              k: `${keyPrefix}-bg`,
+              src: bannerSrc,
+              fallbackSrc: fallbackBannerSrc,
+              position: "absolute",
+              inset: 0,
+              zIndex: -3,
+              pointerEvents: "none",
+              fit: "cover",
+              objectPosition: { x: 0.5, y: 0.34 },
+              transparent: true,
+              blur: shouldBlurHero ? 20 : 0
+            }
+          ) : null,
+          /* @__PURE__ */ jsx2(
+            Box2,
+            {
+              k: `${keyPrefix}-scrim-h`,
+              position: "absolute",
+              inset: 0,
+              zIndex: -2,
+              pointerEvents: "none",
+              gradient: {
+                angle: 90,
+                stops: [
+                  { color: ad("fadeBg@0.82", "scrim@0.68"), at: 0 },
+                  { color: ad("fadeBg@0.48", "scrim@0.32"), at: 0.36 },
+                  { color: ad("fadeBg@0.08", "scrim@0.06"), at: 0.66 },
+                  { color: ad("fadeBg@0", "scrim@0"), at: 1 }
+                ]
+              }
+            }
+          ),
+          /* @__PURE__ */ jsx2(
+            Box2,
+            {
+              k: `${keyPrefix}-scrim-v`,
+              position: "absolute",
+              inset: 0,
+              zIndex: -1,
+              pointerEvents: "none",
+              gradient: {
+                angle: 180,
+                stops: [
+                  { color: ad("fadeBg@0.22", "black@0.22"), at: 0 },
+                  { color: ad("fadeBg@0", "black@0"), at: 0.2 },
+                  { color: ad("fadeBg@0.04", "black@0.04"), at: 0.48 },
+                  { color: ad("fadeBg@0.52", "fadeBg@0.46"), at: 0.72 },
+                  { color: ad("fadeBg@0.90", "fadeBg@0.90"), at: 0.92 },
+                  { color: "fadeBg", at: 1 }
+                ]
+              }
+            }
+          ),
+          /* @__PURE__ */ jsx2(
+            Column2,
+            {
+              k: `${keyPrefix}-fg`,
+              width: "full",
+              minHeight: heroHeight,
+              paddingTop: padTop,
+              paddingRight: HERO_PAD_X,
+              paddingBottom: padBottom,
+              paddingLeft: HERO_PAD_X,
+              children: /* @__PURE__ */ jsxs2(
+                Column2,
+                {
+                  k: `${keyPrefix}-inner`,
+                  width: "full",
+                  maxWidth: maxW,
+                  centerX: true,
+                  minHeight: innerMinH,
+                  gap: 24,
+                  justify: "space-between",
+                  children: [
+                    /* @__PURE__ */ jsx2(
+                      Box2,
+                      {
+                        k: `${keyPrefix}-back-pill`,
+                        alignSelf: "start",
+                        paddingTop: 4,
+                        paddingRight: 12,
+                        paddingBottom: 4,
+                        paddingLeft: 8,
+                        radius: "full",
+                        background: ad("white@0.76", "black@0.38"),
+                        border: true,
+                        borderColor: ad("black@0.08", "white@0.16"),
+                        hover: {
+                          background: ad("white@0.90", "black@0.54"),
+                          borderColor: ad("black@0.14", "white@0.26"),
+                          duration: 150
+                        },
+                        children: /* @__PURE__ */ jsx2(NativeSlot, { name: "back" })
+                      }
+                    ),
+                    /* @__PURE__ */ jsxs2(Row2, { width: "full", gap: 32, align: "end", children: [
+                      /* @__PURE__ */ jsxs2(Column2, { grow: 1, basis: 0, minWidth: 0, gap: 10, children: [
+                        logoSrc ? /* @__PURE__ */ jsx2(
+                          Image,
+                          {
+                            k: `${keyPrefix}-logo`,
+                            src: logoSrc,
+                            maxWidth: 460,
+                            maxHeight: 132,
+                            fit: "contain",
+                            transparent: true,
+                            hideWhenEmpty: true,
+                            onLoad: () => setLoadedLogo(logoSrc),
+                            onError: () => {
+                              if (loadedLogo === logoSrc) setLoadedLogo("");
+                            }
+                          }
+                        ) : null,
+                        hasLogo ? subLineWithLogo ? /* @__PURE__ */ jsx2(
+                          Text2,
+                          {
+                            text: subLineWithLogo,
+                            size: "base",
+                            weight: "medium",
+                            color: ad("text", "white@0.88"),
+                            selectable: true
+                          }
+                        ) : null : /* @__PURE__ */ jsxs2(Fragment2, { children: [
+                          title ? /* @__PURE__ */ jsx2(
+                            Text2,
+                            {
+                              text: title,
+                              size: 36,
+                              lineHeight: 44,
+                              weight: "bold",
+                              color: ad("textStrong", "white"),
+                              selectable: true
+                            }
+                          ) : null,
+                          subtitle && subtitle !== title ? /* @__PURE__ */ jsx2(
+                            Text2,
+                            {
+                              text: subtitle,
+                              size: "sm",
+                              weight: "normal",
+                              color: ad("textMuted", "white@0.82"),
+                              selectable: true
+                            }
+                          ) : null
+                        ] }),
+                        meta.length > 0 ? /* @__PURE__ */ jsx2(Row2, { wrap: true, gap: 16, align: "center", children: meta.map((item, idx) => /* @__PURE__ */ jsxs2(Row2, { gap: 5, align: "center", children: [
+                          /* @__PURE__ */ jsx2(
+                            Icon2,
+                            {
+                              name: item.icon,
+                              fallback: "",
+                              size: 14,
+                              color: ad("textMuted", "white@0.74")
+                            }
+                          ),
+                          /* @__PURE__ */ jsx2(
+                            Text2,
+                            {
+                              text: item.text,
+                              size: "xs",
+                              weight: "normal",
+                              color: ad("text", "white@0.92"),
+                              wrap: false
+                            }
+                          )
+                        ] }, `${keyPrefix}-meta-${idx}`)) }) : null,
+                        ratingScore > 0 ? /* @__PURE__ */ jsxs2(Row2, { k: `${keyPrefix}-rating`, gap: 12, align: "center", marginY: 2, children: [
+                          /* @__PURE__ */ jsx2(
+                            Text2,
+                            {
+                              text: ratingScore.toFixed(1),
+                              size: 34,
+                              lineHeight: 38,
+                              weight: "bold",
+                              color: ad("textStrong", "white"),
+                              wrap: false
+                            }
+                          ),
+                          /* @__PURE__ */ jsxs2(Column2, { gap: 2, children: [
+                            /* @__PURE__ */ jsx2(Row2, { gap: 2, align: "center", children: [1, 2, 3, 4, 5].map((i) => {
+                              const iconName = stars >= i - 0.25 ? "star" : stars >= i - 0.75 ? "star-half-full" : "star-outline";
+                              const color = iconName === "star-outline" ? ad("textFaint", "white@0.35") : "warning400";
+                              return /* @__PURE__ */ jsx2(
+                                Icon2,
+                                {
+                                  name: iconName,
+                                  fallback: "star-outline",
+                                  size: 16,
+                                  color
+                                },
+                                `${keyPrefix}-star-${i}`
+                              );
+                            }) }),
+                            ratingStats.length > 0 ? /* @__PURE__ */ jsx2(
+                              Text2,
+                              {
+                                text: ratingStats.join("   "),
+                                size: "xs",
+                                weight: "normal",
+                                color: ad("textMuted", "white@0.78"),
+                                wrap: false
+                              }
+                            ) : null
+                          ] })
+                        ] }) : null,
+                        /* @__PURE__ */ jsx2(Box2, { k: `${keyPrefix}-toolbar-inline`, width: "full", marginTop: 6, children: /* @__PURE__ */ jsx2(NativeSlot, { name: "toolbar", maxWidth: toolbarMaxW }) })
+                      ] }),
+                      /* @__PURE__ */ jsxs2(Column2, { k: `${keyPrefix}-right-col`, shrink: 0, align: "end", gap: 12, children: [
+                        /* @__PURE__ */ jsx2(
+                          Box2,
+                          {
+                            k: `${keyPrefix}-cover-frame`,
+                            shrink: 0,
+                            radius: 10,
+                            overflow: "hidden",
+                            shadow: {
+                              x: 0,
+                              y: 14,
+                              blur: 32,
+                              spread: 0,
+                              color: ad("black@0.18", "black@0.48")
+                            },
+                            border: true,
+                            borderColor: ad("black@0.06", "white@0.18"),
+                            hover: { scale: 1.02, duration: 180 },
+                            children: /* @__PURE__ */ jsx2(NativeSlot, { name: "cover", width: COVER_WIDTH })
+                          }
+                        ),
+                        canPage ? /* @__PURE__ */ jsxs2(
+                          Row2,
+                          {
+                            k: `${keyPrefix}-pager`,
+                            shrink: 0,
+                            align: "center",
+                            gap: 2,
+                            padding: 3,
+                            radius: "full",
+                            background: ad("white@0.76", "black@0.44"),
+                            border: true,
+                            borderColor: ad("black@0.08", "white@0.18"),
+                            children: [
+                              /* @__PURE__ */ jsx2(
+                                Box2,
+                                {
+                                  k: `${keyPrefix}-pager-prev`,
+                                  width: 28,
+                                  height: 28,
+                                  radius: "full",
+                                  align: "center",
+                                  justify: "center",
+                                  hover: { background: ad("black@0.08", "white@0.20"), duration: 120 },
+                                  label: ctx.i18n.t("hero.prevBanner"),
+                                  onPress: () => {
+                                    setSelectedIdx((prev) => (prev - 1 + totalImages) % totalImages);
+                                  },
+                                  children: /* @__PURE__ */ jsx2(
+                                    Icon2,
+                                    {
+                                      name: "chevron-left",
+                                      fallback: "",
+                                      size: 18,
+                                      color: ad("textStrong", "white@0.92")
+                                    }
+                                  )
+                                }
+                              ),
+                              /* @__PURE__ */ jsx2(
+                                Text2,
+                                {
+                                  text: `${safeIdx + 1} / ${totalImages}`,
+                                  size: "xs",
+                                  weight: "medium",
+                                  color: ad("text", "white@0.86"),
+                                  wrap: false,
+                                  marginX: 6
+                                }
+                              ),
+                              /* @__PURE__ */ jsx2(
+                                Box2,
+                                {
+                                  k: `${keyPrefix}-pager-next`,
+                                  width: 28,
+                                  height: 28,
+                                  radius: "full",
+                                  align: "center",
+                                  justify: "center",
+                                  hover: { background: ad("black@0.08", "white@0.20"), duration: 120 },
+                                  label: ctx.i18n.t("hero.nextBanner"),
+                                  onPress: () => {
+                                    setSelectedIdx((prev) => (prev + 1) % totalImages);
+                                  },
+                                  children: /* @__PURE__ */ jsx2(
+                                    Icon2,
+                                    {
+                                      name: "chevron-right",
+                                      fallback: "",
+                                      size: 18,
+                                      color: ad("textStrong", "white@0.92")
+                                    }
+                                  )
+                                }
+                              )
+                            ]
+                          }
+                        ) : null
+                      ] })
+                    ] })
+                  ]
+                }
+              )
+            }
+          )
+        ]
       }
     );
   };
 }
 
 // LunaBox-plugins/examples/hikarinagi-detail/src/components/OverviewTab.tsx
-import { Box as Box2, Column as Column2, Divider as Divider2, NativeSlot, Row as Row2, Skeleton as Skeleton2, Text as Text2, useEffect as useEffect3, useState as useState3 } from "lunabox";
-import { jsx as jsx3, jsxs as jsxs2 } from "lunabox/jsx-runtime";
+import { Box as Box3, Column as Column3, Divider as Divider2, NativeSlot as NativeSlot2, Row as Row3, Skeleton as Skeleton2, Text as Text3, useEffect as useEffect3, useState as useState3 } from "lunabox";
+import { jsx as jsx3, jsxs as jsxs3 } from "lunabox/jsx-runtime";
 var INTRO_PREVIEW = 220;
 function Segmented({
   k,
@@ -653,10 +1059,10 @@ function Segmented({
   items,
   onChange
 }) {
-  return /* @__PURE__ */ jsx3(Row2, { k, gap: 2, padding: 2, radius: "md", background: "chipBg", align: "center", children: items.map((it) => {
+  return /* @__PURE__ */ jsx3(Row3, { k, gap: 2, padding: 2, radius: "md", background: "chipBg", align: "center", children: items.map((it) => {
     const active = it.key === value;
     return /* @__PURE__ */ jsx3(
-      Box2,
+      Box3,
       {
         paddingX: 10,
         paddingY: 3,
@@ -667,7 +1073,7 @@ function Segmented({
         label: it.label,
         onPress: () => onChange(it.key),
         children: /* @__PURE__ */ jsx3(
-          Text2,
+          Text3,
           {
             text: it.label,
             size: "xs",
@@ -699,10 +1105,10 @@ function createOverviewTab(ctx, store) {
     const collapsible = introChars.length > INTRO_PREVIEW;
     const shownIntro = collapsible && !introOpen ? `${introChars.slice(0, INTRO_PREVIEW).join("").trimEnd()}\u2026` : activeIntro;
     const loading = state.status === "loading" && !detail && !game?.summary;
-    return /* @__PURE__ */ jsxs2(Column2, { k: `overview-${gameId}`, gap: 24, width: "full", children: [
-      loading || activeIntro ? /* @__PURE__ */ jsxs2(Column2, { k: "ov-intro-sec", gap: "md", width: "full", children: [
-        /* @__PURE__ */ jsxs2(Row2, { justify: "between", align: "center", width: "full", children: [
-          /* @__PURE__ */ jsx3(Text2, { text: ctx.i18n.t("overview.intro"), size: "lg", weight: "semibold", tone: "strong" }),
+    return /* @__PURE__ */ jsxs3(Column3, { k: `overview-${gameId}`, gap: 24, width: "full", children: [
+      loading || activeIntro ? /* @__PURE__ */ jsxs3(Column3, { k: "ov-intro-sec", gap: "md", width: "full", children: [
+        /* @__PURE__ */ jsxs3(Row3, { justify: "between", align: "center", width: "full", children: [
+          /* @__PURE__ */ jsx3(Text3, { text: ctx.i18n.t("overview.intro"), size: "lg", weight: "semibold", tone: "strong" }),
           hasBothIntros ? /* @__PURE__ */ jsx3(
             Segmented,
             {
@@ -719,24 +1125,24 @@ function createOverviewTab(ctx, store) {
             }
           ) : null
         ] }),
-        loading ? /* @__PURE__ */ jsx3(Skeleton2, { lines: 4, height: 14 }) : /* @__PURE__ */ jsxs2(Column2, { gap: "sm", width: "full", children: [
-          /* @__PURE__ */ jsx3(Text2, { text: shownIntro, size: "sm", tone: "default", selectable: true }),
+        loading ? /* @__PURE__ */ jsx3(Skeleton2, { lines: 4, height: 14 }) : /* @__PURE__ */ jsxs3(Column3, { gap: "sm", width: "full", children: [
+          /* @__PURE__ */ jsx3(Text3, { text: shownIntro, size: "sm", tone: "default", selectable: true }),
           collapsible ? /* @__PURE__ */ jsx3(
-            Box2,
+            Box3,
             {
               k: "ov-intro-toggle",
               alignSelf: "start",
               label: introOpen ? ctx.i18n.t("overview.collapse") : ctx.i18n.t("overview.expand"),
               onPress: () => setIntroOpen(!introOpen),
-              children: /* @__PURE__ */ jsx3(Text2, { text: introOpen ? ctx.i18n.t("overview.collapse") : ctx.i18n.t("overview.expand"), size: "sm", tone: "accent" })
+              children: /* @__PURE__ */ jsx3(Text3, { text: introOpen ? ctx.i18n.t("overview.collapse") : ctx.i18n.t("overview.expand"), size: "sm", tone: "accent" })
             }
           ) : null
         ] })
-      ] }) : /* @__PURE__ */ jsx3(NativeSlot, { k: "ov-native-summary", name: "summary" }),
+      ] }) : /* @__PURE__ */ jsx3(NativeSlot2, { k: "ov-native-summary", name: "summary" }),
       /* @__PURE__ */ jsx3(Divider2, { subtle: true }),
-      /* @__PURE__ */ jsxs2(Column2, { k: "ov-tags-sec", gap: "md", width: "full", children: [
-        /* @__PURE__ */ jsx3(Text2, { text: ctx.i18n.t("overview.tags"), size: "lg", weight: "semibold", tone: "strong" }),
-        /* @__PURE__ */ jsx3(NativeSlot, { k: "ov-native-tags", name: "tags" })
+      /* @__PURE__ */ jsxs3(Column3, { k: "ov-tags-sec", gap: "md", width: "full", children: [
+        /* @__PURE__ */ jsx3(Text3, { text: ctx.i18n.t("overview.tags"), size: "lg", weight: "semibold", tone: "strong" }),
+        /* @__PURE__ */ jsx3(NativeSlot2, { k: "ov-native-tags", name: "tags" })
       ] })
     ] });
   };
@@ -745,17 +1151,17 @@ function createOverviewTab(ctx, store) {
 // LunaBox-plugins/examples/hikarinagi-detail/src/components/ScreenshotsTab.tsx
 import {
   Button,
-  Column as Column3,
+  Column as Column4,
   Empty,
   Grid,
-  Image,
-  Row as Row3,
+  Image as Image2,
+  Row as Row4,
   Skeleton as Skeleton3,
-  Text as Text3,
+  Text as Text4,
   useEffect as useEffect4,
   useState as useState4
 } from "lunabox";
-import { jsx as jsx4, jsxs as jsxs3 } from "lunabox/jsx-runtime";
+import { jsx as jsx4, jsxs as jsxs4 } from "lunabox/jsx-runtime";
 function createScreenshotsTab(ctx, store) {
   return function ScreenshotsTab({ game, blurNsfw }) {
     const state = store.useGameDetail(game);
@@ -769,13 +1175,13 @@ function createScreenshotsTab(ctx, store) {
       setRevealedMap({});
     }, [gameId]);
     if (state.status === "loading" && !detail) {
-      return /* @__PURE__ */ jsxs3(Column3, { k: "ss-loading", gap: "md", width: "full", children: [
-        /* @__PURE__ */ jsx4(Text3, { text: ctx.i18n.t("shots.loading"), size: "sm", tone: "muted" }),
+      return /* @__PURE__ */ jsxs4(Column4, { k: "ss-loading", gap: "md", width: "full", children: [
+        /* @__PURE__ */ jsx4(Text4, { text: ctx.i18n.t("shots.loading"), size: "sm", tone: "muted" }),
         /* @__PURE__ */ jsx4(Skeleton3, { lines: 5, height: 18 })
       ] });
     }
     if (!detail) {
-      return /* @__PURE__ */ jsxs3(Column3, { k: "ss-unmatched", width: "full", align: "center", gap: "sm", children: [
+      return /* @__PURE__ */ jsxs4(Column4, { k: "ss-unmatched", width: "full", align: "center", gap: "sm", children: [
         /* @__PURE__ */ jsx4(
           Empty,
           {
@@ -799,13 +1205,13 @@ function createScreenshotsTab(ctx, store) {
     }
     const images = Array.isArray(detail.images) ? detail.images.filter((i) => i && i.url) : [];
     const sensitiveCount = images.filter(isMediaSensitive).length;
-    return /* @__PURE__ */ jsxs3(Column3, { k: `ss-root-${gameId}`, gap: 24, width: "full", children: [
-      /* @__PURE__ */ jsxs3(Row3, { justify: "between", align: "center", width: "full", children: [
-        /* @__PURE__ */ jsxs3(Row3, { gap: "sm", align: "center", children: [
-          /* @__PURE__ */ jsx4(Text3, { text: ctx.i18n.t("shots.title"), size: "lg", weight: "semibold", tone: "strong" }),
-          /* @__PURE__ */ jsx4(Text3, { text: ctx.i18n.t("shots.count", { count: images.length }), size: "xs", tone: "muted" })
+    return /* @__PURE__ */ jsxs4(Column4, { k: `ss-root-${gameId}`, gap: 24, width: "full", children: [
+      /* @__PURE__ */ jsxs4(Row4, { justify: "between", align: "center", width: "full", children: [
+        /* @__PURE__ */ jsxs4(Row4, { gap: "sm", align: "center", children: [
+          /* @__PURE__ */ jsx4(Text4, { text: ctx.i18n.t("shots.title"), size: "lg", weight: "semibold", tone: "strong" }),
+          /* @__PURE__ */ jsx4(Text4, { text: ctx.i18n.t("shots.count", { count: images.length }), size: "xs", tone: "muted" })
         ] }),
-        /* @__PURE__ */ jsxs3(Row3, { gap: "xs", align: "center", children: [
+        /* @__PURE__ */ jsxs4(Row4, { gap: "xs", align: "center", children: [
           shouldBlurNsfw && sensitiveCount > 0 ? /* @__PURE__ */ jsx4(
             Button,
             {
@@ -842,9 +1248,9 @@ function createScreenshotsTab(ctx, store) {
         const sensitive = isMediaSensitive(img);
         const blurred = shouldBlurNsfw && sensitive && !revealNsfw && !revealedMap[idx];
         const dimLabel = img.width && img.height ? `${img.width} \xD7 ${img.height}` : `#${idx + 1}`;
-        return /* @__PURE__ */ jsxs3(Column3, { gap: "xs", children: [
+        return /* @__PURE__ */ jsxs4(Column4, { gap: "xs", children: [
           /* @__PURE__ */ jsx4(
-            Image,
+            Image2,
             {
               k: `ss-img-${idx}`,
               src: img.url,
@@ -856,16 +1262,16 @@ function createScreenshotsTab(ctx, store) {
               onPress: blurred ? () => setRevealedMap((prev) => ({ ...prev, [idx]: true })) : void 0
             }
           ),
-          /* @__PURE__ */ jsxs3(Row3, { justify: "between", align: "center", width: "full", children: [
+          /* @__PURE__ */ jsxs4(Row4, { justify: "between", align: "center", width: "full", children: [
             /* @__PURE__ */ jsx4(
-              Text3,
+              Text4,
               {
                 text: blurred ? ctx.i18n.t("shots.reveal") : ctx.i18n.t("shots.image", { index: idx + 1 }),
                 size: "xs",
                 tone: blurred ? "warning" : "faint"
               }
             ),
-            /* @__PURE__ */ jsx4(Text3, { text: dimLabel, size: "xs", tone: "faint" })
+            /* @__PURE__ */ jsx4(Text4, { text: dimLabel, size: "xs", tone: "faint" })
           ] })
         ] }, `ss-item-${idx}`);
       }) })
@@ -1173,6 +1579,7 @@ function createDetailStore(ctx, db, api) {
       void loadGame(game, { force: false });
       return unsub;
     }, [gameId, sig]);
+    void configVersion;
     return getEntry(gameId);
   }
   return {
