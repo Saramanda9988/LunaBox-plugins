@@ -7,8 +7,8 @@ settings:
 catalogs:
   default:
     lunabox:
-      specifier: 1.1.0
-      version: 1.1.0
+      specifier: 1.2.0
+      version: 1.2.0
 
 importers:
 
@@ -16,7 +16,7 @@ importers:
     devDependencies:
       lunabox:
         specifier: 'catalog:'
-        version: 1.1.0(esbuild@0.24.2)
+        version: 1.2.0(esbuild@0.24.2)
 
   examples/ai-agent:
     dependencies:
@@ -32,7 +32,7 @@ importers:
         version: 0.24.2
       lunabox:
         specifier: 'catalog:'
-        version: 1.1.0(esbuild@0.24.2)
+        version: 1.2.0(esbuild@0.24.2)
       typescript:
         specifier: ^5.7.0
         version: 5.9.3
@@ -44,7 +44,7 @@ importers:
         version: 0.24.2
       lunabox:
         specifier: 'catalog:'
-        version: 1.1.0(esbuild@0.24.2)
+        version: 1.2.0(esbuild@0.24.2)
       typescript:
         specifier: ^5.7.0
         version: 5.9.3
@@ -56,7 +56,7 @@ importers:
         version: 0.24.2
       lunabox:
         specifier: 'catalog:'
-        version: 1.1.0(esbuild@0.24.2)
+        version: 1.2.0(esbuild@0.24.2)
       typescript:
         specifier: ^5.7.0
         version: 5.9.3
@@ -68,7 +68,7 @@ importers:
         version: 0.24.2
       lunabox:
         specifier: 'catalog:'
-        version: 1.1.0(esbuild@0.24.2)
+        version: 1.2.0(esbuild@0.24.2)
       typescript:
         specifier: ^5.7.0
         version: 5.9.3
@@ -80,7 +80,7 @@ importers:
         version: 0.24.2
       lunabox:
         specifier: 'catalog:'
-        version: 1.1.0(esbuild@0.24.2)
+        version: 1.2.0(esbuild@0.24.2)
       typescript:
         specifier: ^5.7.0
         version: 5.9.3
@@ -92,7 +92,7 @@ importers:
         version: 0.24.2
       lunabox:
         specifier: 'catalog:'
-        version: 1.1.0(esbuild@0.24.2)
+        version: 1.2.0(esbuild@0.24.2)
       typescript:
         specifier: ^5.7.0
         version: 5.9.3
@@ -103,8 +103,8 @@ importers:
         specifier: ^0.24.0
         version: 0.24.2
       lunabox:
-        specifier: 1.1.0
-        version: 1.1.0(esbuild@0.24.2)
+        specifier: 1.2.0
+        version: 1.2.0(esbuild@0.24.2)
       typescript:
         specifier: ^5.7.0
         version: 5.9.3
@@ -115,8 +115,8 @@ importers:
         specifier: ^0.24.0
         version: 0.24.2
       lunabox:
-        specifier: 1.1.0
-        version: 1.1.0(esbuild@0.24.2)
+        specifier: 1.2.0
+        version: 1.2.0(esbuild@0.24.2)
       typescript:
         specifier: ^5.7.0
         version: 5.9.3
@@ -127,8 +127,8 @@ importers:
         specifier: ^0.24.0
         version: 0.24.2
       lunabox:
-        specifier: 1.1.0
-        version: 1.1.0(esbuild@0.24.2)
+        specifier: 1.2.0
+        version: 1.2.0(esbuild@0.24.2)
       typescript:
         specifier: ^5.7.0
         version: 5.9.3
@@ -139,8 +139,8 @@ importers:
         specifier: ^0.24.0
         version: 0.24.2
       lunabox:
-        specifier: 1.1.0
-        version: 1.1.0(esbuild@0.24.2)
+        specifier: 1.2.0
+        version: 1.2.0(esbuild@0.24.2)
       typescript:
         specifier: ^5.7.0
         version: 5.9.3
@@ -151,8 +151,8 @@ importers:
         specifier: ^0.24.0
         version: 0.24.2
       lunabox:
-        specifier: 1.1.0
-        version: 1.1.0(esbuild@0.24.2)
+        specifier: 1.2.0
+        version: 1.2.0(esbuild@0.24.2)
       typescript:
         specifier: ^5.7.0
         version: 5.9.3
@@ -163,8 +163,8 @@ importers:
         specifier: ^0.24.0
         version: 0.24.2
       lunabox:
-        specifier: 1.1.0
-        version: 1.1.0(esbuild@0.24.2)
+        specifier: 1.2.0
+        version: 1.2.0(esbuild@0.24.2)
       typescript:
         specifier: ^5.7.0
         version: 5.9.3
@@ -175,8 +175,8 @@ importers:
         specifier: ^0.24.0
         version: 0.24.2
       lunabox:
-        specifier: 1.1.0
-        version: 1.1.0(esbuild@0.24.2)
+        specifier: 1.2.0
+        version: 1.2.0(esbuild@0.24.2)
       typescript:
         specifier: ^5.7.0
         version: 5.9.3
@@ -615,8 +615,8 @@ packages:
   long@5.3.2:
     resolution: {integrity: sha512-mNAgZ1GmyNhD7AuqnTG3/VQ26o760+ZYBPKjPvugO8+nLbYfX6TVpJPseBvopbdY+qpZ/lKUnmEc1LeZYS3QAA==}
 
-  lunabox@1.1.0:
-    resolution: {integrity: sha512-ruOtftgyRV1G7Y1+EmCFJ1OUvzesRq2kvKZewKHwf+7hpFdyXqep2gcAt657BEj/Aw0VfmB45ozdzp1GuN1qyQ==}
+  lunabox@1.2.0:
+    resolution: {integrity: sha512-ON8pFFGGDt3u1RPipsdiUl8/cQe7hYW4PJ65DPfIilEYiSjykZzQOy6UfjwOiuW6w01q6wq6Q5Mcu9Q9qzglSg==}
     engines: {node: '>=18'}
     hasBin: true
     peerDependencies:
@@ -1255,7 +1255,7 @@ snapshots:
 
   long@5.3.2: {}
 
-  lunabox@1.1.0(esbuild@0.24.2):
+  lunabox@1.2.0(esbuild@0.24.2):
     optionalDependencies:
       esbuild: 0.24.2
 

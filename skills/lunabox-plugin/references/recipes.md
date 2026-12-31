@@ -2,7 +2,7 @@
 
 ## State across views
 
-Keep a shared store inside `apply` when a drawer, event callback and overlay need the same data. Notify subscribers after replacing the snapshot. Return the unsubscribe callback from the component effect. For a single view, prefer `useState`. Run hooks in the same order on every render.
+Keep a shared store inside `apply` when a drawer, event callback and overlay need the same data. Notify subscribers after replacing the snapshot. Return the unsubscribe callback from the component effect. For a single view or subtree, prefer `useState`, `useReducer`, `useCallback` and `createContext` / `useContext` (create each context once outside render; see `demo layout-and-hooks`). Wrap fragile subtrees in `ErrorBoundary` with `fallback` and `resetKeys`. Run hooks in the same order on every render.
 
 ```ts
 const listeners = new Set<() => void>()
@@ -45,7 +45,7 @@ useEffect(() => {
 }, [gameId])
 ```
 
-Render an error, skeleton or populated view as appropriate. For collections, create the hook returned by `createPagination` once outside the component. Pass a query key that changes with the search criteria. Connect `ScrollArea.onReachBottom` to `loadMore` while `hasMore && !loading`.
+Render an error, skeleton or populated view as appropriate. For collections, create the hook returned by `createPagination` once outside the component. Pass a query key that changes with the search criteria. Connect `ScrollArea.onReachBottom` (or `VirtualList` / `VirtualGrid` for large collections) to `loadMore` while `hasMore && !loading`.
 
 ## Cache remote data
 

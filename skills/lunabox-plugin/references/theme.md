@@ -8,7 +8,7 @@ Use `tone`, `surface` and semantic colors to style a plugin view. For a global a
 
 Specify both light and dark colors and check foreground contrast on selected, hovered and disabled controls. Pair `accent` with `accentText` and `accentSoft` with `accentSoftText`. The primary action palette uses `primaryBtn` and its related fields. `shape.control` affects controls and `shape.panel` affects floating panels.
 
-When configuration changes, invoke the previous preset's disposer before extending again. The last registration wins for overlapping brand, material and glass settings.
+When configuration changes, invoke the previous preset's disposer before extending again. The last registration wins for overlapping brand, material and glass settings. Use `ctx.theme.getMode()` and `ctx.theme.setMode()` to read or switch the host theme mode; `ctx.theme.onChange` callbacks include `mode`.
 
 ## Assets and window effects
 

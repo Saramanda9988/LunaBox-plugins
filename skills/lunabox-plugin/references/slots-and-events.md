@@ -9,6 +9,7 @@ Run `lunabox-plugin list slots`, then `info <slot>` for the registration type, c
 | Add navigation | `sidebar.page` |
 | Show a drawer from a toolbar action | `workspace.drawer` and `topbar.item` with `ctx.ui.openDrawer` |
 | Add notes to a game | `game.detail.tab` or `game.detail.aside` |
+| Add a button or control to the game detail action bar | `game.detail.toolbar` |
 | Change the game header while keeping native tabs | `game.detail.hero` |
 | Add a context action | `game.actions` with `when(game)` and `run(game)` |
 | Act on selected games | `library.toolbar` with `mode: 'batch'` |

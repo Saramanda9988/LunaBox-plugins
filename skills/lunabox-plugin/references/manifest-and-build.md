@@ -18,7 +18,7 @@ The TypeScript compiler should use `jsx: "react-jsx"` and `jsxImportSource: "lun
 
 Inspect `lunabox-plugin info PluginManifest`. Use a lowercase ID beginning with a letter, followed by lowercase letters, digits or hyphens, up to 64 characters total. Preserve the ID across updates because the host associates plugin data with it. Use a semantic version, `apiVersion: 1` and a localized name. The default entry is `main.js`.
 
-Set `engines.lunabox` to the minimum host version required by the features in use. Omit `platforms` for universal plugins. For a restricted build, use a nonempty array of unique OS and CPU pairs such as `["darwin-arm64"]`. Combine `darwin`, `linux` or `windows` with `amd64` or `arm64`.
+Set `engines.lunabox` to the minimum host version required by the features in use (for example, `">=2.3.0 <3"` when relying on SDK 1.2.0 components, transitions, drag-and-drop or host APIs without fallbacks). Omit `platforms` for universal plugins. For a restricted build, use a nonempty array of unique OS and CPU pairs such as `["darwin-arm64"]`. Combine `darwin`, `linux` or `windows` with `amd64` or `arm64`.
 
 Use the exact `exclusive` category shown by the slot query for page replacements. A complete theme declares `theme`. Activating an exclusive plugin disables other plugins using the same category.
 
@@ -31,11 +31,11 @@ For visual tests use the [native preview](preview.md). For a persistent registra
 ```sh
 npm run typecheck
 npm run build
-npm exec --offline -- lunabox-plugin doctor --strict --host=2.1.2 --market
+npm exec --offline -- lunabox-plugin doctor --strict --host=2.3.0 --market
 npm exec --offline -- lunabox-plugin pack --dry-run --json
 ```
 
-Substitute the intended desktop version for the example. Before building, use `doctor --source` with the project's TypeScript installation. It follows local imports from the entry. Inspect each diagnostic's code and location. Use `search` to check icon suggestions and `info` to verify a slot's required manifest category. Inspect computed strings and runtime registrations manually.
+Substitute the intended desktop version for the example. Before building, use `doctor --source` with the project's TypeScript installation. It follows local imports from the entry and checks types, deprecated SDK APIs and props (`Stack`, `Card`, `HeroBanner`, `Box` `modal`/`onClose`), `fetch` `FormData` / `Blob` usage, icons, slots, runtime restrictions and translations. Inspect each diagnostic's code and location. Use `search` to check icon suggestions and `info` to verify a slot's required manifest category. Inspect computed strings and runtime registrations manually.
 
 After building, `--strict` includes source checks and treats warnings as failures, including local platform mismatches during cross-platform packaging. `--market` requires the built entry and treats a host-only icon as a failure. Umbra accepts an omitted icon or a bundled SVG, PNG or WebP file up to 512 KiB. A relative path such as `assets/icon.svg` works in both the desktop app and the marketplace.
 

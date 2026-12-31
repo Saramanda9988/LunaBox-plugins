@@ -3,7 +3,7 @@ packages:
   - 'templates/*'
 
 catalog:
-  lunabox: 1.1.0
+  lunabox: 1.2.0
 
 allowBuilds:
   esbuild: true
