@@ -1,4 +1,4 @@
-// LunaBox-plugins/examples/hikarinagi-detail/src/format.ts
+// src/format.ts
 var SITE_GALGAME_BASE = "https://www.hikarinagi.org/galgames/";
 function normalizeHikarinagiId(input) {
   if (input == null) return "";
@@ -227,7 +227,7 @@ function getPrimaryAndSubTitle(detail, game) {
   return { title, subtitle };
 }
 
-// LunaBox-plugins/examples/hikarinagi-detail/src/api.ts
+// src/api.ts
 var API_BASE = "https://api.hikarinagi.org/v3";
 function createHikarinagiApi(ctx) {
   async function resolveToken() {
@@ -306,7 +306,7 @@ function createHikarinagiApi(ctx) {
   };
 }
 
-// LunaBox-plugins/examples/hikarinagi-detail/src/components/DetailAside.tsx
+// src/components/DetailAside.tsx
 import {
   Badge,
   Box,
@@ -543,7 +543,7 @@ function createDetailAside(ctx, store) {
   };
 }
 
-// LunaBox-plugins/examples/hikarinagi-detail/src/components/HeroSection.tsx
+// src/components/HeroSection.tsx
 import {
   Box as Box2,
   Column as Column2,
@@ -1049,7 +1049,7 @@ function createHeroSection(ctx, store) {
   };
 }
 
-// LunaBox-plugins/examples/hikarinagi-detail/src/components/OverviewTab.tsx
+// src/components/OverviewTab.tsx
 import { Box as Box3, Column as Column3, Divider as Divider2, NativeSlot as NativeSlot2, Row as Row3, Skeleton as Skeleton2, Text as Text3, useEffect as useEffect3, useState as useState3 } from "lunabox";
 import { jsx as jsx3, jsxs as jsxs3 } from "lunabox/jsx-runtime";
 var INTRO_PREVIEW = 220;
@@ -1148,7 +1148,7 @@ function createOverviewTab(ctx, store) {
   };
 }
 
-// LunaBox-plugins/examples/hikarinagi-detail/src/components/ScreenshotsTab.tsx
+// src/components/ScreenshotsTab.tsx
 import {
   Button,
   Column as Column4,
@@ -1279,7 +1279,7 @@ function createScreenshotsTab(ctx, store) {
   };
 }
 
-// LunaBox-plugins/examples/hikarinagi-detail/src/db.ts
+// src/db.ts
 function createCacheDB(ctx) {
   let dbInitPromise = null;
   function ensureDB() {
@@ -1384,7 +1384,7 @@ function createCacheDB(ctx) {
   };
 }
 
-// LunaBox-plugins/examples/hikarinagi-detail/src/store.ts
+// src/store.ts
 import { useEffect as useEffect5, useState as useState5 } from "lunabox";
 var NEGATIVE_CACHE_MS = 6 * 60 * 60 * 1e3;
 function createEmptyEntry() {
@@ -1579,7 +1579,6 @@ function createDetailStore(ctx, db, api) {
       void loadGame(game, { force: false });
       return unsub;
     }, [gameId, sig]);
-    void configVersion;
     return getEntry(gameId);
   }
   return {
@@ -1589,7 +1588,7 @@ function createDetailStore(ctx, db, api) {
   };
 }
 
-// LunaBox-plugins/examples/hikarinagi-detail/src/index.tsx
+// src/index.tsx
 function apply(ctx) {
   ctx.config.define({
     title: ctx.i18n.t("settings.title"),
